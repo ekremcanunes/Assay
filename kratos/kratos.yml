@@ -45,6 +45,7 @@ selfservice:
       ui_url: http://localhost/login
       lifespan: 10m                     # login formu doldurmak için max süre
     registration:
+      enabled: false                    # kayıt yalnız davetle: hesaplar portfolio-service onay ucunda Admin API ile açılır
       lifespan: 10m                     # kayıt formu doldurmak için max süre
       ui_url: http://localhost/register
     verification:

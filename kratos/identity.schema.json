@@ -18,12 +18,6 @@
             "recovery": { "via": "email" }
           }
         },
-        "phone": {
-          "type": "string",
-          "format": "tel",
-          "pattern": "^\\+905[0-9]{9}$",
-          "title": "Telefon"
-        },
         "name": {
           "type": "object",
           "properties": {
@@ -35,7 +29,7 @@
         },
         "consent": { "type": "boolean", "title": "KVKK ve kullanım koşulları onayı", "const": true }
       },
-      "required": ["email", "phone", "name", "consent"],
+      "required": ["email", "name", "consent"],
       "additionalProperties": false
     }
   }
