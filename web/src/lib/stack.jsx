@@ -1,9 +1,6 @@
 /*
-  Yığın verisi — landing'deki logo şeridi ve entegrasyon bölümü aynı kaynağı kullanır.
-
-  `detail` dolu olan teknolojinin entegrasyon içeriği açılır; boş olanlar
-  "sırada" rozetiyle listelenir. Yeni teknoloji eklerken sadece buraya yazılır,
-  iki blok da kendiliğinden güncellenir.
+  Teknoloji listesi — landing'deki teknoloji bölümü ve mobil teknoloji sayfası bu listeyi kullanır.
+  Her teknolojinin kısa anlatımı lib/techBrief.js'te, aynı slug ile.
 
   İşaretler stilize geometrik çizimlerdir, resmi marka varlıkları değildir.
 */
@@ -44,7 +41,6 @@ export const TECH = [
         <rect x="6.5" y="11" width="5" height="11" />
         <rect x="13.5" y="7" width="5" height="11" fill="currentColor" stroke="none" />
         <rect x="20.5" y="12" width="5" height="9" /></svg>),
-    loadDetail: () => import('./authVisualDetail'),
   },
   {
     slug: 'dotnet', name: '.NET 9', role: 'SERVİSLER',
@@ -78,112 +74,12 @@ export const TECH = [
         <rect x="17" y="17" width="5" height="5" /><rect x="10.5" y="10.5" width="5" height="5" />
         <rect x="17" y="10.5" width="5" height="5" />
         <path d="M22 19.5 c4 0 6-1.5 6-1.5 0 4.5-3.5 8.5-9 8.5 -7 0-11-4.5-11-4.5" /></svg>),
-    // Diyagramlar ağır: içerik yalnızca Docker seçilince ayrı chunk olarak iner.
-    loadDetail: () => import('./dockerDetail'),
   },
   {
-    slug: 'nginx', name: 'nginx', role: 'KENAR',
+    slug: 'nginx', name: 'nginx', role: 'GİRİŞ KAPISI',
     icon: (
       <svg {...s}><path d="M5 26 V9 L16 26 V9" strokeLinejoin="round" />
         <path d="M21 12 h6 M24 9 v6" opacity=".55" /></svg>),
-    detail: {
-      tagline: 'Uygulamanın tek giriş kapısı. Aynı anda hem statik sunucu hem reverse proxy.',
-      why: [
-        {
-          t: 'Tek origin, sıfır CORS',
-          d: 'Frontend, API ve Kratos tek adres üzerinden servis edilince tarayıcı için hepsi aynı origin olur. Ayrı porta gidilseydi her istek CORS izni gerektirecekti; nginx bu problem sınıfını tamamen ortadan kaldırıyor.',
-        },
-        {
-          t: 'Servisler dışarı açılmıyor',
-          d: 'Dışarıya yalnızca 80 portu açık. portfolio-service, market-service, Kratos ve Redis host üzerinde hiç yayınlanmıyor — Kratos admin API ve şifresiz Redis böylece dış dünyadan erişilemez kalıyor.',
-        },
-        {
-          t: 'Son imajda Node yok',
-          d: 'Multi-stage build ilk aşamada React uygulamasını derliyor, son imaja yalnızca statik çıktı ve nginx giriyor. Çalışma zamanına JavaScript derleyicisi taşınmıyor.',
-        },
-      ],
-      blocks: [
-        {
-          kind: 'code',
-          title: 'web/nginx.conf',
-          code: `server {
-    listen 80;
-    root /usr/share/nginx/html;      # React build çıktısı
-    index index.html;
-
-    location /api/ {
-        proxy_pass http://portfolio-service:5001;   # önek KORUNUR
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header Cookie $http_cookie;
-    }
-
-    location /.ory/ {
-        proxy_pass http://kratos:4433/;             # önek ATILIR
-    }
-
-    location / {
-        try_files $uri $uri/ /index.html;           # SPA fallback
-    }
-}`,
-          note: 'İki proxy bloğu bilerek farklı yazıldı — nedeni hemen altta.',
-        },
-        {
-          kind: 'rule',
-          title: 'proxy_pass sonundaki eğik çizgi her şeyi değiştiriyor',
-          body: 'Kural şu: proxy_pass adresinde host:port sonrasında herhangi bir yol yazılıysa (tek bir eğik çizgi bile olsa) nginx location önekini keser ve yerine o yolu koyar. Yol yazılmamışsa istek yolu hiç değiştirilmeden iletilir.',
-          table: {
-            head: ['location', 'proxy_pass', 'Gelen istek', 'Arkaya giden'],
-            rows: [
-              ['/api/', 'portfolio-service:5001', '/api/assets', '/api/assets'],
-              ['/.ory/', 'kratos:4433/', '/.ory/sessions/whoami', '/sessions/whoami'],
-            ],
-          },
-          after: 'portfolio-service endpointleri zaten /api ile başlıyor; önek kesilseydi servis /assets görür ve 404 dönerdi. Kratos ise /.ory diye bir yol tanımıyor; kesilmeseydi bu sefer o 404 dönerdi. /.ory tamamen bizim uydurduğumuz bir yönlendirme etiketi, Kratos’a varmadan atılması gerekiyor.',
-        },
-        {
-          kind: 'warn',
-          title: 'Tuzak: location ile proxy_pass uyumsuzluğu',
-          body: 'location /.ory (sonda eğik çizgi yok) ile proxy_pass http://kratos:4433/ (sonda var) birlikte yazılırsa, /.ory/sessions isteğinde önek kesilip geriye /sessions kalır, başına bir eğik çizgi daha eklenince //sessions olur. Kural: location ve proxy_pass ya ikisi de eğik çizgiyle bitsin ya da hiçbiri.',
-        },
-        {
-          kind: 'rule',
-          title: 'try_files — sayfa yenilemenin 404 vermemesi',
-          body: '/assets sayfasındayken F5’e basıldığında diskte "assets" adlı bir dosya yoktur. nginx sırayla dosyaya, sonra klasöre bakar; ikisi de yoksa index.html döner ve React Router adresi okuyup doğru sayfayı çizer. Bu satır olmasaydı her yenileme 404 olurdu.',
-        },
-        {
-          kind: 'rule',
-          title: 'Cookie akışı — kimlik doğrulama buradan yürüyor',
-          body: 'Cookie’ler host’a bağlıdır, porta değil. Kratos’un bıraktığı ory_kratos_session cookie’si tarayıcı tarafından /api/ isteklerine de kendiliğinden ekleniyor. nginx bunu arkaya iletiyor; portfolio-service kimliği kendisi çözmüyor, cookie’yi Kratos’a gösterip "bu kim" diye soruyor.',
-          code: `Tarayıcı ──GET /api/assets  Cookie: ory_kratos_session=abc──▶ nginx
-nginx    ──GET /api/assets  Cookie: ory_kratos_session=abc──▶ portfolio-service
-portfolio-service ──GET /sessions/whoami  (aynı cookie)──▶ Kratos
-Kratos   ──200 { identity: { id: "u-123" } }──▶ portfolio-service`,
-        },
-        {
-          kind: 'rule',
-          title: 'ports yerine expose — proxy’nin atlanmasını engellemek',
-          body: 'ports ile host’a açılan her servis nginx’e uğramadan erişilebilir hale gelir; o anda proxy’deki bütün kurallar (yönlendirme, başlıklar, ileride rate limit ve TLS) devre dışı kalır. Aynı Docker ağındaki konteynerler expose yazılmasa bile birbirine erişebildiği için, güvenliği sağlayan şey iç servislerde ports bulunmamasıdır.',
-          table: {
-            head: ['', 'ports: "5001:5001"', 'expose: ["5001"]'],
-            rows: [
-              ['Host’tan erişim', 'Açık', 'Kapalı'],
-              ['Ağ içinden erişim', 'Açık', 'Açık'],
-              ['İşlevi', 'Portu host’a yayınlar', 'Belgeleme'],
-            ],
-          },
-          after: 'Kural: dışarıya sadece giriş kapısı olan web servisi ports ile açılır, diğerleri expose ile belgelenir.',
-        },
-        {
-          kind: 'warn',
-          title: 'Ayar değiştiğinde restart yetmiyor',
-          body: 'Dockerfile’daki COPY nginx.conf satırı build anında çalışır ve o anki içeriği imaja kalıcı olarak yazar; diskteki dosyayla imaj arasında canlı bir bağ kalmaz. docker compose restart web ve docker compose up -d web eski ayarı kullanmaya devam eder. Değişikliğin yansıması için docker compose up -d --build web gerekir.',
-        },
-      ],
-      files: ['web/nginx.conf', 'web/Dockerfile', 'docker-compose.yml', 'kratos/kratos.yml'],
-      doc: 'docs/40-learning/NGINX-LEARNING.md',
-    },
   },
   {
     slug: 'aws', name: 'AWS', role: 'BULUT — SIRADA',
@@ -197,7 +93,6 @@ Kratos   ──200 { identity: { id: "u-123" } }──▶ portfolio-service`,
     icon: (
       <svg {...s}><circle cx="16" cy="16" r="11" /><path d="M16 9 v7 l5 3" />
         <path d="M25 7 l2.5-2.5 M27.5 4.5 v4 M27.5 4.5 h-4" opacity=".55" /></svg>),
-    loadDetail: () => import('./ciDetail'),
   },
   {
     slug: 'tanstack-query', name: 'TanStack Query', role: 'SUNUCU VERİSİ',
@@ -205,15 +100,6 @@ Kratos   ──200 { identity: { id: "u-123" } }──▶ portfolio-service`,
       <svg {...s}><rect x="4" y="6" width="24" height="20" rx="2" strokeLinejoin="round" />
         <path d="M4 11 h24" /><path d="M9 17 h6 M9 21 h10" /><circle cx="21.5" cy="17.5" r="2.5" /></svg>),
   },
-]
-
-export const STACK_COLUMNS = [
-  { h: 'Arka uç', rows: [['portfolio-service', '.NET 9'], ['market-service', '.NET 9'], ['ORM', 'EF Core'],
-    ['Veritabanı', 'PostgreSQL · Neon'], ['Cache', 'Redis'], ['Kimlik', 'Ory Kratos 1.2'], ['Log', 'Serilog · JSON']] },
-  { h: 'Ön uç', rows: [['Çatı', 'React 19 · Vite'], ['Stil', 'Tailwind v4'], ['Bileşen', 'shadcn/ui'],
-    ['Sunucu verisi', 'TanStack Query'], ['Dağılım grafiği', 'Recharts'], ['Fiyat grafiği', 'Lightweight Charts'], ['Dil', 'TR / EN']] },
-  { h: 'Altyapı', rows: [['Çalıştırma', 'Docker Compose'], ['Kenar', 'nginx'], ['Ortam', 'WSL2 · Ubuntu'],
-    ['Dağıtım', 'GitHub Actions'], ['Bulut', 'AWS — sırada'], ['Kod taraması', 'CodeQL'], ['Sır yönetimi', 'Actions secrets']] },
 ]
 
 export const DEFAULT_TECH = 'nginx'

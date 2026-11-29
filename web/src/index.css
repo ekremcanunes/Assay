@@ -258,8 +258,6 @@ body {
 
 /* Mimari diyagramındaki akan hat — istek yolunu gösterir */
 @keyframes flow { to { stroke-dashoffset: -24; } }
-/* Landing "Fiyat sor" rota çizgisi */
-@keyframes wire-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { [class*="animation:flow"] { animation: none !important; } }
 
 /* Modal giriş animasyonu */
@@ -337,6 +335,41 @@ body {
 
 /* Karttan sayfaya geçiş (View Transitions) — desteklemeyen tarayıcı animasyonsuz geçer */
 ::view-transition-group(*) { animation-duration: 420ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+/* Landing hero zemini: soldan sağa akan soluk fiyat çizgileri. Yalnız dekor, veri değil.
+   İz iki kopya yan yana; -50% kayınca ikinci kopya birincinin yerine oturur → kesintisiz döngü. */
+.hero-lines { mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.hero-lines-track { width: 200%; animation: lines-drift 60s linear infinite; }
+@keyframes lines-drift { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+/* Bölüm ekrana girerken belirir; destekleyen tarayıcıda scroll'a bağlı, JS yok */
+@supports (animation-timeline: view()) {
+  .reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+}
+/* Hero kartının kuruluşu: varlık kutucukları yukarıdan baloncuk gibi düşer, hafif zıplar, ortada birleşip
+   kaybolur; ardından kart belirir. Konumlar bileşende --x0/--y0 (başlangıç) ve --x1/--y1 (iniş) ile verilir. */
+/* 10 sn'lik döngü: ~2 sn kuruluş, ~7 sn kart görünür, sonda kart söner ve baştan başlar. */
+.bubble { animation: bubble 10s cubic-bezier(.3, .7, .4, 1) var(--d, 0s) infinite both; }
+@keyframes bubble {
+  0%   { opacity: 0; transform: translate(var(--x0), var(--y0)) scale(.85); }
+  2.4% { opacity: 1; }
+  8.8% { transform: translate(var(--x1), var(--y1)) scale(1.06); }
+  10.4% { transform: translate(var(--x1), calc(var(--y1) - 8px)) scale(.98); }
+  12%  { opacity: 1; transform: translate(var(--x1), var(--y1)) scale(1); }
+  16%, 100% { opacity: 0; transform: translate(0, 0) scale(.3); }
+}
+.card-form { animation: card-form 10s cubic-bezier(.2, .8, .2, 1) infinite both; }
+@keyframes card-form {
+  0%, 17% { opacity: 0; transform: scale(.94); }
+  22%, 91% { opacity: 1; transform: none; }
+  97%, 100% { opacity: 0; transform: scale(.97); }
+}
+@media (prefers-reduced-motion: reduce) { .bubble { display: none; } .card-form { animation: none; } }
+
+/* Teknoloji şeması: zincir boyunca akan nokta */
+.travel { animation: travel 3.2s cubic-bezier(.45, 0, .55, 1) infinite; }
+@keyframes travel { 0% { left: 0; opacity: 0; } 10%, 90% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) { .hero-lines-track, .reveal, .travel { animation: none; } .travel { display: none; } }
+
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .rise { animation: rise .4s cubic-bezier(.2, .8, .2, 1) .2s backwards; } /* backwards: bitince transform kalmaz → içindeki fixed elemanlar ekrana göre konumlanır */
 @media (prefers-reduced-motion: reduce) {

@@ -1,21 +1,44 @@
-import { Suspense, use, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown } from 'lucide-react'
+import {
+  ArrowDown, ArrowRight, Calculator, CandlestickChart, Database, History, KeyRound, LineChart, Search,
+  Server, Star, Table2, Wallet, Zap,
+} from 'lucide-react'
 import { APP_NAME } from '../lib/app'
-import { TECH, STACK_COLUMNS, DEFAULT_TECH } from '../lib/stack'
+import { TECH, DEFAULT_TECH } from '../lib/stack'
 import { useAuth } from '../contexts/AuthContext'
-import PriceDemo from '../components/landing/PriceDemo'
-import SnapRail from '../components/landing/SnapRail'
-import { DetailBlock } from '../components/landing/techParts'
-import { loadDetail } from '../lib/techDetail'
+import { TechBrief, TechPlace } from '../components/landing/TechBrief'
+import { catOf } from '../lib/assetColors'
+import { cn } from '../lib/utils'
 import { AssayMark } from '../components/AssayMark'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 
 /*
-  Landing — Warm Editorial'ın tanıtım yüzeyi.
-  Panel ve auth ile aynı token'ları kullanır; burada zemin bg-card, bantlar bg-background.
-  Kartlar hairline + hafif gölge; kobalt aksan yalnız aksiyonda ve tek dolu kapanış bandında.
+  Landing — Warm Editorial'ın tanıtım yüzeyi. Düzen: her bölüm tek fikir; solda metin + 3 satır, sağda
+  uygulamanın bir parçası (örnek veriyle, üstünde "Örnek görünüm" yazar — VR-03). Bölümler sol/sağ dönüşümlü.
 */
+
+const wrap = 'mx-auto max-w-[1200px] px-4 md:px-8'
+// Masaüstünde içerik kenarlarından inen dikey raylar; bölüm çizgileriyle birlikte "çizim kâğıdı" çerçevesi
+const railed = 'lg:border-x lg:border-border'
+
+// Bölüm çizgisinin raylarla kesiştiği köşelerdeki + işaretleri (yalnız lg+, raylarla birlikte)
+function Seam() {
+  const plus = 'absolute top-0 hidden h-[11px] w-[11px] -translate-y-1/2 lg:block'
+  const mark = (
+    <svg viewBox="0 0 11 11" className="h-full w-full text-input" aria-hidden="true">
+      <path d="M5.5 0v11M0 5.5h11" stroke="currentColor" strokeWidth="1" />
+    </svg>
+  )
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0" aria-hidden="true">
+      <div className="relative mx-auto max-w-[1200px]">
+        <span className={cn(plus, 'left-0 -translate-x-1/2')}>{mark}</span>
+        <span className={cn(plus, 'right-0 translate-x-1/2')}>{mark}</span>
+      </div>
+    </div>
+  )
+}
 
 // Ana çağrı: oturum yoksa kayıt, varsa doğrudan uygulama (Kratos akışı için kayıt tam sayfa yüklenir)
 function Cta({ session, className, children }) {
@@ -26,121 +49,289 @@ function Cta({ session, className, children }) {
   )
 }
 
-function Mark({ className = 'h-6 w-6' }) {
-  return <AssayMark className={className} />
+/* ---------- ortak parçalar ---------- */
+
+function Eyebrow({ children, className }) {
+  return <div className={cn('label text-muted-foreground', className)}>{children}</div>
 }
 
-const CAPS = [
-  { t: 'Varlık takibi', tags: ['TRY / USD', 'ağırlıklı ortalama'],
-    d: 'Adet, alış fiyatı, para birimi ve tarih girilir. Aynı varlıktan tekrar alınca ortalama maliyet ağırlıklı güncellenir. Satışta gerçekleşen kâr/zarar hesaplanıp kaydedilir.' },
-  { t: 'Piyasa sayfaları', tags: ['BIST 30', 'sarrafiye'],
-    d: 'BIST 30 için fiyat, günlük değişim, hacim ve 52 hafta bandı. Altın ve döviz ayrı sayfada. Varlık detayında fiyat geçmişi grafiği.' },
-  { t: 'İşlem defteri', tags: ['append-only', 'EF Core'],
-    d: 'Her alış ve satış arka planda tek bir transaction tablosuna yazılır. Varlık silinse bile işlem geçmişi kalır. Veri modelinin tamamı bu tabloya dayanıyor.' },
-  { t: 'Sembol arama', tags: ['Twelve Data', 'client-side'],
-    d: 'BIST ve ABD borsalarındaki semboller isim ya da kodla aranır. BIST 30 içi arama client-side filtredir: 30 satır için sunucuya gidilmez.' },
-]
-
-function CapCard({ c }) {
+// Harness'taki ikonlu satır listesi: ikon + kısa başlık + tek cümle, aralarında hairline
+function Rows({ items }) {
   return (
-    <div className="h-full rounded-xl border border-border bg-card p-5 shadow-card md:p-8">
-      <h3 className="mb-2 text-figure font-semibold text-foreground md:mb-3">{c.t}</h3>
-      <p className="text-ui text-muted-foreground">{c.d}</p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {c.tags.map((tg) => (
-          <span key={tg} className="rounded-full bg-secondary px-3 py-1 text-micro font-medium text-foreground">{tg}</span>
-        ))}
-      </div>
+    <ul className="mt-8 divide-y divide-border border-y border-border">
+      {items.map(([Icon, t, d]) => (
+        <li key={t} className="flex gap-4 py-4">
+          <Icon className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div>
+            <div className="text-body font-semibold text-foreground">{t}</div>
+            <p className="mt-0.5 text-ui text-muted-foreground">{d}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Chips({ items }) {
+  return (
+    <div className="mt-6 flex flex-wrap gap-2">
+      {items.map((c) => (
+        <span key={c} className="rounded-full border border-border bg-card px-2.5 py-1 text-micro font-medium text-muted-foreground">{c}</span>
+      ))}
     </div>
   )
 }
 
-// Mobil istek akışı — masaüstündeki şemanın adım adım hali
-const FLOW_STEPS = [
-  ['Tarayıcı', null, 'Uygulamada bir fiyat istenir.'],
-  ['nginx', '/api', 'Sayfayı verir, /api isteğini servise yollar. Dışarıya açık tek kapı.'],
-  ['Ory Kratos', 'oturum', 'Servis oturum çerezini doğrulatır; gelen kimlikle yalnızca senin verin döner.'],
-  ['market-service → Redis', 'HIT', 'Önce önbelleğe bakılır. Fiyat oradaysa yanıt hemen döner.'],
-  ['Dış kaynak', 'MISS', 'Önbellek boşsa Yahoo / Frankfurter çağrılır, sonuç önbelleğe yazılır (gün içi 5 dk, günlük seri 1 saat).'],
+// Sağdaki görsel kutusu: kart + "Örnek görünüm" etiketi (veri gerçek değil)
+function Sample({ children, className }) {
+  return (
+    <div className={cn('rounded-xl border border-border bg-card p-5 shadow-card md:p-6', className)}>
+      <div className="mb-4 text-micro text-muted-foreground">Örnek görünüm · gerçek veri değil</div>
+      {children}
+    </div>
+  )
+}
+
+function Feature({ id, title, body, rows, chips, visual, flip }) {
+  return (
+    <section id={id} className="relative scroll-mt-4 border-t border-border">
+      <Seam />
+      <div className={cn(wrap, railed, 'py-14 md:py-24')}>
+        <div className="reveal grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+          <div className={cn(flip && 'lg:order-2')}>
+            <h2 className="text-head font-bold text-foreground md:text-display">{title}</h2>
+            <p className="mt-4 max-w-[52ch] text-body text-muted-foreground">{body}</p>
+            <Rows items={rows} />
+            {chips && <Chips items={chips} />}
+          </div>
+          <div className={cn(flip && 'lg:order-1')}>{visual}</div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* ---------- örnek görseller ---------- */
+
+const pctText = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')}%`
+
+function PortfolioSample({ className }) {
+  const parts = [['Stock', 'Hisse', 62], ['Gold', 'Altın', 25], ['Cash', 'Nakit', 13]]
+  return (
+    <Sample className={className}>
+      <Eyebrow>Toplam değer</Eyebrow>
+      <div className="tabular mt-1 text-title font-bold text-foreground">248.350 ₺</div>
+      <span className="chip-up tabular mt-2 inline-block rounded-sm px-1.5 text-micro font-semibold">+1,24% bugün</span>
+      <div className="mt-6 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-secondary">
+        {parts.map(([k, , p]) => <div key={k} className={catOf(k).dot} style={{ width: `${p}%` }} />)}
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {parts.map(([k, l, p]) => (
+          <div key={k} className="flex items-center gap-1.5 text-micro text-muted-foreground">
+            <i className={cn('h-2 w-2 rounded-full', catOf(k).dot)} aria-hidden="true" />
+            {l} <span className="tabular font-semibold text-foreground">%{p}</span>
+          </div>
+        ))}
+      </div>
+    </Sample>
+  )
+}
+
+// Hero zemini: soluk, akan fiyat çizgileri. Dalga periyotları genişliği tam böldüğü için
+// çizginin başı ile sonu aynı yükseklikte → iki kopya yan yana dikişsiz döner. Veri değil, dekor.
+const LINE_W = 1200
+function wave(base, parts) {
+  const pts = []
+  for (let x = 0; x <= LINE_W; x += 12) {
+    const y = parts.reduce((s, [amp, k, ph]) => s + amp * Math.sin((2 * Math.PI * k * x) / LINE_W + ph), base)
+    pts.push(`${x === 0 ? 'M' : 'L'}${x} ${y.toFixed(1)}`)
+  }
+  return pts.join(' ')
+}
+const HERO_LINES = [
+  [wave(150, [[38, 2, 0.4], [14, 7, 1.1], [6, 17, 2]]), 'hsl(var(--muted-foreground) / .3)'],
+  [wave(240, [[30, 3, 2.1], [12, 9, 0.3], [5, 21, 1.4]]), 'hsl(var(--input))'],
+  [wave(320, [[24, 1, 1.2], [10, 11, 2.4], [4, 23, 0.6]]), 'hsl(var(--border))'],
 ]
 
-const TRADEOFFS = [
-  ['Piyasa verisi Postgres\'te tutulmuyor', 'Veritabanı yalnızca portföy ve işlemler için. Fiyatlar Redis\'te yaşar ve bayatlar. Kalıcı fiyat tarihçesi yok.'],
-  ['BIST 30 araması sunucuya gitmiyor', '30 satır için ağ turu ya da DB indeksi kurmak abartı olurdu. Filtre client-side; boş dönerse tüm BIST evreni sorgulanıyor.'],
-  ['Elde olmayan veri uydurulmuyor', 'Sektör bilgisi, F/K, piyasa değeri, emir defteri ve haber akışını hiçbir kaynağımız vermiyor. Ekranda mock veriyle yer doldurulmuyor.'],
-  ['TradingView widget\'ı kaldırıldı', 'Ücretsiz widget BIST sembollerinde varsayılana düşüyordu. Sebep lisans kısıtıydı, kod hatası değil. Yerine veriyi kendimiz beslediğimiz Lightweight Charts kondu.'],
+function HeroLines() {
+  const svg = (
+    <svg viewBox={`0 0 ${LINE_W} 400`} preserveAspectRatio="none" className="h-full w-1/2 shrink-0">
+      {HERO_LINES.map(([d, color]) => (
+        <path key={d} d={d} fill="none" stroke={color} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+      ))}
+    </svg>
+  )
+  return (
+    <div className="hero-lines pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      <div className="hero-lines-track flex h-full">{svg}{svg}</div>
+    </div>
+  )
+}
+
+// Hero: varlık kutucukları düşüp birleşir, ardından portföy kartı belirir; 10 sn döngü (index.css .bubble/.card-form).
+// Konumlar kart merkezine göre px: [etiket, tür, x0, y0 (başlangıç), x1, y1 (iniş), gecikme sn]
+const BUBBLES = [
+  ['THYAO', 'Stock', -120, -260, -105, -45, 0],
+  ['USD', 'Cash', 40, -300, 25, -75, 0.12],
+  ['Gram altın', 'Gold', 125, -240, 100, -20, 0.24],
+  ['ASELS', 'Stock', -40, -320, -45, 35, 0.36],
+  ['EUR', 'Cash', 95, -280, 80, 55, 0.48],
 ]
 
-/* ---------- Entegrasyon bölümü: solda dikey liste, sağda içerik ---------- */
+function HeroAssemble() {
+  return (
+    <div className="relative">
+      <PortfolioSample className="card-form" />
+      {BUBBLES.map(([label, type, x0, y0, x1, y1, d]) => (
+        <span
+          key={label}
+          className="bubble pointer-events-none absolute left-1/2 top-1/2"
+          style={{ '--x0': `${x0}px`, '--y0': `${y0}px`, '--x1': `${x1}px`, '--y1': `${y1}px`, '--d': `${d}s` }}
+          aria-hidden="true"
+        >
+          <span className="flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-card px-3 py-1.5 text-ui font-semibold text-foreground shadow-card">
+            <i className={cn('h-2 w-2 rounded-full', catOf(type).dot)} />{label}
+          </span>
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function HoldingsSample() {
+  const rows = [
+    ['Stock', 'TH', 'THYAO', '120 adet · ort. 284,10 ₺', '38.430 ₺', 12.72],
+    ['Gold', 'AU', 'Gram altın', '15 gr · ort. 5.910 ₺', '93.640 ₺', 5.63],
+    ['Cash', 'US', 'Dolar', '1.000 $ · ort. 41,20 ₺', '50.300 ₺', 22.09],
+  ]
+  return (
+    <Sample>
+      <ul className="divide-y divide-border">
+        {rows.map(([type, mono, name, sub, value, pl]) => (
+          <li key={name} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+            <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg text-micro font-bold', catOf(type).tint, catOf(type).text)}>{mono}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-ui font-semibold text-foreground">{name}</span>
+              <span className="tabular block truncate text-micro text-muted-foreground">{sub}</span>
+            </span>
+            <span className="text-right">
+              <span className="tabular block text-ui font-semibold text-foreground">{value}</span>
+              <span className={cn('tabular text-micro font-semibold', pl >= 0 ? 'text-up' : 'text-down')}>{pctText(pl)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Sample>
+  )
+}
+
+function MarketSample() {
+  const rows = [['THYAO', 'Türk Hava Yolları', '320,25', 0.39], ['ASELS', 'Aselsan', '345,50', 0.22], ['AKBNK', 'Akbank', '69,95', -0.21]]
+  return (
+    <Sample>
+      <div className="flex items-center justify-between">
+        <span className="text-body font-semibold text-foreground">BIST 30</span>
+        <span className="text-micro text-muted-foreground">10 dk gecikmeli</span>
+      </div>
+      <ul className="mt-3 divide-y divide-border">
+        {rows.map(([s, n, p, c]) => (
+          <li key={s} className="flex items-center gap-3 py-3">
+            <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg text-micro font-bold', catOf('Stock').tint, catOf('Stock').text)}>{s.slice(0, 2)}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-ui font-semibold text-foreground">{s}</span>
+              <span className="block truncate text-micro text-foreground">{n}</span>
+            </span>
+            <span className="text-right">
+              <span className="tabular block text-ui font-semibold text-foreground">{p} ₺</span>
+              <span className={cn('tabular inline-block rounded-sm px-1.5 text-micro font-semibold', c >= 0 ? 'chip-up' : 'chip-down')}>{pctText(c)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Sample>
+  )
+}
+
+function WatchSample() {
+  const rows = [['FROTO', '73,15', '73,75', 0.82], ['SAHOL', '87,30', '85,20', -2.41], ['ISCTR', '13,29', '13,55', 1.96]]
+  return (
+    <Sample>
+      <div className="grid grid-cols-[1fr_auto_auto] gap-x-6 border-b border-border pb-2">
+        <Eyebrow>Varlık</Eyebrow>
+        <Eyebrow className="text-right">Eklendiğinde → bugün</Eyebrow>
+        <Eyebrow className="text-right">Değişim</Eyebrow>
+      </div>
+      {rows.map(([s, a, n, c]) => (
+        <div key={s} className="grid grid-cols-[1fr_auto_auto] items-center gap-x-6 border-b border-border py-3 last:border-b-0">
+          <span className="flex items-center gap-2 text-ui font-semibold text-foreground">
+            <Star className="h-3.5 w-3.5 fill-current text-primary" aria-hidden="true" />{s}
+          </span>
+          <span className="tabular text-right text-ui text-muted-foreground">{a} → <span className="text-foreground">{n}</span></span>
+          <span className={cn('tabular w-16 text-right text-ui font-semibold', c >= 0 ? 'text-up' : 'text-down')}>{pctText(c)}</span>
+        </div>
+      ))}
+    </Sample>
+  )
+}
+
+// Bir fiyat isteğinin yolu: dikey adım kartları, aralarında bağlantı çizgisi
+const FLOW = [
+  ['Tarayıcı', 'React', 'Ekranda bir fiyat istenir.'],
+  ['Giriş kapısı', 'nginx', 'Sayfayı verir, /api isteğini servise iletir.'],
+  ['Kimlik', 'Ory Kratos', 'Oturum çerezi doğrulanır.'],
+  ['Servis', 'market-service', 'Önce Redis önbelleğine bakar.'],
+  ['Kaynak', 'Yahoo · Frankfurter', 'Önbellek boşsa çağrılır, sonuç 5 dk saklanır.'],
+]
+
+function FlowSample() {
+  return (
+    <ol className="mx-auto max-w-[420px]">
+      {FLOW.map(([l, t, d], i) => (
+        <li key={l}>
+          <div className="rounded-xl border border-border bg-card p-4 shadow-card">
+            <Eyebrow>{l}</Eyebrow>
+            <div className="mt-1 text-body font-semibold text-foreground">{t}</div>
+            <p className="mt-0.5 text-ui text-muted-foreground">{d}</p>
+          </div>
+          {i < FLOW.length - 1 && <div className="mx-auto h-6 w-px bg-input" aria-hidden="true" />}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/* ---------- teknoloji anlatımı: kodsuz, üç parça (lib/techBrief.js) ---------- */
 
 function TechDetail({ tech }) {
-  const detail = tech.detail ?? (tech.loadDetail ? use(loadDetail(tech)) : null)
-  if (!detail) {
-    return (
-      <div className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-dashed border-input bg-background p-10 text-center">
-        <span className="text-muted-foreground [&>svg]:h-10 [&>svg]:w-10">{tech.icon}</span>
-        <h3 className="mt-4 text-figure font-semibold text-foreground">{tech.name}</h3>
-        <p className="mt-1.5 max-w-[42ch] text-ui text-muted-foreground">
-          Bu teknolojinin entegrasyon yazısı henüz hazır değil. Sırayla ekleniyor.
-        </p>
-        <span className="mt-4 rounded-sm border border-input px-2 py-0.5 font-mono text-micro text-muted-foreground">
-          sırada
-        </span>
-      </div>
-    )
-  }
-
-  const { tagline, why, blocks, files, doc } = detail
-
   return (
-    <article className="rounded-xl border border-border bg-card p-5 shadow-card md:p-9">
-      <header className="border-b border-border pb-6">
-        <div className="flex items-center gap-3">
-          <span className="text-primary [&>svg]:h-8 [&>svg]:w-8">{tech.icon}</span>
-          <div>
-            <h3 className="text-head font-bold text-foreground">{tech.name}</h3>
-            <span className="font-mono text-micro tracking-wide text-muted-foreground">{tech.role}</span>
-          </div>
+    <article className="rounded-xl border border-border bg-card p-5 shadow-card md:p-8">
+      <div className="mb-6 flex items-center gap-3 border-b border-border pb-5">
+        <span className="text-foreground [&>svg]:h-7 [&>svg]:w-7">{tech.icon}</span>
+        <div>
+          <h3 className="text-figure font-bold text-foreground">{tech.name}</h3>
+          <Eyebrow>{tech.role}</Eyebrow>
         </div>
-        <p className="mt-4 max-w-[64ch] text-body text-muted-foreground">{tagline}</p>
-      </header>
-
-      <section className="border-b border-border py-6">
-        <h4 className="mb-4 text-body font-semibold text-foreground">Neden bu</h4>
-        <div className="grid gap-5 md:grid-cols-3">
-          {why.map((w) => (
-            <div key={w.t} className="border-t border-border pt-3">
-              <h5 className="mb-1.5 text-ui font-semibold text-foreground">{w.t}</h5>
-              <p className="text-ui text-muted-foreground">{w.d}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="py-6">
-        <h4 className="mb-5 text-body font-semibold text-foreground">Nasıl entegre edildi</h4>
-        <div className="grid grid-cols-1 gap-7">
-          {blocks.map((b) => <DetailBlock key={b.title} b={b} />)}
-        </div>
-      </section>
-
-      <footer className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-border pt-5">
-        <span className="label text-muted-foreground">İlgili dosyalar</span>
-        <div className="flex flex-wrap gap-2">
-          {files.map((f) => (
-            <code key={f} className="rounded-sm bg-secondary px-2 py-0.5 font-code text-micro text-foreground">{f}</code>
-          ))}
-        </div>
-        <span className="font-mono text-micro text-muted-foreground">Ayrıntılı not: {doc}</span>
-      </footer>
+      </div>
+      <TechPlace slug={tech.slug} />
+      <div className="mt-6">
+        <TechBrief slug={tech.slug} />
+      </div>
     </article>
   )
 }
 
+const TRADEOFFS = [
+  ['Piyasa verisi Postgres\'te tutulmuyor', 'Veritabanı yalnızca portföy ve işlemler için. Fiyatlar Redis\'te yaşar ve bayatlar. Kalıcı fiyat tarihçesi yok.'],
+  ['BIST 30 araması sunucuya gitmiyor', '30 satır için ağ turu ya da DB indeksi kurmak abartı olurdu. Filtre tarayıcıda; boş dönerse tüm BIST evreni sorgulanıyor.'],
+  ['Elde olmayan veri uydurulmuyor', 'Sektör bilgisi, F/K, piyasa değeri, emir defteri ve haber akışını hiçbir kaynağımız vermiyor. Ekranda örnek veriyle yer doldurulmuyor.'],
+  ['TradingView widget\'ı kaldırıldı', 'Ücretsiz widget BIST sembollerinde varsayılana düşüyordu. Sebep lisans kısıtıydı, kod hatası değil. Yerine veriyi kendimiz beslediğimiz Lightweight Charts kondu.'],
+]
+
 const NAV_LINKS = [
   ['#ne', 'Ne yapıyor'],
-  ['#akis', 'İstek akışı'],
-  ['#entegrasyon', 'Entegrasyonlar'],
+  ['#akis', 'Nasıl çalışıyor'],
+  ['#teknoloji', 'Teknolojiler'],
 ]
 
 export default function Landing() {
@@ -148,38 +339,34 @@ export default function Landing() {
   const activeTech = TECH.find((t) => t.slug === active) ?? TECH[0]
   const { session } = useAuth()
 
-  // Üstteki şeritten bir logoya tıklanınca entegrasyon bölümüne in ve onu seç
-  const openTech = (slug) => {
-    setActive(slug)
-    document.getElementById('entegrasyon')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
+  const primaryBtn = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-primary px-5 py-3 text-ui font-semibold text-primary-foreground hover:opacity-90'
+  const ghostBtn = 'press inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border border-border bg-card px-5 py-3 text-ui font-semibold text-foreground hover:bg-secondary'
 
   return (
-    <div className="min-h-dvh bg-card text-muted-foreground dark:bg-transparent">
+    <div className="min-h-dvh bg-background text-muted-foreground dark:bg-transparent">
       {/* ---------- NAV ---------- */}
-      <div className="mx-auto max-w-[1280px] px-5 md:px-6">
-        <nav className="flex h-16 items-center justify-between gap-4 border-b border-border">
+      <div className={cn(wrap, railed)}>
+        <nav className="flex h-16 items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <Mark className="h-[26px] w-[26px]" />
-            <b className="hidden text-body font-bold tracking-tight text-foreground min-[400px]:inline">{APP_NAME}</b>
+            <AssayMark className="h-[26px] w-[26px]" />
+            <b className="hidden text-body font-bold text-foreground min-[400px]:inline">{APP_NAME}</b>
           </div>
           <div className="hidden gap-6 text-ui font-medium md:flex">
             {NAV_LINKS.map(([href, label]) => (
               <a key={href} href={href} className="text-muted-foreground hover:text-foreground">{label}</a>
             ))}
           </div>
-          {/* Mobilde menü yok: bölümler zaten tek sütunda alt alta; yalnız giriş ve kayıt */}
           <div className="flex items-center gap-1 sm:gap-3">
             <ThemeSwitch iconOnly />
             <span className="mx-2 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
             {session ? (
-              <Cta session={session} className="press whitespace-nowrap rounded-[10px] bg-primary px-4 py-2.5 text-ui font-semibold text-primary-foreground hover:opacity-90" />
+              <Cta session={session} className="press inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] bg-primary px-4 py-2.5 text-ui font-semibold text-primary-foreground hover:opacity-90" />
             ) : (
               <>
-                <Link to="/login" reloadDocument className="whitespace-nowrap px-2 py-2.5 text-ui font-semibold text-foreground hover:underline hover:underline-offset-4">
+                <Link to="/login" reloadDocument className="inline-flex min-h-11 items-center whitespace-nowrap px-2 py-2.5 text-ui font-semibold text-foreground hover:underline hover:underline-offset-4">
                   Giriş yap
                 </Link>
-                <Link to="/register" reloadDocument className="press whitespace-nowrap rounded-[10px] bg-primary px-4 py-2.5 text-ui font-semibold text-primary-foreground hover:opacity-90">
+                <Link to="/register" reloadDocument className="press inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] bg-primary px-4 py-2.5 text-ui font-semibold text-primary-foreground hover:opacity-90">
                   Kayıt ol
                 </Link>
               </>
@@ -189,250 +376,127 @@ export default function Landing() {
       </div>
 
       {/* ---------- HERO ---------- */}
-      <header className="border-b border-border">
-        <div className="mx-auto max-w-[1280px] px-5 py-10 md:px-6 md:py-24">
-          <div className="grid gap-10 lg:grid-cols-[7fr_5fr] lg:items-start lg:gap-12">
-            <div>
-              {/* Başlık geçici — kullanıcı sonra değiştirecek (Faz 2 spec §2) */}
-              <h1 className="max-w-[18ch] text-title font-bold text-foreground md:text-display lg:text-hero">
-                Hisse, altın ve döviz.<br />Hepsi tek defterde.
-              </h1>
-              <p className="mt-4 max-w-[52ch] text-body text-muted-foreground md:mt-6">
-                Yatırımlarımı tuttuğum bu uygulamayı, modern bir yazılımın nasıl kurulduğunu öğrenirken yazdım.
-                Katmanlı mimari, önbellek stratejisi ve istek akışı burada.
-              </p>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap md:mt-8">
-                <a href="#akis" className="press hidden items-center justify-center gap-2 rounded-[10px] bg-primary px-5 py-3 text-ui font-semibold text-primary-foreground hover:opacity-90 sm:inline-flex">
-                  İstek akışını gör
-                  <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                </a>
-                <a href="#akis" className="text-ui font-semibold text-primary sm:hidden">
-                  Bir istek nereden geçiyor ↓
-                </a>
-              </div>
-              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-5 text-ui text-muted-foreground md:mt-10">
-                {['Redis önbellek', 'Docker Compose, 6 container', '.NET 9 servisler'].map((f) => (
-                  <li key={f} className="flex items-center gap-2">
-                    <i className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />{f}
-                  </li>
-                ))}
-              </ul>
+      <header className="relative overflow-hidden border-t border-border">
+        <Seam />
+        {/* Dekor: akan fiyat çizgileri (HR-03: hareketi azalt'ta durur) */}
+        <HeroLines />
+        <div className={cn(wrap, railed, 'relative grid items-center gap-10 py-12 md:py-24 lg:grid-cols-[7fr_5fr] lg:gap-16')}>
+          <div>
+            {/* Sakin başlık: hero boyu (60px) ve negatif harf aralığı yerine 44px, normal aralık */}
+            <h1 className="max-w-[22ch] text-title font-bold tracking-normal text-foreground md:text-display">
+              Hisse, altın ve döviz yatırımlarını tek yerden izle.
+            </h1>
+            <p className="mt-5 max-w-[50ch] text-body text-muted-foreground">
+              Alımlarını gir; güncel değeri, kârı ve zararı Assay hesaplasın. Arkasında .NET, React ve
+              Docker ile kurulmuş bir sistem var; nasıl çalıştığı da bu sayfada.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Cta session={session} className={primaryBtn} />
+              <a href="#akis" className={ghostBtn}>
+                Nasıl çalışıyor <ArrowDown className="h-4 w-4" aria-hidden="true" />
+              </a>
             </div>
-
-            {/* Eskiden rastgele üretilen "stdout" kutusu vardı (gerçek gibi duruyordu); yerine dokunulabilir canlandırma */}
-            <PriceDemo />
           </div>
-
-          {/* stat kartları — mobilde dördü tek satır */}
-          <div className="mt-8 grid grid-cols-4 gap-2 sm:gap-3 md:mt-20">
-            {[['6', 'container'], ['2', '.NET servisi'], ['3', 'veri kaynağı'], ['5dk', 'cache ömrü']].map(([n, k]) => (
-              <div key={k} className="min-w-0 rounded-xl border border-border bg-card p-2.5 shadow-card sm:p-5">
-                <span className="block text-head font-bold text-foreground sm:text-display">{n}</span>
-                <span className="mt-1 block text-micro font-medium leading-tight text-muted-foreground sm:mt-2 sm:text-ui">{k}</span>
-              </div>
-            ))}
-          </div>
+          <HeroAssemble />
         </div>
       </header>
 
-      {/* ---------- ÜZERİNDE ÇALIŞTIĞI YIĞIN (logolar + detay tablosu birlikte) ---------- */}
-      <section className="hidden border-b border-border py-12 md:block md:py-20">
-        <div className="mx-auto max-w-[1280px] px-5 md:px-6">
-          <h2 className="text-head font-bold text-foreground md:text-display">Üzerinde çalıştığı yığın</h2>
-          <p className="mb-8 mt-4 max-w-[62ch] text-body text-muted-foreground">
-            Her seçimin bir gerekçesi var; &quot;popülerdi&quot; gerekçe sayılmadı. Bir işarete tıklayınca
-            o teknolojinin entegrasyonuna inersin.
-          </p>
-
-          {/* Çizgiler hücre kenarlığından: yarım kalan son satırın boş hücreleri gri değil beyaz görünür.
-              -mr-px/-mb-px en sağ ve en alt kenarlığı dış çerçevenin altına iter, çift çizgi oluşmaz. */}
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
-            <div className="-mb-px -mr-px grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
-              {TECH.map((x) => (
-                <button
-                  key={x.slug}
-                  type="button"
-                  onClick={() => openTech(x.slug)}
-                  className="group flex flex-col items-center gap-2.5 border-b border-r border-border bg-card px-4 py-6 text-center hover:bg-background"
-                >
-                  <span className="text-foreground group-hover:text-primary [&>svg]:h-[30px] [&>svg]:w-[30px]">{x.icon}</span>
-                  <span className="text-ui font-semibold text-foreground">{x.name}</span>
-                  <span className="font-mono text-micro tracking-wide text-muted-foreground">{x.role}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-4 grid gap-4 lg:grid-cols-3">
-            {STACK_COLUMNS.map((col) => (
-              <div key={col.h} className="rounded-xl border border-border bg-background p-6">
-                <h3 className="label mb-4 border-b border-border pb-3 text-muted-foreground">{col.h}</h3>
-                <dl>
-                  {col.rows.map(([k, v]) => (
-                    <div key={k} className="flex items-baseline justify-between gap-3 border-b border-border py-2 last:border-b-0">
-                      <dt className="text-ui text-foreground">{k}</dt>
-                      <dd className="whitespace-nowrap font-mono text-micro text-muted-foreground">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
+      {/* ---------- ANAHTAR TEKNOLOJİLER ŞERİDİ (Harness'taki metrik şeridi gibi) ---------- */}
+      <section className="relative border-t border-border">
+        <Seam />
+        <div className={cn(wrap, railed, 'py-6')}>
+          <dl className="flex flex-wrap justify-center gap-x-10 gap-y-3">
+            {[['Bulut', 'AWS'], ['Orkestrasyon', 'Kubernetes'], ['Yapay zekâ', 'Yerel model']].map(([k, v]) => (
+              <div key={k} className="flex items-center gap-2.5">
+                <dt className="label text-muted-foreground">{k}</dt>
+                <dd className="rounded-lg bg-secondary px-2.5 py-1 text-ui font-semibold text-foreground">{v}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         </div>
       </section>
 
-      {/* ---------- 01 NE YAPIYOR ---------- */}
-      <section id="ne" className="bg-background py-10 md:py-24 dark:bg-transparent">
-        <div className="mx-auto max-w-[1280px] px-5 md:px-6">
-          <div className="mb-8 max-w-[62ch]">
-            <h2 className="text-head font-bold text-foreground md:text-display">Defterin tuttukları</h2>
-          </div>
-          {/* mobil: ekranda tek kart, yana kaydırılır · md+: iki sütun */}
-          <SnapRail className="md:hidden" label="Defterin tuttukları">
-            {CAPS.map((c) => <CapCard key={c.t} c={c} />)}
-          </SnapRail>
-          <div className="hidden gap-4 md:grid md:grid-cols-2">
-            {CAPS.map((c) => <CapCard key={c.t} c={c} />)}
-          </div>
-        </div>
-      </section>
+      {/* ---------- NE YAPIYOR — sol/sağ dönüşümlü ---------- */}
+      <Feature
+        id="ne"
+        title="Her alımı bir kez gir, gerisi hesaplanır"
+        body="Adet, fiyat ve tarih yeterli. Aynı varlıktan tekrar aldığında ortalama maliyet kendiliğinden güncellenir."
+        rows={[
+          [Wallet, 'Varlık takibi', 'Hisse, altın ve döviz tek listede, TL ya da dolar bazında.'],
+          [Calculator, 'Ağırlıklı ortalama maliyet', 'Her yeni alımda maliyet yeniden hesaplanır.'],
+          [History, 'İşlem geçmişi', 'Varlık silinse bile alım ve satışların kaydı kalır.'],
+        ]}
+        chips={['TRY / USD', 'Gerçekleşen kâr/zarar', 'Tarihli alım']}
+        visual={<HoldingsSample />}
+      />
+      <Feature
+        flip
+        title="BIST 30, altın ve döviz bir bakışta"
+        body="Fiyat, günlük değişim, günün ve 52 haftanın aralığı. Bir hisseye tıklayınca fiyat geçmişi açılır."
+        rows={[
+          [CandlestickChart, 'BIST 30 tablosu', 'Yükselene, düşene ya da hacme göre sırala.'],
+          [LineChart, 'Fiyat geçmişi', '1 aydan 5 yıla kadar grafik.'],
+          [Search, 'Sembol arama', 'BIST ve ABD borsalarında isimle ya da kodla ara.'],
+        ]}
+        chips={['Gram altın', 'USD / EUR / GBP', '10 dk gecikmeli']}
+        visual={<MarketSample />}
+      />
+      <Feature
+        title="Almadan takip et"
+        body="İlgilendiğin varlığı listeye ekle. Eklediğin günkü fiyat saklanır, o günden bu yana ne olduğunu görürsün."
+        rows={[
+          [Star, 'Tek dokunuşla ekle', 'Varlık sayfasındaki yıldızla.'],
+          [Table2, 'Eklendiğinden beri', 'Eklenme fiyatı ve o günden bu yana değişim.'],
+          [Zap, 'Kısa özet', 'Bugün kaç varlık yükseldi, en iyisi ve en kötüsü hangisi.'],
+        ]}
+        visual={<WatchSample />}
+      />
 
-      {/* ---------- 02 İSTEK AKIŞI ---------- */}
-      <section id="akis" className="border-y border-border py-10 md:py-24">
-        <div className="mx-auto max-w-[1280px] px-5 md:px-6">
-          <div className="mb-8 max-w-[62ch]">
-            <h2 className="text-head font-bold text-foreground md:text-display">Bir fiyat isteği nereden geçiyor</h2>
-          </div>
+      {/* ---------- NASIL ÇALIŞIYOR ---------- */}
+      <Feature
+        id="akis"
+        flip
+        title="Bir fiyat isteğinin yolu"
+        body="Ekranda gördüğün her fiyat aynı yoldan gelir. Sık istenen fiyatlar önbellekte bekler, dış kaynağa her seferinde gidilmez."
+        rows={[
+          [Server, 'Tek giriş kapısı', 'Dışarıya yalnız nginx açık; servisler içeride kalır.'],
+          [KeyRound, 'Oturum her istekte doğrulanır', 'Herkes yalnız kendi verisini görür.'],
+          [Database, 'Önce önbellek', 'Redis\'te varsa yanıt hemen döner; yoksa kaynaktan alınıp saklanır.'],
+        ]}
+        visual={<FlowSample />}
+      />
 
-          {/* mobil: geniş şema yerine dikey adımlar (yana kaydırma yok) */}
-          <ol className="md:hidden">
-            {FLOW_STEPS.map(([title, tag, body], i) => (
-              <li key={title} className="grid grid-cols-[22px_minmax(0,1fr)] gap-3">
-                <div className="flex flex-col items-center" aria-hidden="true">
-                  <i className="mt-1 h-2.5 w-2.5 rounded-full border-2 border-primary bg-card" />
-                  {i < FLOW_STEPS.length - 1 && <s className="my-0.5 w-0 flex-1 border-l-2 border-dashed border-primary/60" />}
-                </div>
-                <div className="pb-4">
-                  <b className="text-body font-semibold text-foreground">
-                    {title}
-                    {tag && <span className="ml-1.5 rounded-sm bg-secondary px-1.5 py-0.5 font-mono text-micro font-normal text-foreground">{tag}</span>}
-                  </b>
-                  <p className="mt-0.5 text-ui text-muted-foreground">{body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-
-          <div className="hidden overflow-x-auto rounded-xl border border-border bg-background p-6 md:block">
-            <svg viewBox="0 0 900 250" className="block h-auto w-full min-w-[660px]"
-                 role="img" aria-label="İstek akışı: istemci, nginx, market-service, Redis, dış kaynaklar">
-              <g fill="none" stroke="currentColor" strokeWidth="1.2" opacity=".3">
-                <path d="M132 68 H212" /><path d="M332 68 H412" /><path d="M532 68 H612" />
-                <path d="M472 106 V172 H612" /><path d="M132 106 V204 H212 V106" />
-              </g>
-              <g fill="none" stroke="hsl(var(--primary))" strokeWidth="1.7"
-                 strokeDasharray="5 7" className="[animation:flow_1.5s_linear_infinite] motion-reduce:[animation:none]">
-                <path d="M132 68 H212" /><path d="M332 68 H412" /><path d="M532 68 H612" />
-                <path d="M472 106 V172 H612" />
-              </g>
-              {[
-                { x: 12, y: 42, w: 120, h: 52, l: 'İSTEMCİ', t: 'React 19 · Vite', s: ['React Query'] },
-                { x: 212, y: 42, w: 120, h: 52, l: 'KENAR', t: 'nginx', s: [':80'] },
-                { x: 412, y: 42, w: 120, h: 64, l: 'SERVİS', t: 'market-service', s: ['.NET 9 · :5002', 'cookie → Kratos'] },
-                { x: 612, y: 42, w: 120, h: 52, l: 'CACHE', t: 'Redis', s: ['TTL 300s'], hot: true },
-                { x: 612, y: 146, w: 272, h: 52, l: 'DIŞ KAYNAKLAR — CACHE BOŞSA', t: 'Yahoo · Twelve Data · Frankfurter', s: ['fiyat + geçmiş · arama · döviz'] },
-                { x: 212, y: 178, w: 120, h: 52, l: 'KİMLİK', t: 'Ory Kratos', s: [':4433 · cookie'] },
-              ].map((n) => (
-                <g key={n.l}>
-                  <rect x={n.x} y={n.y} width={n.w} height={n.h} rx="8" fill="hsl(var(--card))"
-                        stroke={n.hot ? 'hsl(var(--primary))' : 'hsl(var(--input))'} strokeWidth={n.hot ? 1.5 : 1.2} />
-                  <text x={n.x + 12} y={n.y + 18} className="fill-[hsl(var(--muted-foreground))] font-mono text-[9.5px] tracking-wider">{n.l}</text>
-                  <text x={n.x + 12} y={n.y + 36} className="fill-[hsl(var(--foreground))] text-[12.5px] font-semibold">{n.t}</text>
-                  {n.s.map((line, i) => (
-                    <text key={line} x={n.x + 12} y={n.y + 48 + i * 11} className="fill-[hsl(var(--muted-foreground))] font-mono text-[9.5px]">{line}</text>
-                  ))}
-                </g>
-              ))}
-              <g className="fill-[hsl(var(--muted-foreground))] font-mono text-[9px]">
-                <text x="146" y="62">HTTP</text><text x="346" y="62">/api</text>
-                <text x="546" y="62">GET</text><text x="486" y="140">MISS</text>
-                <text x="146" y="198">session</text>
-              </g>
-            </svg>
-          </div>
-
-          <div className="mt-4 hidden grid-cols-1 gap-4 md:grid md:grid-cols-2">
-            <div className="rounded-xl bg-foreground p-6 shadow-float">
-              <div className="mb-3 flex items-center justify-between gap-3 border-b border-background/15 pb-3">
-                <span className="flex items-center gap-2 font-mono text-micro text-background/60">
-                  <i className="h-[7px] w-[7px] rounded-full bg-up" aria-hidden="true" />docker-compose.yml
-                </span>
-                <span className="font-mono text-micro text-background/60">6 servis</span>
-              </div>
-              <pre className="overflow-x-auto font-code text-micro leading-[1.7] text-background/80">
-{`# tek komutla ayağa kalkar: docker compose up --build -d
-services:
-  web:                nginx              ports: ["80:80"]
-  portfolio-service:  .NET 9             ports: ["5001"]
-  market-service:     .NET 9             ports: ["5002"]
-  kratos:             oryd/kratos:v1.2.0 ports: ["4433","4434"]
-  postgres:           postgres:16-alpine
-  redis:              redis:alpine`}
-              </pre>
-            </div>
-            <div className="grid gap-4">
-              {[
-                ['01 · Kenar', 'nginx statik dosyaları verir, /api\'yi servise yollar.'],
-                ['02 · Kimlik', 'Servis cookie\'yi Kratos\'a doğrulatır; dönen kimlik ID\'siyle veri filtrelenir.'],
-                ['03 · Cache — 04 · Kaynak', 'Önce Redis. Doluysa yanıt buradan döner. Boşsa dış API çağrılır ve sonuç yazılır (gün içi 5 dk, günlük seri 1 saat).'],
-              ].map(([h, d]) => (
-                <div key={h} className="rounded-xl border border-border bg-card p-5 shadow-card">
-                  <h3 className="mb-1 text-ui font-semibold text-foreground">{h}</h3>
-                  <p className="text-ui text-muted-foreground">{d}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ---------- 03 ENTEGRASYONLAR — solda liste, sağda içerik ---------- */}
-      <section id="entegrasyon" className="scroll-mt-4 bg-background py-10 md:py-24 dark:bg-transparent">
-        <div className="mx-auto max-w-[1280px] px-5 md:px-6">
-          <div className="mb-8 max-w-[62ch]">
-            <h2 className="text-head font-bold text-foreground md:text-display">Her teknoloji neden burada</h2>
-            <p className="mt-4 hidden text-body text-muted-foreground md:block">
-              Soldan bir teknoloji seç; nasıl entegre edildiğini, hangi kararların alındığını ve
-              hangi tuzağa düşüldüğünü anlatıyorum. Sırayla dolduruluyor.
-            </p>
-            <p className="mt-3 text-ui text-muted-foreground md:hidden">
-              Birine dokun: ne işe yarıyor, neden seçildi, nasıl kuruldu. Kesik çizgili olanlar henüz yazılmadı.
+      {/* ---------- TEKNOLOJİLER — solda liste, sağda seçilenin anlatımı ---------- */}
+      <section id="teknoloji" className="relative scroll-mt-4 border-t border-border">
+        <Seam />
+        <div className={cn(wrap, railed, 'py-14 md:py-24')}>
+          <div className="reveal mx-auto max-w-[62ch] text-center">
+            <h2 className="text-head font-bold text-foreground md:text-display">Assay&apos;ın arkasındaki teknolojiler</h2>
+            <p className="mt-4 text-body text-muted-foreground">
+              Her biri için kısaca: neden tercih edildi, nasıl uygulandı, ne kazandırdı.
             </p>
           </div>
 
           {/* mobil: 2 sütun ızgara; dokununca teknolojinin kendi sayfası açılır */}
-          <div className="grid grid-cols-2 gap-2 md:hidden">
+          <div className="mt-10 grid grid-cols-2 gap-2 md:hidden">
             {TECH.map((x) => (
               <Link
                 key={x.slug}
                 to={`/landing/tech/${x.slug}`}
                 viewTransition
                 style={{ viewTransitionName: `tech-${x.slug}` }}
-                className={`press flex min-h-[52px] items-center gap-2.5 rounded-xl border bg-card px-3 py-2.5 shadow-card hover:border-input ${
-                  x.detail || x.loadDetail ? 'border-border' : 'border-dashed border-input'
-                }`}
+                className="press flex min-h-[52px] items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2.5 shadow-card hover:border-input"
               >
                 <span className="shrink-0 text-foreground [&>svg]:h-5 [&>svg]:w-5">{x.icon}</span>
                 <span className="min-w-0">
                   <span className="block text-ui font-semibold leading-tight text-foreground">{x.name}</span>
-                  <span className="block truncate font-mono text-micro tracking-wide text-muted-foreground">{x.role}</span>
+                  <span className="block truncate text-micro text-muted-foreground">{x.role}</span>
                 </span>
               </Link>
             ))}
           </div>
 
-          <div className="hidden gap-4 md:grid lg:grid-cols-[260px_minmax(0,1fr)]">
-            {/* sol: dikey teknoloji listesi */}
+          <div className="mt-12 hidden gap-6 md:grid lg:grid-cols-[260px_minmax(0,1fr)]">
             <nav className="h-max overflow-hidden rounded-xl border border-border bg-card shadow-card lg:sticky lg:top-4">
               {TECH.map((x) => {
                 const on = x.slug === active
@@ -442,121 +506,61 @@ services:
                     type="button"
                     onClick={() => setActive(x.slug)}
                     aria-current={on ? 'true' : undefined}
-                    className={`flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left last:border-b-0 ${
-                      on ? 'nav-active' : 'hover:bg-background'
-                    }`}
+                    className={cn('flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left last:border-b-0', on ? 'nav-active' : 'hover:bg-secondary')}
                   >
-                    <span className={`${on ? 'text-primary' : 'text-muted-foreground'} [&>svg]:h-5 [&>svg]:w-5`}>
-                      {x.icon}
-                    </span>
+                    <span className={cn(on ? 'text-primary' : 'text-muted-foreground', '[&>svg]:h-5 [&>svg]:w-5')}>{x.icon}</span>
                     <span className="min-w-0 flex-1">
-                      <span className={`block truncate text-ui ${on ? 'font-semibold text-foreground' : 'text-foreground'}`}>
-                        {x.name}
-                      </span>
-                      <span className="block truncate font-mono text-micro text-muted-foreground">{x.role}</span>
+                      <span className={cn('block truncate text-ui text-foreground', on && 'font-semibold')}>{x.name}</span>
+                      <span className="block truncate text-micro text-muted-foreground">{x.role}</span>
                     </span>
-                    {!x.detail && !x.loadDetail && (
-                      <span className="shrink-0 font-mono text-micro text-muted-foreground">·</span>
-                    )}
                   </button>
                 )
               })}
             </nav>
-
-            {/* sağ: seçilen teknolojinin içeriği */}
             <div className="min-w-0">
-              <Suspense
-                fallback={
-                  <div className="flex min-h-[320px] items-center justify-center rounded-xl border border-border bg-card text-micro text-muted-foreground">
-                    yükleniyor…
-                  </div>
-                }
-              >
-                <TechDetail tech={activeTech} />
-              </Suspense>
+              <TechDetail tech={activeTech} />
             </div>
           </div>
         </div>
       </section>
 
-      {/* ---------- BAŞLA ---------- */}
-      <section id="basla" className="hidden border-t border-border py-10 md:block md:py-24">
-        <div className="mx-auto max-w-[1280px] px-5 md:px-6">
-          <div className="grid items-center gap-7 rounded-xl border border-border bg-background p-6 shadow-card md:p-8 lg:grid-cols-[1fr_auto] lg:gap-8">
-            <div>
-              <h3 className="mb-2 text-head font-bold text-foreground">Defterini aç</h3>
-              <p className="max-w-[50ch] text-ui text-muted-foreground">
-                Kayıt ve giriş <b className="font-semibold text-foreground">Ory Kratos</b>&apos;un self-service
-                akışlarıyla çalışır. Parola bizim kodumuza hiç uğramaz. Giriş yaptıktan sonra portföy,
-                işlem defteri ve piyasa sayfalarına geçersin.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              {session ? (
-                <Cta session={session} className="press rounded-[10px] bg-primary px-5 py-3.5 text-center text-ui font-semibold text-primary-foreground hover:opacity-90 sm:py-3" />
-              ) : (
-                <>
-                  <Link to="/register" reloadDocument className="press rounded-[10px] bg-primary px-5 py-3.5 text-center text-ui font-semibold text-primary-foreground hover:opacity-90 sm:py-3">
-                    Kayıt ol
-                  </Link>
-                  <Link to="/login" reloadDocument className="press rounded-[10px] border border-border bg-card px-5 py-3.5 text-center text-ui font-semibold text-foreground hover:bg-secondary sm:py-3">
-                    Giriş yap
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ---------- 04 ÖDÜNLER ---------- */}
-      <section className="bg-background py-10 md:py-24 dark:bg-transparent">
-        <div className="mx-auto max-w-[1280px] px-5 md:px-6">
-          <div className="mb-8 max-w-[62ch]">
+      {/* ---------- BİLİNÇLİ ÖDÜNLER ---------- */}
+      <section className="relative border-t border-border">
+        <Seam />
+        <div className={cn(wrap, railed, 'py-14 md:py-24')}>
+        <div className="reveal grid gap-10 lg:grid-cols-[5fr_7fr] lg:gap-16">
+          <div>
             <h2 className="text-head font-bold text-foreground md:text-display">Bilinçli ödünler</h2>
-            <p className="mt-4 text-body text-muted-foreground">
-              Bir öğrenme projesinde her yer üretim standardında olmaz. Nerede bilerek aşağı indiğimi yazmak,
-              yanlışlıkla indiğim yerlerden ayırıyor.
+            <p className="mt-4 max-w-[44ch] text-body text-muted-foreground">
+              Her yer üretim standardında değil. Nerede bilerek basit tuttuğumu yazmak, hatalarla karışmasını önlüyor.
             </p>
           </div>
-          {/* mobil: katlanır liste (ilki açık) */}
-          <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card md:hidden">
-            {TRADEOFFS.map(([h, d], i) => (
-              <details key={h} open={i === 0} className="group border-t border-border first:border-t-0">
-                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-ui font-semibold text-foreground [&::-webkit-details-marker]:hidden">
-                  {h}
-                  <span aria-hidden="true" className="font-mono text-muted-foreground group-open:hidden">+</span>
-                  <span aria-hidden="true" className="hidden font-mono text-muted-foreground group-open:inline">−</span>
-                </summary>
-                <p className="px-4 pb-3.5 text-ui text-muted-foreground">{d}</p>
-              </details>
-            ))}
-          </div>
-          <div className="hidden rounded-xl border border-border bg-card p-6 shadow-card md:block md:p-8">
+          <ul className="divide-y divide-border border-y border-border">
             {TRADEOFFS.map(([h, d]) => (
-              <div key={h} className="border-b border-border py-4 first:pt-0 last:border-b-0 last:pb-0">
-                <h3 className="mb-1 text-ui font-semibold text-foreground">{h}</h3>
-                <p className="text-ui text-muted-foreground">{d}</p>
-              </div>
+              <li key={h} className="py-5">
+                <h3 className="text-body font-semibold text-foreground">{h}</h3>
+                <p className="mt-1 text-ui text-muted-foreground">{d}</p>
+              </li>
             ))}
-          </div>
+          </ul>
+        </div>
         </div>
       </section>
 
-      {/* ---------- KAPANIŞ — sayfadaki TEK dolu aksan bandı ---------- */}
-      <section className="py-10 md:py-24">
-        <div className="mx-auto max-w-[1280px] px-5 md:px-6">
-          <div className="rounded-2xl bg-primary p-6 shadow-float md:p-16">
-            <h2 className="max-w-[20ch] text-balance text-head font-bold leading-[1.1] text-primary-foreground md:text-display">
-              Bitmiş bir ürün değil, süren bir defter.
+      {/* ---------- KAPANIŞ — sayfadaki TEK dolu aksan bandı (AK-03) ---------- */}
+      <section className="relative border-t border-border">
+        <Seam />
+        <div className={cn(wrap, railed, 'py-14 md:py-24')}>
+          <div className="reveal rounded-2xl bg-primary px-6 py-12 text-center shadow-float md:py-20">
+            <h2 className="mx-auto max-w-[22ch] text-head font-bold text-primary-foreground md:text-display">
+              Bitmiş bir ürün değil, süren bir proje.
             </h2>
-            <p className="mt-4 max-w-[56ch] text-body text-primary-foreground/85">
-              Kod açık, kararlar dokümanda. Neyi neden yaptığım <code className="font-code">docs/</code> altında
-              standartlar ve öğrenme notları olarak duruyor.
+            <p className="mx-auto mt-4 max-w-[52ch] text-body text-primary-foreground/85">
+              Kod açık, kararlar dokümanda. Hesap aç, kendi portföyünü dene.
             </p>
-            <div className="mt-7 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-              <Cta session={session} className="press w-full rounded-[10px] bg-card px-5 py-3.5 text-center text-ui font-semibold text-foreground hover:opacity-90 sm:w-auto sm:py-3">
-                {session ? 'Uygulamaya git' : 'Kayıt ol'}
+            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <Cta session={session} className="press inline-flex min-h-11 w-full items-center justify-center rounded-[10px] bg-card px-5 py-3 text-center text-ui font-semibold text-foreground hover:opacity-90 sm:w-auto">
+                {session ? 'Uygulamaya git' : 'Kayıt ol'} <ArrowRight className="ml-1 inline h-4 w-4" aria-hidden="true" />
               </Cta>
               {!session && (
                 <Link to="/login" reloadDocument className="text-ui font-semibold text-primary-foreground underline underline-offset-4">
@@ -568,10 +572,19 @@ services:
         </div>
       </section>
 
-      <footer className="border-t border-border py-10">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap justify-between gap-4 px-6 font-mono text-micro tracking-wide text-muted-foreground">
-          <span>{APP_NAME.toUpperCase()} · KİŞİSEL PORTFÖY DEFTERİ</span>
-          <span>FİYATLAR GECİKMELİ OLABİLİR · YATIRIM TAVSİYESİ DEĞİLDİR</span>
+      <footer className="relative border-t border-border">
+        <Seam />
+        <div className={cn(wrap, railed, 'py-10')}>
+          {/* Veri sağlayıcılarının kullanım koşulları için: ticari kullanım ve ürünleştirme yok */}
+          <p className="max-w-[80ch] text-micro text-muted-foreground">
+            {APP_NAME} kişisel ve eğitim amaçlı bir projedir. Ticari bir amacı yoktur, ürün olarak sunulmaz ve
+            ücret alınmaz. Piyasa verileri Yahoo Finance, Twelve Data ve Frankfurter&apos;den alınır; {APP_NAME}&apos;ın
+            bu sağlayıcılarla bir bağlantısı yoktur ve veriler onların kullanım koşullarına tabidir.
+          </p>
+          <div className="mt-4 flex flex-wrap justify-between gap-4 text-micro text-muted-foreground">
+            <span>{APP_NAME} · Kişisel portföy takibi</span>
+            <span>Fiyatlar gecikmeli olabilir · Yatırım tavsiyesi değildir</span>
+          </div>
         </div>
       </footer>
     </div>
