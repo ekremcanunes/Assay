@@ -20,6 +20,8 @@ Sonraya bırakılan işler. Her madde: sorun, neden önemli, seçenekler, öneri
 
 *Eklendi: 2026-10-04 · Bağlam: OTP/2FA işi (`feat/otp-2fa`)*
 
+> **Geçersiz (2026-11-29):** Kendi kendine kayıt kapatıldı; hesaplar yalnız davetle, Kratos Admin API üzerinden açılıyor. Kayıt akışı artık çalışmadığı için bu madde uygulanmaz.
+
 **Sorun.** "Hesap Oluştur"a basıldığı anda Kratos kimliği veritabanına yazar (`verified: false`), doğrulama kodunu sonra gönderir. Kullanıcı kodu girmeden sayfayı kapatırsa hesap yine de vardır. İstenen davranış: **kod girilmeden hesap olmamalı / kullanılamamalı.**
 
 **Şu anki etkisi.** 2FA açıkken (`AUTH_REQUIRED_AAL` ≠ `aal1`) girişte e-postaya OTP gittiği için doğrulanmamış hesap panele pratikte giremez. Ama Kratos'ta adres `verified: false` kalır ve 2FA kapatılırsa doğrulanmamış hesap engelsiz girer.
@@ -292,6 +294,8 @@ Uygulamadan önce DESIGN.md okunur.
 ## Herkese açık kayıt: KVKK yükümlülükleri
 
 *Eklendi: 2026-10-23 · Bağlam: projenin AWS'de herkese açık olması sorusu*
+
+> **Güncelleme (2026-11-29):** Kayıt yalnız davetle. Herkese açık kayıt yok, kapsam daraldı. Davet formu ad, soyad, e-posta ve isteğe bağlı not topluyor; telefon artık hiçbir yerde alınmıyor. Formdaki KVKK onayı için aydınlatma metni yine gerekli.
 
 **Sorun.** Kayıt herkese açık; e-posta ve portföy verisi işleniyor. Aydınlatma metni, gizlilik politikası ve hesap silme yok; veriler yurt dışında duruyor (Neon, AWS, e-posta için Resend).
 
