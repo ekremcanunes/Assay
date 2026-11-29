@@ -10,7 +10,10 @@ public class KratosMiddleware(RequestDelegate next, IHttpClientFactory httpClien
     public async Task InvokeAsync(HttpContext context)
     {
         // /api/auth/options: 2FA adımından önce (AAL1) çağrılır; aşağıdaki AAL kontrolü bu noktada reddeder. Hassas veri dönmez.
-        if (context.Request.Path.StartsWithSegments("/api/auth/options"))
+        // Davet isteği oturumsuz gelir (henüz hesabı yok); onay ucu kendi X-Admin-Token kontrolünü yapar.
+        if (context.Request.Path.StartsWithSegments("/api/auth/options")
+            || context.Request.Path.StartsWithSegments("/api/invite-requests")
+            || context.Request.Path.StartsWithSegments("/api/admin"))
         {
             await next(context);
             return;

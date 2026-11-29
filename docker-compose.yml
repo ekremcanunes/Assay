@@ -104,6 +104,17 @@ services:
       # Kratos'a giden AUTH_REQUIRED_AAL ile ayni deger: /api/auth/options frontend'e 2. adim seceneklerini soyler.
       - Auth__RequiredAal=${AUTH_REQUIRED_AAL:-highest_available}
       - Auth__EmailOtpEnabled=${EMAIL_OTP_ENABLED:-true}
+      # Davet modeli: istek bildirimi ve davet maili bu SMTP ile gider; onay ucu Kratos Admin API'yi kullanir.
+      - Kratos__AdminUrl=http://kratos:4434
+      - Smtp__Host=${SMTP_HOST:-mailpit}
+      - Smtp__Port=${SMTP_PORT:-1025}
+      - Smtp__UseTls=${SMTP_USE_TLS:-false}
+      - Smtp__User=${SMTP_USER:-}
+      - Smtp__Password=${SMTP_PASSWORD:-}
+      - Smtp__From=${COURIER_SMTP_FROM_ADDRESS:-no-reply@assay.com.tr}
+      - Invite__OwnerEmail=${OWNER_EMAIL:-}
+      - Invite__AdminToken=${INVITE_ADMIN_TOKEN:-}
+      - Invite__AppUrl=${APP_URL:-http://localhost}
     depends_on:
       - market-service
       - kratos

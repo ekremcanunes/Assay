@@ -8,6 +8,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<WatchlistItem> WatchlistItems => Set<WatchlistItem>();
+    public DbSet<InviteRequest> InviteRequests => Set<InviteRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -46,6 +47,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(w => w.Market).HasDefaultValue(string.Empty);
             entity.Property(w => w.PriceAtAdd).HasPrecision(18, 8);
             entity.HasIndex(w => new { w.UserId, w.Market, w.Symbol }).IsUnique();
+        });
+
+        modelBuilder.Entity<InviteRequest>(entity =>
+        {
+            entity.Property(r => r.FirstName).HasMaxLength(50);
+            entity.Property(r => r.LastName).HasMaxLength(50);
+            entity.Property(r => r.Email).HasMaxLength(320);
+            entity.Property(r => r.Note).HasMaxLength(500);
+            entity.Property(r => r.Status).HasConversion<string>().HasMaxLength(16);
+            // Tekil değil: onaylanmış eski istek ile yeni istek aynı e-postayla bir arada olabilir.
+            entity.HasIndex(r => r.Email);
         });
     }
 }

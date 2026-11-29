@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using portfolio_service.Clients;
@@ -40,6 +41,33 @@ builder.Services.AddHttpClient<IMarketServiceClient, MarketServiceClient>(client
 });
 
 builder.Services.AddHttpClient("Kratos");
+builder.Services.AddHttpClient<IKratosAdminClient, KratosAdminClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Kratos:AdminUrl"] ?? "http://kratos:4434");
+});
+
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
+builder.Services.Configure<InviteOptions>(builder.Configuration.GetSection("Invite"));
+builder.Services.AddSingleton<IMailSender, SmtpMailSender>();
+builder.Services.AddScoped<InviteService>();
+
+// Davet formu oturumsuz: IP başına saatte 5 istek. Gerçek IP'yi nginx X-Real-IP ile verir
+// (prod'da Cloudflare'in CF-Connecting-IP'sinden, yalnız Cloudflare adreslerine güvenerek).
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("invite", context =>
+    {
+        var ip = context.Request.Headers["X-Real-IP"].ToString();
+        if (string.IsNullOrEmpty(ip)) ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
+            Window = TimeSpan.FromHours(1),
+            QueueLimit = 0,
+        });
+    });
+});
 
 builder.Services.AddScoped<IAssetService, AssetService>();
 builder.Services.AddScoped<ITransactionService, TransactionService>();
@@ -69,6 +97,13 @@ var authOptions = app.Services.GetRequiredService<IOptions<AuthOptions>>().Value
 if (authOptions.IsMisconfigured())
     app.Logger.LogError("{Message}", AuthOptions.MisconfiguredMessage);
 
+// Davet ayarı eksikse istekler kaydedilir ama kimseye haber gitmez / onay yapılamaz: açılışta görünür olsun.
+var inviteOptions = app.Services.GetRequiredService<IOptions<InviteOptions>>().Value;
+if (string.IsNullOrWhiteSpace(inviteOptions.OwnerEmail))
+    app.Logger.LogWarning("Invite:OwnerEmail is empty; invite request notifications will fail");
+if (string.IsNullOrWhiteSpace(inviteOptions.AdminToken))
+    app.Logger.LogWarning("Invite:AdminToken is empty; invite approval endpoint rejects every call");
+
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -82,6 +117,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseSerilogRequestLogging();
 app.UseCors();
+app.UseRateLimiter();
 app.UseMiddleware<KratosMiddleware>();
 app.UseMiddleware<CacheLifetimeMiddleware>();
 app.MapControllers();
