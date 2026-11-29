@@ -10,6 +10,11 @@ api.interceptors.response.use(undefined, (error) => {
   return Promise.reject(error)
 })
 
+// Oturumsuz: "Davet iste" formu (kayıt yalnız davetle)
+export const inviteApi = {
+  request: (body) => api.post('/api/invite-requests', body),
+}
+
 export const assetApi = {
   getAll: () => api.get('/api/assets'),
   buy: (data) => api.post('/api/assets/buy', data),

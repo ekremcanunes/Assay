@@ -40,12 +40,12 @@ function Seam() {
   )
 }
 
-// Ana çağrı: oturum yoksa kayıt, varsa doğrudan uygulama (Kratos akışı için kayıt tam sayfa yüklenir)
+// Ana çağrı: oturum yoksa davet isteği formu (kayıt yalnız davetle), varsa doğrudan uygulama
 function Cta({ session, className, children }) {
   return session ? (
     <Link to="/overview" className={className}>{children ?? 'Uygulamaya git'}</Link>
   ) : (
-    <Link to="/register" reloadDocument className={className}>{children ?? 'Kayıt ol'}</Link>
+    <Link to="/register" className={className}>{children ?? 'Davet iste'}</Link>
   )
 }
 
@@ -366,8 +366,8 @@ export default function Landing() {
                 <Link to="/login" reloadDocument className="inline-flex min-h-11 items-center whitespace-nowrap px-2 py-2.5 text-ui font-semibold text-foreground hover:underline hover:underline-offset-4">
                   Giriş yap
                 </Link>
-                <Link to="/register" reloadDocument className="press inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] bg-primary px-4 py-2.5 text-ui font-semibold text-primary-foreground hover:opacity-90">
-                  Kayıt ol
+                <Link to="/register" className="press inline-flex min-h-11 items-center whitespace-nowrap rounded-[10px] bg-primary px-4 py-2.5 text-ui font-semibold text-primary-foreground hover:opacity-90">
+                  Davet iste
                 </Link>
               </>
             )}
@@ -560,7 +560,7 @@ export default function Landing() {
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Cta session={session} className="press inline-flex min-h-11 w-full items-center justify-center rounded-[10px] bg-card px-5 py-3 text-center text-ui font-semibold text-foreground hover:opacity-90 sm:w-auto">
-                {session ? 'Uygulamaya git' : 'Kayıt ol'} <ArrowRight className="ml-1 inline h-4 w-4" aria-hidden="true" />
+                {session ? 'Uygulamaya git' : 'Davet iste'} <ArrowRight className="ml-1 inline h-4 w-4" aria-hidden="true" />
               </Cta>
               {!session && (
                 <Link to="/login" reloadDocument className="text-ui font-semibold text-primary-foreground underline underline-offset-4">

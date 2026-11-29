@@ -20,7 +20,7 @@ import Landing from './pages/Landing'
 import LandingTech from './pages/LandingTech'
 import AuthError from './pages/AuthError'
 import Login from './pages/Login'
-import Register from './pages/Register'
+import InviteRequest from './pages/InviteRequest'
 import Recovery from './pages/Recovery'
 import Settings from './pages/Settings'
 
@@ -53,7 +53,7 @@ export default function App() {
             <Route path="/landing" element={<Landing />} />
             <Route path="/landing/tech/:slug" element={<LandingTech />} />
             <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
+            <Route path="/register" element={<InviteRequest />} />
             <Route path="/recovery" element={<Recovery />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/error" element={<AuthError />} />

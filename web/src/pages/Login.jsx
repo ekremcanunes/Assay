@@ -268,7 +268,7 @@ export default function Login() {
                 </button>
                 <p className="mt-3 text-center text-ui text-muted-foreground md:mt-5 md:text-left">
                   {t('auth.noAccount')}{' '}
-                  <Link to="/register" reloadDocument className="font-semibold text-primary underline-offset-4 hover:underline">{t('auth.createOne')}</Link>
+                  <Link to="/register" className="font-semibold text-primary underline-offset-4 hover:underline">{t('auth.requestInvite')}</Link>
                 </p>
               </div>
             </form>
