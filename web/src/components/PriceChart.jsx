@@ -26,10 +26,14 @@ const tradingViewUrl = (symbol, assetType, exchange) => {
   return null
 }
 
-export default function PriceChart({ market = '', symbol, assetType = 'Stock', exchange, height = 320 }) {
+// range + onRangeChange verilirse aralık dışarıdan yönetilir (başlıktaki dönem değişimi aynı aralığı izler);
+// verilmezse bileşen kendi durumunu tutar.
+export default function PriceChart({ market = '', symbol, assetType = 'Stock', exchange, height = 320, range: rangeProp, onRangeChange }) {
   const { t } = useLanguage()
   const { dark } = useTheme() // tema değişince grafik yeni token'larla yeniden kurulur
-  const [range, setRange] = useState('1mo')
+  const [ownRange, setOwnRange] = useState('1mo')
+  const range = rangeProp ?? ownRange
+  const setRange = onRangeChange ?? setOwnRange
   const containerRef = useRef(null)
   const { data, isLoading, isError } = usePriceHistory(market, symbol, assetType, range)
 

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -9,6 +10,8 @@ import PriceChart from '@/components/PriceChart'
 import WatchButton from '@/components/WatchButton'
 import { StockStats } from '@/components/market/StockStats'
 import { num, pct } from '@/components/market/marketFormat'
+import { rangeChange, rangeHint, rangeLabel } from '@/components/market/rangeChange'
+import { Tooltip } from '@/components/ui/tooltip'
 import { buyPath } from '@/lib/portfolioCategories'
 import { catOf } from '@/lib/assetColors'
 import { cn } from '@/lib/utils'
@@ -30,6 +33,10 @@ export default function AssetDetail() {
   const quote = useQuote(supported ? market : null, supported ? symbol : null)
   const instrument = useInstrument(supported ? market : null, supported ? symbol : null)
   const { data: history } = usePriceHistory(market, supported ? symbol : null, 'Stock', '1y')
+  // Grafik aralığı burada tutulur: başlıktaki değişim aynı aralığa göre hesaplanır.
+  // Sorgu anahtarı PriceChart'ınkiyle aynı, ek istek gitmez.
+  const [range, setRange] = useState('1mo')
+  const { data: rangeHistory } = usePriceHistory(market, supported ? symbol : null, 'Stock', range)
   const { data: holdings = [] } = useHoldings()
 
   if (supported && (quote.isLoading || instrument.isLoading)) return <PageLoader />
@@ -40,9 +47,8 @@ export default function AssetDetail() {
   const currency = q?.nativeCurrency || info?.currency || 'TRY'
   const cur = curOf(currency)
   const price = q ? (q.nativeCurrency === 'USD' ? q.priceInUsd : q.priceInTry) : null
-  const change = price != null && q?.previousClose ? price - q.previousClose : null
-  const changePct = change != null ? (change / q.previousClose) * 100 : null
-  const up = (changePct ?? 0) >= 0
+  const rc = rangeChange(range, price, q?.previousClose, rangeHistory?.previousClose)
+  const up = (rc?.change ?? 0) >= 0
   const exchange = info?.exchange || q?.exchange || market
   const holding = holdings.find((h) => h.assetType === 'Stock' && h.market === market && h.symbol === symbol)
   const cat = catOf('Stock')
@@ -92,20 +98,24 @@ export default function AssetDetail() {
                     </div>
                   )}
                 </div>
-                {changePct != null && (
-                  <div className="flex items-center gap-2">
-                    <span className={cn('tabular text-ui font-semibold', up ? 'text-up' : 'text-down')}>
-                      {change >= 0 ? '+' : ''}{num(change)} {cur}
-                    </span>
-                    <span className={cn('tabular rounded-sm px-2 py-0.5 text-ui font-semibold', up ? 'chip-up' : 'chip-down')}>{pct(changePct)}</span>
-                  </div>
+                {rc && (
+                  // Etiket görünür (dokunmatikte ipucu açılmaz); ipucu tabanı söyler.
+                  <Tooltip content={rangeHint(t, rc, cur)}>
+                    <div tabIndex={0} className="flex items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                      <span className="text-micro text-muted-foreground">{rangeLabel(t, rc)}</span>
+                      <span className={cn('tabular text-ui font-semibold', up ? 'text-up' : 'text-down')}>
+                        {up ? '+' : ''}{num(rc.change)} {cur}
+                      </span>
+                      <span className={cn('tabular rounded-sm px-2 py-0.5 text-ui font-semibold', up ? 'chip-up' : 'chip-down')}>{pct(rc.changePct)}</span>
+                    </div>
+                  </Tooltip>
                 )}
               </div>
             ) : (
               <p className="text-ui text-muted-foreground">{t('asset.noPrice')}</p>
             )}
             <div className="mt-4">
-              <PriceChart key={`${market}:${symbol}`} market={market} symbol={symbol} assetType="Stock" exchange={market} height={320} />
+              <PriceChart key={`${market}:${symbol}`} market={market} symbol={symbol} assetType="Stock" exchange={market} height={320} range={range} onRangeChange={setRange} />
             </div>
             {price != null && <StockStats s={{ ...q, price }} candles={history?.candles} cur={cur} />}
           </section>
