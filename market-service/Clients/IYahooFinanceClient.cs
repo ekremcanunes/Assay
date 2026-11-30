@@ -10,7 +10,8 @@ public interface IYahooFinanceClient
     Task<List<decimal>> GetCloseSeriesAsync(string yahooSymbol, string range);
 
     // OHLC + hacim serisi (grafik). Aynı endpoint; interval aralığa göre seçilir.
-    Task<(List<Candle> Candles, string Currency)> GetCandlesAsync(string yahooSymbol, string range, string interval);
+    // PreviousClose: ilk mumdan önceki kapanış (meta.chartPreviousClose), dönem değişiminin tabanı.
+    Task<(List<Candle> Candles, string Currency, decimal? PreviousClose)> GetCandlesAsync(string yahooSymbol, string range, string interval);
 
     // Belirli bir tarih penceresindeki günlük kapanışlar. GetCloseSeriesAsync'in
     // tarihli/pencereli kuzeni; range= bugüne göreli olduğu için eski tarihler

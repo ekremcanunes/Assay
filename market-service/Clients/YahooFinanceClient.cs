@@ -97,7 +97,7 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
         }
     }
 
-    public async Task<(List<Candle> Candles, string Currency)> GetCandlesAsync(string yahooSymbol, string range, string interval)
+    public async Task<(List<Candle> Candles, string Currency, decimal? PreviousClose)> GetCandlesAsync(string yahooSymbol, string range, string interval)
     {
         try
         {
@@ -112,13 +112,15 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var result = doc.RootElement.GetProperty("chart").GetProperty("result");
             if (result.ValueKind != JsonValueKind.Array || result.GetArrayLength() == 0)
-                return ([], string.Empty);
+                return ([], string.Empty, null);
 
             var root = result[0];
             var stamps = root.GetProperty("timestamp");
             var q = root.GetProperty("indicators").GetProperty("quote")[0];
-            var currency = root.GetProperty("meta").TryGetProperty("currency", out var c)
+            var meta = root.GetProperty("meta");
+            var currency = meta.TryGetProperty("currency", out var c)
                 ? c.GetString() ?? string.Empty : string.Empty;
+            decimal? previousClose = TryGetDecimal(meta, "chartPreviousClose", out var cpc) ? cpc : null;
 
             var opens = q.GetProperty("open");
             var highs = q.GetProperty("high");
@@ -146,12 +148,12 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
                 });
             }
 
-            return (candles, currency);
+            return (candles, currency, previousClose);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get Yahoo candles for {Symbol}", LogSanitizer.ForLog(yahooSymbol));
-            return ([], string.Empty);
+            return ([], string.Empty, null);
         }
     }
 

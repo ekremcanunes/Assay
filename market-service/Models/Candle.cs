@@ -17,4 +17,8 @@ public class PriceHistory
     public string Range { get; set; } = string.Empty;
     public string Currency { get; set; } = string.Empty;
     public List<Candle> Candles { get; set; } = [];
+
+    // Dönemin başlangıç tabanı: ilk mumdan önceki kapanış (Yahoo meta.chartPreviousClose).
+    // Seçili aralığa göre değişim bununla hesaplanır. Altın ve dövizde yok (null).
+    public decimal? PreviousClose { get; set; }
 }

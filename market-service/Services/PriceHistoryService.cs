@@ -64,8 +64,8 @@ public class PriceHistoryService : IPriceHistoryService
 
     private async Task<PriceHistory> StockHistoryAsync(string market, string symbol, (string Range, string Interval) spec)
     {
-        var (candles, currency) = await _yahoo.GetCandlesAsync(YahooSymbol.ToYahoo(market, symbol), spec.Range, spec.Interval);
-        return new PriceHistory { Candles = candles, Currency = currency };
+        var (candles, currency, previousClose) = await _yahoo.GetCandlesAsync(YahooSymbol.ToYahoo(market, symbol), spec.Range, spec.Interval);
+        return new PriceHistory { Candles = candles, Currency = currency, PreviousClose = previousClose };
     }
 
     // Altın: GC=F USD/ons → gram TL. Her mum KENDİ GÜNÜNÜN kuruyla çevrilir.
@@ -74,7 +74,8 @@ public class PriceHistoryService : IPriceHistoryService
     // kavramı sorduğu için iki yer aynı cevabı vermek zorunda (bkz. spec §5).
     private async Task<PriceHistory> GoldHistoryAsync((string Range, string Interval) spec)
     {
-        var (candles, _) = await _yahoo.GetCandlesAsync("GC=F", spec.Range, spec.Interval);
+        // Ons tabanı (USD) gram TL'ye çevrilmediği için PreviousClose kullanılmaz.
+        var (candles, _, _) = await _yahoo.GetCandlesAsync("GC=F", spec.Range, spec.Interval);
         if (candles.Count == 0) return new PriceHistory();
 
         var first = DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(candles[0].Time).UtcDateTime);
