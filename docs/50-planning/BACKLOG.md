@@ -325,7 +325,7 @@ Uygulamadan önce DESIGN.md okunur.
 - **Yahoo Finance (fiyatlar).** Kullanılan `query1.finance.yahoo.com/v8/finance/chart` resmi API değil; anahtar ve sözleşme yok. Yahoo her an değiştirip engelleyebilir; bulut IP'leri daha sık engellenir. İzinsiz ticari kullanım risklidir.
 - **Frankfurter (döviz).** Açık kaynak, ECB referans kurları; risk düşük.
 - **BIST verisi.** Üçüncü kişilere dağıtımı (özellikle anlık) Borsa İstanbul lisansına tabi.
-- **Borsa İstanbul endeks bileşen dosyası (BIST 30/100 üyeliği).** `borsaistanbul.com/datum/hisse_endeks_ds.csv`, haftalık indirilip veritabanında tutuluyor (2026-11-16). Sitenin "Telif Hakkı ve Çekince İhbarı": bilgiler "sadece bilgi edinme amacıyla" kullanılabilir; yazılı izin olmadan kopyalanamaz, saklanamaz, dağıtılamaz. Herkese açılmadan önce Borsa İstanbul'dan yazılı izin.
+- **Borsa İstanbul endeks bileşen dosyası (BIST 30/100 üyeliği).** `borsaistanbul.com/datum/hisse_endeks_ds.csv`, ayardaki aralıkla (`BIST_SYNC_CRON`, `BIST_MAX_AGE_DAYS`) indirilip veritabanında tutuluyor (2026-11-16; ayarlar 2026-12-07). Sitenin "Telif Hakkı ve Çekince İhbarı": bilgiler "sadece bilgi edinme amacıyla" kullanılabilir; yazılı izin olmadan kopyalanamaz, saklanamaz, dağıtılamaz. Herkese açılmadan önce Borsa İstanbul'dan yazılı izin.
 
 **Neden önemli.** Kişisel ve az trafikli projede pratik risk düşük; en olası sonuç Yahoo'nun engellemesi ya da Twelve Data'nın anahtarı kapatması (teknik kesinti). Herkese açık ya da ticari ürün olursa izinsiz veri kullanımı somut hukuki risk olur.
 
@@ -467,7 +467,7 @@ Kullanıcı oturumu bir istekte iki kez (portfolio-service ve market-service) Kr
 
 *Eklendi: 2026-11-16 · Bağlam: BIST 30/100 üyeliğini resmî kaynaktan alma (spec `docs/superpowers/specs/2026-11-16-bist30-resmi-liste-design.md`)*
 
-**Sorun.** Endeks bileşen senkronu kaynak okunamazsa `Warning`, liste 10 günden eskiyse `Error` yazar; Twelve Data senkronu da sorunlarını yalnızca loga yazar. Log için alarm yok; kurulu tek alarm bütçe alarmı (`LOGGING.md`).
+**Sorun.** Endeks bileşen senkronu kaynak okunamazsa `Warning` yazar (eskime `Error`'u 2026-12-07'de kaldırıldı; job her çalışmada yalnız ne yaptığını `Information` ile yazar); Twelve Data senkronu da sorunlarını yalnızca loga yazar. Log için alarm yok; kurulu tek alarm bütçe alarmı (`LOGGING.md`).
 
 **Neden önemli.** "BT müdahale etsin" kararı ancak biri logu görürse işler. Ekran son listeyi göstermeye devam ettiği için sorun kullanıcı tarafında fark edilmez; liste sessizce eskiyebilir.
 

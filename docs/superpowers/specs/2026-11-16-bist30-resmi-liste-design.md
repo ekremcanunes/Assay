@@ -120,3 +120,58 @@ Test projesi yok.
 - Borsa İstanbul'un User-Agent başlığı olmadan cevap verip vermediği (keşifte tarayıcı UA'sı kullanıldı).
 - İndirme zaman aşımı; sınıf/dosya adları; dosya kodlaması (bugün ASCII, Türkçe karakter gelirse windows-1254 olabilir).
 - `BACKLOG.md`: "Veri lisansları"na Borsa İstanbul CSV satırı; log alarmı eksikliği notu.
+
+## Değişiklik — 2026-12-07: senkron tamamen ayardan yönetilir
+
+*Boyut: küçük değişiklik. Bu bölüm yukarıdaki "Ayarlar" ve "Akış" bölümlerinin ilgili kısımlarının yerini alır.*
+
+### Neden
+
+- Kod ve compose kendi varsayılan değerlerini üretiyordu (kaynak URL'si compose'da, cron `appsettings.json`'da, açılış eşiği 7 gün ve eskime eşiği 10 gün kodda). Kullanıcı bu değerleri kendisi koymak ve değiştirmek istiyor.
+- Job kapatılamıyordu. Kullanıcı job'ı uzun süre kapalı tutabilmek istiyor.
+- Syncer, okunan listenin tarihine bakmadan tabloyu siliyor ve yeniden yazıyordu. Eski bir dosya daha yeni bir listenin yerine yazılabiliyordu.
+- Eskime `Error` logu, kodun kendi seçtiği bir süreyle alarm üretmesiydi. Kullanıcı kararı: log yalnız job'ın çalıştığını ve ne yaptığını gösterir; alarm üretmez.
+
+### Ayarlar
+
+Hepsi `.env` → `docker-compose.yml` → `BorsaIstanbul:*` yolunu izler. Compose değerleri `:-` varsayılanı olmadan geçirir. `appsettings.json`'da `BorsaIstanbul` bölümü yoktur. Kodda varsayılan yoktur.
+
+| `.env` anahtarı | Ayar | Önerilen değer (`.env.example`) | İş |
+|---|---|---|---|
+| `BIST_SYNC_ENABLED` | `BorsaIstanbul:Enabled` | `true` | Job açık/kapalı. |
+| `BIST_CONSTITUENTS_SOURCE` | `BorsaIstanbul:ConstituentsSource` | Borsa İstanbul URL'si | `http` ile başlarsa indirilir, değilse dosyadan okunur (değişmedi). |
+| `BIST_SYNC_CRON` | `BorsaIstanbul:Cron` | `0 17 * * 1-5` | Kontrol zamanı, Türkiye saati. |
+| `BIST_MAX_AGE_DAYS` | `BorsaIstanbul:MaxAgeDays` | `5` | Liste bu yaşa gelince kaynak okunur. 0 ve üstü tam sayı. |
+
+`BIST_DATA_DIR` ve lokal volume (`docker-compose.override.yml`) değişmez.
+
+### Davranış
+
+1. `Enabled=false` ise job başlamaz ve bir `Information` satırı loglar.
+2. `Enabled` eksik ya da `true`/`false` değilse, ya da job açıkken diğer üç değerden biri eksik ya da geçersizse job başlamaz. Eksik anahtarın adıyla `Error` loglar. Servis çalışmaya devam eder; tablo son listeyle kalır.
+3. Servis açılırken ve her cron zamanında listenin yaşını hesaplar: yaş = bugün − tablodaki `AsOf` (gün). Yaş `MaxAgeDays`'ten küçükse kaynağı okumaz. Tablo boşsa ya da yaş `MaxAgeDays`'e eşit ya da büyükse kaynağı okur. Bu kural açılıştaki sabit 7 günün yerini alır.
+4. Okunan listenin tarihi tablodaki `AsOf`'tan yeniyse tabloya yazar. Değilse yazmaz. Tablo boşsa yazar.
+5. Her çalışma tek bir `Information` satırıyla biter: "liste taze, kaynak okunmadı", "kaynak yeni değil, tablo değişmedi" ya da "liste güncellendi".
+6. Kaynak okunamaz ya da reddedilirse mevcut `Warning` loglanır. Tablo değişmez.
+7. Eskime `Error` logu ve `StaleAfterDays` sabiti kaldırılır. Alarm kurulmaz.
+
+**Yaş ve TARIH.** `AsOf` dosyadaki TARIH sütunudur. Borsa İstanbul dosyayı işlem günü ~16:30'da yayınlar ve TARIH'e bir sonraki işlem gününü yazar (gözlem: Cuma 04.12 16:31 → TARIH 07/12). Bu yüzden yazmadan hemen sonra yaş 0 ya da eksidir. Sonuç: `MaxAgeDays=1` her gün değil, gün aşırı okur. Her cron zamanında okumak için `0` yazılır. Yeni olmayan liste yazılmadığı için sık okumak tabloyu bozmaz.
+
+### Log görünürlüğü
+
+`LOGGING.md` prod seviyesini `Warning` yapar. Bu seviyede job'ın `Information` satırları düşer. Bu yüzden `appsettings.json`'da `Serilog:MinimumLevel:Override` altına iki kaynak `Information` olarak eklenir: `market_service.Services.IndexConstituentSyncJob` ve `market_service.Services.IndexConstituentSyncer`. Hacim çalışma başına bir satırdır (cron hafta içi günde bir ise günde en çok bir satır). `LOGGING.md` §3'teki istisna listesine bu satır da yazılır.
+
+### Kapsam dışı
+
+- Twelve Data senkronu (`InstrumentSyncJob`, `InstrumentSync:Cron`).
+- Job'daki beklenmeyen hata `Error`'u ("sync failed") ve katalog eksikleri `Warning`'i değişmez.
+
+### Prod
+
+Prod yeniden açılmadan önce dört anahtar Secrets Manager'daki `assay/prod/env` sırrına eklenmeli. Eklenmezse prod'da job başlamaz ve `Error` loglar; tablo son listeyle kalır.
+
+### Doğrulama
+
+Test projesi yok.
+- `dotnet build` hatasız.
+- WSL'de compose ile: `ENABLED=false` → "disabled" satırı; bir anahtar boş → adıyla `Error`; `MAX_AGE_DAYS` büyük → "taze, okunmadı"; `MAX_AGE_DAYS=0` → kaynak okunur, tablodaki tarih aynıysa "yeni değil".

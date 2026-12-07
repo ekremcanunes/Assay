@@ -1,23 +1,35 @@
+using System.Globalization;
 using Cronos;
 using market_service.Common;
 
 namespace market_service.Services;
 
-// Endeks bileşen senkronunu zamanlar: cron (BorsaIstanbul:Cron, Türkiye saati) geldiğinde, ve açılışta
-// tablo boşsa ya da liste bir haftadan eskiyse (planlı çalışma kaçırılmış) IndexConstituentSyncer'ı çağırır.
+// Endeks bileşen senkronunu zamanlar. Bütün değerler ayardan gelir (BorsaIstanbul:*), kodda varsayılan yok
+// (bkz. docs/superpowers/specs/2026-11-16-bist30-resmi-liste-design.md, "Değişiklik — 2026-12-07").
+// Açılışta ve her cron zamanında (Türkiye saati) liste MaxAgeDays yaşına geldiyse IndexConstituentSyncer'ı çağırır.
 // Twelve Data senkronundan (InstrumentSyncJob) bağımsızdır: ayrı zamanlama, ayrı hata.
 public class IndexConstituentSyncJob(IServiceScopeFactory scopeFactory, IConfiguration configuration,
     IndexMembership membership, ILogger<IndexConstituentSyncJob> logger) : BackgroundService
 {
     private static readonly TimeSpan MaxDelayStep = TimeSpan.FromDays(1);
-    private const int StartupRunAfterDays = 7;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Servis çalışmaya devam eder; piyasa özeti tablodaki son listeyle sürer, yalnızca liste güncellenmez.
+        // Ayar hatasında servis çalışmaya devam eder; piyasa özeti tablodaki son listeyle sürer.
+        if (!bool.TryParse(configuration["BorsaIstanbul:Enabled"], out var enabled))
+        {
+            logger.LogError("Index constituent sync not started: BorsaIstanbul:Enabled is missing or not true/false");
+            return;
+        }
+        if (!enabled)
+        {
+            logger.LogInformation("Index constituent sync disabled: BorsaIstanbul:Enabled is false");
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(configuration["BorsaIstanbul:ConstituentsSource"]))
         {
-            logger.LogError("Index constituent sync disabled: BorsaIstanbul:ConstituentsSource is empty");
+            logger.LogError("Index constituent sync not started: BorsaIstanbul:ConstituentsSource is empty");
             return;
         }
 
@@ -28,14 +40,18 @@ public class IndexConstituentSyncJob(IServiceScopeFactory scopeFactory, IConfigu
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Index constituent sync disabled: invalid BorsaIstanbul:Cron value");
+            logger.LogError(ex, "Index constituent sync not started: BorsaIstanbul:Cron is missing or invalid");
             return;
         }
 
-        if (membership.AsOf is not { } asOf || asOf.AddDays(StartupRunAfterDays) < MarketClock.Today)
-            await RunSyncAsync(stoppingToken);
-        else
-            logger.LogInformation("Index constituent sync on startup skipped: list as of {AsOf}", asOf);
+        if (!int.TryParse(configuration["BorsaIstanbul:MaxAgeDays"], NumberStyles.None, CultureInfo.InvariantCulture,
+                out var maxAgeDays))
+        {
+            logger.LogError("Index constituent sync not started: BorsaIstanbul:MaxAgeDays is missing or not a whole number 0 or above");
+            return;
+        }
+
+        await RunIfDueAsync(maxAgeDays, stoppingToken);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -54,12 +70,21 @@ public class IndexConstituentSyncJob(IServiceScopeFactory scopeFactory, IConfigu
                 return;
             }
 
-            await RunSyncAsync(stoppingToken);
+            await RunIfDueAsync(maxAgeDays, stoppingToken);
         }
     }
 
-    private async Task RunSyncAsync(CancellationToken ct)
+    // Yaş = bugün − AsOf. AsOf dosyadaki TARIH'tir; Borsa İstanbul oraya bir sonraki işlem gününü yazar,
+    // bu yüzden yazmadan hemen sonra yaş 0 ya da eksidir. Tablo boşsa kaynak her zaman okunur.
+    private async Task RunIfDueAsync(int maxAgeDays, CancellationToken ct)
     {
+        if (membership.AsOf is { } asOf && MarketClock.Today.DayNumber - asOf.DayNumber < maxAgeDays)
+        {
+            logger.LogInformation("Index constituent sync ran: list as of {AsOf} is younger than {MaxAgeDays} days; source not read",
+                asOf, maxAgeDays);
+            return;
+        }
+
         try
         {
             using var scope = scopeFactory.CreateScope();

@@ -1,6 +1,5 @@
 using System.Globalization;
 using market_service.Clients;
-using market_service.Common;
 using market_service.Data;
 using market_service.Models;
 using Microsoft.EntityFrameworkCore;
@@ -20,20 +19,23 @@ public class IndexConstituentSyncer(IBorsaIstanbulClient client, MarketDbContext
         [IndexConstituent.Bist100] = 100,
     };
 
-    // Haftalık senkronda bir çalışma kaçsa bile bu süre aşılmaz; aşılırsa kaynak okunamıyor
-    // ya da Borsa İstanbul dosyayı güncellemiyor demektir.
-    private const int StaleAfterDays = 10;
-
     public async Task SyncAsync(CancellationToken ct)
     {
+        // Okuma ya da ret durumunda client/Parse Warning yazdı; tablo değişmez.
         var csv = await client.GetConstituentsCsvAsync(ct);
         var rows = csv is null ? null : Parse(csv);
-        if (rows is not null)
-            await ReplaceAsync(rows, ct);
+        if (rows is null) return;
 
-        if (membership.AsOf is not { } asOf || asOf.AddDays(StaleAfterDays) < MarketClock.Today)
-            logger.LogError("Index constituents are stale: list as of {AsOf}, older than {Days} days; check BorsaIstanbul:ConstituentsSource",
-                membership.AsOf, StaleAfterDays);
+        // Yalnız daha yeni liste yazılır: eski bir dosya (ör. elle konan) yeni listenin yerine geçmez.
+        var sourceAsOf = rows.Max(r => r.AsOf);
+        if (membership.AsOf is { } asOf && sourceAsOf <= asOf)
+        {
+            logger.LogInformation("Index constituent sync ran: source list as of {SourceAsOf} is not newer than {AsOf}; table unchanged",
+                sourceAsOf, asOf);
+            return;
+        }
+
+        await ReplaceAsync(rows, ct);
     }
 
     // Dosya: ";" ayraçlı, ilk iki satır başlık (TR + EN). Sütunlar:
@@ -94,7 +96,7 @@ public class IndexConstituentSyncer(IBorsaIstanbulClient client, MarketDbContext
             logger.LogWarning("Index constituents not in the active instrument catalog (symbol may have changed): {Symbols}",
                 string.Join(",", missing));
 
-        logger.LogInformation("Index constituents updated: {Counts}, as of {AsOf}",
+        logger.LogInformation("Index constituent sync ran: list updated: {Counts}, as of {AsOf}",
             string.Join(", ", ExpectedCounts.Keys.Select(c => $"{c} {membership.Symbols(c).Count}")), membership.AsOf);
     }
 }

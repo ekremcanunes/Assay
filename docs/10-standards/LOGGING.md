@@ -39,6 +39,8 @@ Prod'da `Information` **kalıcı olarak açık bırakılmaz**. Sorun analizi iç
 
 Kapsamı istek başına tek satırdır (§4); uygulamanın geri kalan `Information` logları prod'da kapalı kalır. **Bu override silinmez** — silinirse prod'da trafik ve süre görünürlüğü tamamen kaybolur.
 
+**İstisna — BIST endeks senkronu (market-service).** `market_service.Services.IndexConstituentSyncJob` ve `market_service.Services.IndexConstituentSyncer` da `Information`'a açılmıştır. Job her çalışmada ne yaptığını tek `Information` satırıyla yazar (kapalı / liste taze / kaynak yeni değil / liste güncellendi); prod `Warning` iken bu satırlar düşerdi ve job'ın çalışıp çalışmadığı görünmezdi. Hacim çalışma başına bir satırdır.
+
 ### Seviye nasıl değiştirilir
 
 Deploy gerektirmez — `.env` dosyasındaki üç ayrı kadran ile. Her biri farklı bir log kümesini yönetir; **tek bir kadran hepsini birden açmaz**:
