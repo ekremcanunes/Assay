@@ -1,0 +1,45 @@
+# Loki: dev log deposu (tek süreç, dosya sistemi). Bkz. LOGGING.md "Toplama (dev)".
+# Ortam değişkenleri (LOKI_RETENTION) dosyaya açılışta yerleşir: Loki -config.expand-env=true ile başlar.
+# Dikkat: bu mod yorumlar dahil her dolar-süslü parantez ifadesini değişken sanar; yorumlarda kullanma.
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+
+schema_config:
+  configs:
+    - from: 2026-12-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  # Dev 24h, prod 168h (7 gün). Loki'de en kısa süre 24h: indeks günlük parçalarla tutulur.
+  retention_period: ${LOKI_RETENTION:-24h}
+  # trace_id gibi indekslenmeyen ama satıra bağlı alanlar (structured metadata) için.
+  allow_structured_metadata: true
+
+# Süresi dolan logları compactor siler. retention_enabled açılmazsa retention_period hiçbir şey silmez.
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+analytics:
+  reporting_enabled: false

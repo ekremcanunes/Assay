@@ -1,0 +1,114 @@
+// Alloy: dev log toplayıcı. Akış: bul -> etiketle -> oku -> JSON aç -> OpenTelemetry'ye çevir -> Loki.
+// Docker'a doğrudan değil, yalnız okuma izni olan socket-proxy üzerinden bağlanır.
+
+// 1) Bul: çalışan container'ları proxy'ye sor.
+discovery.docker "containers" {
+  host             = "tcp://socket-proxy:2375"
+  refresh_interval = "10s"
+}
+
+// 2) Etiketle: OpenTelemetry adlandırmasıyla, az sayıda etiket (düşük kardinalite).
+discovery.relabel "containers" {
+  targets = []
+
+  // Compose servis adı (portfolio-service, market-service, ...) -> service_name
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service_name"
+  }
+
+  // Ortam: compose'dan DEPLOYMENT_ENV ile gelir (dev).
+  rule {
+    target_label = "deployment_environment"
+    replacement  = sys.env("DEPLOYMENT_ENV")
+  }
+}
+
+// 3) Oku: container loglarını proxy üzerinden okur. Okuduğu yeri --storage.path altında saklar.
+loki.source.docker "containers" {
+  host          = "tcp://socket-proxy:2375"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.serilog.receiver]
+}
+
+// 4) JSON aç: yalnız Serilog yazan .NET servislerinde (diğerleri düz metin ya da farklı JSON).
+loki.process "serilog" {
+  forward_to = [otelcol.receiver.loki.default.receiver]
+
+  stage.match {
+    selector = "{service_name=~\"portfolio-service|market-service\"}"
+
+    // Serilog CLEF alanları: @t zaman, @l seviye, @tr trace ID.
+    stage.json {
+      expressions = {
+        ts       = "\"@t\"",
+        level    = "\"@l\"",
+        trace_id = "\"@tr\"",
+      }
+    }
+
+    // CLEF'te Information seviyesi yazılmaz (@l yoksa Information demektir).
+    stage.template {
+      source   = "level"
+      template = "{{ if .Value }}{{ .Value }}{{ else }}Information{{ end }}"
+    }
+
+    // Satırın zamanı Docker'ın okuma zamanı değil, uygulamanın yazdığı an olsun.
+    stage.timestamp {
+      source = "ts"
+      format = "RFC3339Nano"
+    }
+
+    stage.labels {
+      values = { level = "" }
+    }
+
+    // trace_id etiket değil: her isteğe özel, indeksi şişirir. Satıra bağlı, indekslenmeyen alan.
+    stage.structured_metadata {
+      values = { trace_id = "" }
+    }
+  }
+}
+
+// 5) OpenTelemetry'ye çevir: Loki satırı -> OTel log kaydı (etiketler log alanı olur).
+otelcol.receiver.loki "default" {
+  output {
+    logs = [otelcol.processor.transform.default.input]
+  }
+}
+
+// 6) Etiketleri OTel resource alanlarına taşı: service.name, deployment.environment.
+//    Loki bu iki alanı kendisi service_name ve deployment_environment etiketine çevirir.
+otelcol.processor.transform "default" {
+  error_mode = "ignore"
+
+  log_statements {
+    context    = "log"
+    statements = [
+      `set(resource.attributes["service.name"], attributes["service_name"])`,
+      `set(resource.attributes["deployment.environment"], attributes["deployment_environment"])`,
+      `set(severity_text, attributes["level"]) where attributes["level"] != nil`,
+      `delete_key(attributes, "service_name")`,
+      `delete_key(attributes, "deployment_environment")`,
+    ]
+  }
+
+  output {
+    logs = [otelcol.processor.batch.default.input]
+  }
+}
+
+// 7) Paketle: satırları toplu gönder.
+otelcol.processor.batch "default" {
+  output {
+    logs = [otelcol.exporter.otlphttp.loki.input]
+  }
+}
+
+// 8) Gönder: OTLP ile Loki'nin OTLP adresine (otlphttp sonuna /v1/logs ekler).
+otelcol.exporter.otlphttp "loki" {
+  client {
+    endpoint = "http://loki:3100/otlp"
+  }
+}
