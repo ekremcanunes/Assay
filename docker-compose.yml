@@ -13,8 +13,6 @@ services:
     command: migrate sql -e --yes
     environment:
       DSN: ${KRATOS_DSN}
-    volumes:
-      - ./kratos:/etc/config/kratos
     restart: on-failure
 
   kratos:
