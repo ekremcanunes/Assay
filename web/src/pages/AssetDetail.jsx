@@ -16,7 +16,7 @@ import { buyPath } from '@/lib/portfolioCategories'
 import { catOf } from '@/lib/assetColors'
 import { cn } from '@/lib/utils'
 
-// Varlık sayfası (/market/:market/:symbol) — şimdilik hisse ve ETF (BIST, US).
+// Varlık sayfası (/market/:market/:symbol) — şimdilik hisse (BIST, US).
 // Yalnız elimizdeki veri: Yahoo quote + 1 yıllık seri + kullanıcının kendi pozisyonu (VR-01).
 const MARKETS = ['BIST', 'US']
 const curOf = (c) => (c === 'USD' ? '$' : '₺')

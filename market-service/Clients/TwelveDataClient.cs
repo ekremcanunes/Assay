@@ -7,11 +7,11 @@ public class TwelveDataClient(HttpClient httpClient, IConfiguration configuratio
 {
     private readonly string _apiKey = configuration["TwelveData:ApiKey"] ?? string.Empty;
 
-    public async Task<List<TwelveDataListing>> GetListingsAsync(string kind, string exchange, CancellationToken ct)
+    public async Task<List<TwelveDataListing>> GetStocksAsync(string exchange, CancellationToken ct)
     {
         try
         {
-            var url = $"https://api.twelvedata.com/{kind}?exchange={Uri.EscapeDataString(exchange)}&apikey={_apiKey}";
+            var url = $"https://api.twelvedata.com/stocks?exchange={Uri.EscapeDataString(exchange)}&apikey={_apiKey}";
             var response = await httpClient.GetAsync(url, ct);
             response.EnsureSuccessStatusCode();
 
@@ -20,8 +20,8 @@ public class TwelveDataClient(HttpClient httpClient, IConfiguration configuratio
             // Twelve Data hatayı (limit, geçersiz anahtar) HTTP 200 + {"code","message"} ile döner.
             if (!doc.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
             {
-                logger.LogWarning("Twelve Data {Kind} list for {Exchange} returned no data: {Code} {Message}",
-                    kind, exchange,
+                logger.LogWarning("Twelve Data stock list for {Exchange} returned no data: {Code} {Message}",
+                    exchange,
                     doc.RootElement.TryGetProperty("code", out var code) ? code.ToString() : string.Empty,
                     doc.RootElement.TryGetProperty("message", out var message) ? message.GetString() : string.Empty);
                 return [];
@@ -42,7 +42,7 @@ public class TwelveDataClient(HttpClient httpClient, IConfiguration configuratio
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             // URL loglanmaz: API anahtarını içerir.
-            logger.LogError(ex, "Failed to fetch Twelve Data {Kind} list for {Exchange}", kind, exchange);
+            logger.LogError(ex, "Failed to fetch Twelve Data stock list for {Exchange}", exchange);
             return [];
         }
     }

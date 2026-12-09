@@ -23,12 +23,11 @@ public class SymbolSearchService(InstrumentCatalog catalog) : ISymbolSearchServi
         var textQuery = Normalize(query);
 
         // Sıra: 0 = sembol tam eşit, 1 = sembol sorguyla başlıyor, 2 = isim veya takma ad sorguyu içeriyor.
-        // Grup içinde hisse ETF'ten önce, kısa sembol önce: "apple" → Apple Inc. kaldıraçlı ETF'lerden önce gelir.
+        // Grup içinde kısa sembol önce.
         var results = catalog.All
             .Select(i => (Instrument: i, Rank: Rank(i, symbolQuery, textQuery)))
             .Where(x => x.Rank >= 0)
             .OrderBy(x => x.Rank)
-            .ThenBy(x => x.Instrument.Type == "stock" ? 0 : 1)
             .ThenBy(x => x.Instrument.Symbol.Length)
             .ThenBy(x => x.Instrument.Symbol, StringComparer.Ordinal)
             .Take(MaxResults)

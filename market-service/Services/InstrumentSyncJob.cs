@@ -72,7 +72,7 @@ public class InstrumentSyncJob(IServiceScopeFactory scopeFactory, IConfiguration
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            // Karar verilemiyorsa çalıştır: senkron kurallar gereği yanlış veri yazmaz, en kötü 5 kredi harcar.
+            // Karar verilemiyorsa çalıştır: senkron kurallar gereği yanlış veri yazmaz, en kötü 3 kredi harcar.
             logger.LogError(ex, "Instrument sync startup check failed; running sync");
             return true;
         }
