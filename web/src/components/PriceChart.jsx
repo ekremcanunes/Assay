@@ -4,10 +4,16 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import { usePriceHistory } from '@/hooks/queries'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ExternalLink } from 'lucide-react'
+import { ChartArea, ChartCandlestick, ExternalLink } from 'lucide-react'
 
 const RANGES = ['1d', '1w', '1mo', '3mo', '1y', '5y']
 const RANGE_LABEL = { '1d': '1G', '1w': '1H', '1mo': '1A', '3mo': '3A', '1y': '1Y', '5y': '5Y' }
+
+// Alan grafiği varlığın kategori rengiyle çizilir (RN-08: türü ayırır, artı/eksi anlamı vermez)
+const AREA_TOKEN = { Stock: '--cat-stock', Gold: '--cat-gold', Currency: '--cat-fx' }
+
+// Grafik türü tercihi (alan | mum) sayfalar arası kalıcı
+const TYPE_KEY = 'chartType'
 
 // Token'ı CSS renk dizesine çevirir: "152 72% 28%" → "hsl(152 72% 28%)".
 // alpha verilirse "hsl(152 72% 28% / 0.22)". Tek renk kaynağı index.css;
@@ -36,9 +42,17 @@ export default function PriceChart({ market = '', symbol, assetType = 'Stock', e
   const setRange = onRangeChange ?? setOwnRange
   const containerRef = useRef(null)
   const { data, isLoading, isError } = usePriceHistory(market, symbol, assetType, range)
+  const [chartType, setChartType] = useState(() => (localStorage.getItem(TYPE_KEY) === 'candle' ? 'candle' : 'area'))
+  const chooseType = (next) => {
+    setChartType(next)
+    localStorage.setItem(TYPE_KEY, next)
+  }
 
   const candles = useMemo(() => data?.candles ?? [], [data])
   const tvUrl = tradingViewUrl(symbol, assetType, exchange)
+  // Döviz serisinde OHLC dört alan da aynı (Frankfurter günlük kapanış verir) → mum anlamsız, hep alan
+  const canCandle = assetType !== 'Currency'
+  const showCandle = canCandle && chartType === 'candle'
 
   useEffect(() => {
     if (!containerRef.current || candles.length === 0) return
@@ -51,9 +65,9 @@ export default function PriceChart({ market = '', symbol, assetType = 'Stock', e
         fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim(),
         fontSize: 10,
         // Apache-2.0 NOTICE: ya bu logo kalacak ya da uygulamada kalıcı bir
-        // tradingview.com bağlantısı bulunacak. "TradingView'de aç" bağlantısı
-        // her sembolde görünmediği için logoyu bırakıyoruz.
-        attributionLogo: true,
+        // tradingview.com bağlantısı bulunacak. Kalıcı bağlantı Landing alt bilgisinde
+        // olduğu için logo kapalı. O satır kalkarsa logoyu geri aç.
+        attributionLogo: false,
       },
       grid: {
         vertLines: { color: token('--border') },
@@ -75,19 +89,18 @@ export default function PriceChart({ market = '', symbol, assetType = 'Stock', e
     const up = token('--up')
     const down = token('--down')
 
-    // Döviz serisinde OHLC dört alan da aynı (Frankfurter günlük kapanış verir) →
-    // mum anlamsız olur, alan grafiği çizilir.
-    if (assetType === 'Currency') {
+    if (!showCandle) {
+      const cat = AREA_TOKEN[assetType] ?? '--cat-other'
       const area = chart.addSeries(AreaSeries, {
-        lineColor: token('--cat-fx'),
-        topColor: token('--cat-fx', 0.22),
+        lineColor: token(cat),
+        topColor: token(cat, 0.22),
         bottomColor: 'transparent',
         lineWidth: 2,
         priceLineVisible: false,
       })
       area.setData(candles.map((c) => ({ time: c.time, value: c.close })))
     } else {
-      // Gövde %85 (göz yormasın, kobalt çizgiler öne çıksın); kenar ve fitil tam renk
+      // Gövde %85 (göz yormasın); kenar ve fitil tam renk. Mumda yön bilgisi önemli: up/down (RN-05)
       const series = chart.addSeries(CandlestickSeries, {
         upColor: token('--up', 0.85),
         downColor: token('--down', 0.85),
@@ -100,21 +113,14 @@ export default function PriceChart({ market = '', symbol, assetType = 'Stock', e
       series.setData(
         candles.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close }))
       )
+    }
 
-      // Hacim — alt %20'ye sıkıştırılmış ayrı ölçek
-      const withVolume = candles.filter((c) => c.volume != null)
-      if (withVolume.length > 0) {
-        const volume = chart.addSeries(HistogramSeries, { priceScaleId: '', priceLineVisible: false })
-        volume.setData(
-          withVolume.map((c) => ({
-            time: c.time,
-            value: c.volume,
-            // Hacim arka planda kalır: mumlarla yarışmasın
-            color: token(c.close >= c.open ? '--up' : '--down', 0.35),
-          }))
-        )
-        volume.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } })
-      }
+    // Hacim — alt %20'ye sıkıştırılmış ayrı ölçek. Nötr renk: arka planda kalır, fiyatla yarışmaz
+    const withVolume = candles.filter((c) => c.volume != null)
+    if (withVolume.length > 0) {
+      const volume = chart.addSeries(HistogramSeries, { priceScaleId: '', priceLineVisible: false, color: token('--muted-foreground', 0.25) })
+      volume.setData(withVolume.map((c) => ({ time: c.time, value: c.volume })))
+      volume.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } })
     }
 
     chart.timeScale().fitContent()
@@ -127,7 +133,7 @@ export default function PriceChart({ market = '', symbol, assetType = 'Stock', e
       window.removeEventListener('resize', resize)
       chart.remove()
     }
-  }, [candles, assetType, range, height, dark])
+  }, [candles, assetType, range, height, dark, showCandle])
 
   return (
     <div>
@@ -148,6 +154,30 @@ export default function PriceChart({ market = '', symbol, assetType = 'Stock', e
             </button>
           ))}
         </div>
+        {canCandle && (
+          <div className="inline-flex rounded-[10px] bg-secondary p-1">
+            {[
+              ['area', ChartArea, t('chart.area')],
+              ['candle', ChartCandlestick, t('chart.candle')],
+            ].map(([type, Icon, label]) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => chooseType(type)}
+                aria-label={label}
+                aria-pressed={chartType === type}
+                title={label}
+                className={`rounded-lg border px-2 py-1 ${
+                  chartType === type
+                    ? 'border-border bg-card text-foreground shadow-card'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+              </button>
+            ))}
+          </div>
+        )}
         {tvUrl && (
           <a
             href={tvUrl}

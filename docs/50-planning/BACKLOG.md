@@ -112,6 +112,23 @@ Sonraya bırakılan işler. Her madde: sorun, neden önemli, seçenekler, öneri
 
 ---
 
+## Grafik segment düğmeleri 44px dokunma alanının altında
+
+*Eklendi: 2026-12-13 · Bağlam: varlık sayfası grafik türü anahtarı (design-saver denetimi, `MB-05`)*
+
+**Sorun.** [`PriceChart`](../../web/src/components/PriceChart.jsx)'teki aralık düğmeleri (1G…5Y) ve alan/mum anahtarı yaklaşık 30×22px. `MB-05` en az 44px ister. Aralık düğmeleri bu boyutta önceden vardı; anahtar onlarla aynı yapıldı.
+
+**Neden önemli.** Mobilde parmakla yanlış dilime basılır; özellikle 1G/1H yan yana.
+
+**Seçenekler.**
+
+- Mobilde (`md` altı) iki segmentte de dilime `min-h-11` ver; masaüstü aynı kalır. Grafik üstü satır yükselir.
+- `MB-05`'e "segment dilimi" istisnası yaz. Sorun çözülmez, yalnız kayda geçer.
+
+**Öneri.** İlk seçenek. Dar Piyasa panelinde iki segment tek satıra sığmazsa anahtar alt satıra kayar; bu kabul edilebilir.
+
+---
+
 ## Landing hero başlığı geçici
 
 *Eklendi: 2026-10-17 · Bağlam: mobil dönüşüm Faz 2*

@@ -92,7 +92,7 @@ Bir değişikliği denetlerken tüm dosyayı okuma. Diff'teki işarete göre yal
 | `destructive` | `#C53030` | `#F43F5E` | silme, sert uyarı |
 | `destructive-foreground` | `#FFFFFF` | `#090D16` | dolu silme butonu metni (koyuda beyaz `#F43F5E` üstünde 3.7:1 kalır) |
 
-- `RN-05` Kâr/zarar metninde, rozetinde, çubuğunda ve veri grafiğinde yalnız `up` / `down` kullan.
+- `RN-05` Kâr/zarar metninde, rozetinde, çubuğunda ve yön gösteren grafik serisinde (mum) yalnız `up` / `down` kullan. Alan serisi için bkz. `RN-13`.
 - `RN-06` Delta rozetinde `.chip-up`, `.chip-down`, `.chip-neutral` kullan. `bg-up/10 text-up` yazma.
 - `RN-07` Silme ve sert uyarıda `destructive` kullan. Kâr/zararda kullanma.
 
@@ -115,9 +115,10 @@ Erişim: [`lib/assetColors.js`](../../web/src/lib/assetColors.js) → `catOf(typ
 
 ### Grafik
 
-- `RN-10` Fiyat grafiğinde mum gövdesini `0.85`, hacim çubuğunu `0.35` opaklıkla çiz. Fitil ve kenar tam renk. Bkz. [`PriceChart`](../../web/src/components/PriceChart.jsx).
+- `RN-10` Fiyat grafiğinde mum gövdesini `0.85` opaklıkla çiz. Fitil ve kenar tam renk. Hacim çubuğunu `muted-foreground` ile `0.25` opaklıkla çiz. Neden: hacim yön bildirmez, fiyat serisiyle yarışmamalı. Bkz. [`PriceChart`](../../web/src/components/PriceChart.jsx).
 - `RN-11` Giriş görselindeki ([`AuthVisualScene`](../../web/src/components/AuthVisualScene.jsx)) mumlar veri değildir. Açık temada yükselen `primary`, düşen `input` ile çiz. Koyu temada `up` / `down` kullan.
 - `RN-12` Giriş görselinin önüne kart veya katman koyma.
+- `RN-13` Fiyat grafiğinde alan serisini varlığın kategori rengiyle çiz (`RN-08`). Çizgi tam renk, dolgu `0.22` opaklık. Neden: alan serisi yön bildirmez, varlık türünü gösterir.
 
 ---
 

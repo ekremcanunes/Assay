@@ -580,6 +580,12 @@ export default function Landing() {
             {APP_NAME} kişisel ve eğitim amaçlı bir projedir. Ticari bir amacı yoktur, ürün olarak sunulmaz ve
             ücret alınmaz. Piyasa verileri Yahoo Finance, Twelve Data ve Frankfurter&apos;den alınır; {APP_NAME}&apos;ın
             bu sağlayıcılarla bir bağlantısı yoktur ve veriler onların kullanım koşullarına tabidir.
+            {/* Lightweight Charts Apache-2.0 NOTICE: grafikteki logo kapalı, atıf burada (PriceChart.jsx) */}
+            {' '}Grafikler{' '}
+            <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
+              TradingView
+            </a>
+            {' '}Lightweight Charts™ ile çizilir.
           </p>
           <div className="mt-4 flex flex-wrap justify-between gap-4 text-micro text-muted-foreground">
             <span>{APP_NAME} · Kişisel portföy takibi</span>
