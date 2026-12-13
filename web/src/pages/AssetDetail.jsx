@@ -13,7 +13,6 @@ import { num, pct } from '@/components/market/marketFormat'
 import { rangeChange, rangeHint, rangeLabel } from '@/components/market/rangeChange'
 import { Tooltip } from '@/components/ui/tooltip'
 import { buyPath } from '@/lib/portfolioCategories'
-import { catOf } from '@/lib/assetColors'
 import { cn } from '@/lib/utils'
 
 // Varlık sayfası (/market/:market/:symbol) — şimdilik hisse (BIST, US).
@@ -51,18 +50,27 @@ export default function AssetDetail() {
   const up = (rc?.change ?? 0) >= 0
   const exchange = info?.exchange || q?.exchange || market
   const holding = holdings.find((h) => h.assetType === 'Stock' && h.market === market && h.symbol === symbol)
-  const cat = catOf('Stock')
   const buy = () => navigate(buyPath({ type: 'Stock', symbol, market, name: info?.name }))
 
   return (
     <Page
       back={{ label: t('nav.market'), onClick: () => (window.history.length > 1 ? navigate(-1) : navigate('/market')) }}
       title={symbol}
-      // Borsa ve para birimi başlığın üstünde değil, şirket adının yanında (DESIGN.md TP-10)
+      // Borsa, para birimi ve tür başlığın üstünde değil, şirket adının altında etiket olarak (DESIGN.md TP-10)
       meta={
         <>
-          {info?.name && <><span className="text-foreground">{info.name}</span>{' · '}</>}
-          {exchange} · {currency}
+          {info?.name && <div className="truncate text-foreground">{info.name}</div>}
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <Tag>{exchange}</Tag>
+            <Tag>{currency}</Tag>
+            <Tag>{t('assets.stock')}</Tag>
+            {holding && (
+              <Tag>
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
+                {t('asset.inPortfolio')}
+              </Tag>
+            )}
+          </div>
         </>
       }
       // Mobilde eylemler alttaki sabit çubukta; başlıkta boş kutu yer kaplamasın diye yalnız md+ verilir
@@ -85,7 +93,8 @@ export default function AssetDetail() {
           {t('market.addToPortfolio')}
         </button>
       </div>
-      <div className="grid gap-4 pb-24 md:pb-0 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      {/* Sağ sütun yalnız pozisyon kartı için; pozisyon yoksa grafik tam genişlik */}
+      <div className={cn('grid gap-4 pb-24 md:pb-0', holding && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
         <div className="min-w-0 space-y-4">
           <section className="rounded-xl border border-border bg-card p-4 shadow-card md:p-5">
             {price != null ? (
@@ -121,8 +130,8 @@ export default function AssetDetail() {
           </section>
         </div>
 
-        <aside className="min-w-0 space-y-4">
-          {holding && (
+        {holding && (
+          <aside className="min-w-0 space-y-4">
             <section className="rounded-xl border border-border bg-card p-4 shadow-card md:p-5">
               <div className="label text-muted-foreground">{t('asset.inPortfolio')}</div>
               <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3">
@@ -140,25 +149,8 @@ export default function AssetDetail() {
                 {t('asset.openPortfolio')} →
               </Link>
             </section>
-          )}
-
-          <section className="rounded-xl border border-border bg-card p-4 shadow-card md:p-5">
-            <div className="flex items-center gap-3">
-              <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ui font-bold', cat.tint, cat.text)}>
-                {symbol.slice(0, 2)}
-              </span>
-              <div className="min-w-0">
-                <div className="text-body font-semibold text-foreground">{symbol}</div>
-                {info?.name && <div className="truncate text-ui text-foreground">{info.name}</div>}
-              </div>
-            </div>
-            <dl className="mt-4 space-y-2 text-ui">
-              <Row label={t('asset.exchange')} value={exchange} />
-              <Row label={t('asset.currency')} value={currency} />
-              <Row label={t('asset.market')} value={market} />
-            </dl>
-          </section>
-        </aside>
+          </aside>
+        )}
       </div>
     </Page>
   )
@@ -174,13 +166,8 @@ function Stat({ label, value, sub, tone }) {
   )
 }
 
-function Row({ label, value }) {
-  return (
-    <div className="flex items-center justify-between gap-3 border-b border-border pb-2 last:border-0 last:pb-0">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-semibold text-foreground">{value}</dd>
-    </div>
-  )
+function Tag({ children }) {
+  return <span className="label chip-neutral inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5">{children}</span>
 }
 
 function NotFound({ t }) {

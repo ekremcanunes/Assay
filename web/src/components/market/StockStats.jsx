@@ -1,20 +1,7 @@
 import { useLanguage } from '@/contexts/LanguageContext'
+import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { num, pct, pctCls, compact, bandPos } from './marketFormat'
-
-// Konum çubuğu: iz + konum işareti; fill verilirse işarete kadar dolu (52H konum).
-export function Track({ pos, fill }) {
-  if (pos == null) return <div className="h-1.5 rounded-full bg-secondary" />
-  return (
-    <div className="relative h-1.5 rounded-full bg-secondary">
-      {fill && <span className={cn('absolute inset-y-0 left-0 rounded-full', fill)} style={{ width: `${pos}%` }} />}
-      <span
-        className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-primary"
-        style={{ left: `${pos}%` }}
-      />
-    </div>
-  )
-}
 
 const DAY = 86400
 
@@ -40,21 +27,125 @@ function returnsOf(candles, price) {
   ]
 }
 
-// Hisse istatistikleri: dönem getirisi, gün içi aralık, 52H konum, hacim — rakam + düz cümle.
-// s: { price, dayHigh, dayLow, week52High, week52Low, volume }; candles: 1 yıllık seri; cur: para birimi işareti.
-// Piyasa paneli (StockDetail) ve varlık sayfası aynı bloğu kullanır.
+// Zirveden dibe en büyük düşüş (%; pozitif sayı). Bugünkü fiyat da seriye katılır.
+function maxDrawdown(candles, price) {
+  let peak = 0
+  let dd = 0
+  for (const close of [...candles.map((k) => k.close), price]) {
+    if (close > peak) peak = close
+    else if (peak > 0) dd = Math.max(dd, ((peak - close) / peak) * 100)
+  }
+  return dd
+}
+
+// Günlük oynaklık: günlük getirilerin standart sapması (%). Kısa seride anlamsız, en az 20 gün.
+function dailyVolatility(candles) {
+  const rets = []
+  for (let i = 1; i < candles.length; i++) {
+    if (candles[i - 1].close) rets.push((candles[i].close - candles[i - 1].close) / candles[i - 1].close)
+  }
+  if (rets.length < 20) return null
+  const mean = rets.reduce((a, b) => a + b, 0) / rets.length
+  const variance = rets.reduce((a, r) => a + (r - mean) ** 2, 0) / (rets.length - 1)
+  return Math.sqrt(variance) * 100
+}
+
+// Serinin günlük ortalama işlem tutarı (adet × kapanış).
+function avgTurnover(candles) {
+  const vals = candles.filter((k) => k.volume != null).map((k) => k.volume * k.close)
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null
+}
+
+// Hisse istatistikleri: dönem getirisi + kutucuklar. Her kutucuk etiket + değer + kısa alt satır gösterir;
+// tam cümle ipucunda (dokunmatikte ipucu açılmaz, anlam görünür satırda kalır).
+// s: { price, dayHigh, dayLow, week52High, week52Low, volume }; candles: 1 yıllık günlük seri; cur: para birimi işareti.
+// Piyasa paneli (StockDetail), varlık sayfası ve alım özeti aynı bloğu kullanır.
 // volumeRank / rankIndex: hacim sırası ve hangi listede olduğu ("BIST 30") — yalnız Piyasa paneli verir.
 export function StockStats({ s, candles, volumeRank, rankIndex, cur = '₺' }) {
   const { t } = useLanguage()
+  const series = candles ?? []
+  const returns = returnsOf(series, s.price)
+  const fill = (key, vars) => Object.entries(vars).reduce((str, [k, v]) => str.replaceAll(`{${k}}`, v), t(key))
+  // "1 yıl önce / son 1 yılda" diyen kutucuklar yalnız seri gerçekten ~1 yılı kapsıyorsa (yeni listelenen hisse değilse)
+  const fullYear = series.length > 1 && series[series.length - 1].time - series[0].time > 330 * DAY
 
-  const hasDay = s.dayHigh != null && s.dayLow != null && s.dayHigh > s.dayLow
-  const dayPos = hasDay ? Math.min(100, Math.max(0, ((s.price - s.dayLow) / (s.dayHigh - s.dayLow)) * 100)) : null
-  const where = dayPos == null ? null : dayPos < 33 ? 'market.where.low' : dayPos > 67 ? 'market.where.high' : 'market.where.mid'
+  const tiles = []
 
-  const band = bandPos(s)
-  const belowPeak = s.week52High ? ((s.week52High - s.price) / s.week52High) * 100 : null
-  const aboveLow = s.week52Low ? ((s.price - s.week52Low) / s.week52Low) * 100 : null
-  const returns = returnsOf(candles ?? [], s.price)
+  if (s.dayHigh != null && s.dayLow != null && s.dayHigh > s.dayLow) {
+    const pos = ((s.price - s.dayLow) / (s.dayHigh - s.dayLow)) * 100
+    const where = pos < 33 ? 'market.where.low' : pos > 67 ? 'market.where.high' : 'market.where.mid'
+    tiles.push({
+      key: 'day',
+      label: t('market.stat.today'),
+      value: `${num(s.dayLow)} – ${num(s.dayHigh)} ${cur}`,
+      sub: t(where),
+      hint: fill('market.dayRangeText', { low: num(s.dayLow), high: num(s.dayHigh), cur, where: t(where) }),
+    })
+  }
+
+  if (bandPos(s) != null) {
+    const below = ((s.week52High - s.price) / s.week52High) * 100
+    const above = ((s.price - s.week52Low) / s.week52Low) * 100
+    const atPeak = below <= 0.5
+    tiles.push({
+      key: 'w52',
+      label: t('market.stat.week52'),
+      value: `${num(s.week52Low)} – ${num(s.week52High)} ${cur}`,
+      sub: atPeak ? t('market.stat.atPeak') : fill('market.stat.belowPeak', { below: Math.round(below) }),
+      hint: atPeak
+        ? t('market.atPeak')
+        : fill('market.band52Text', { low: num(s.week52Low), high: num(s.week52High), cur, below: Math.round(below), above: Math.round(above) }),
+    })
+  }
+
+  if (fullYear && series[0].close && s.price != null) {
+    const worth = num((10000 * s.price) / series[0].close, 0)
+    tiles.push({
+      key: 'worth',
+      label: fill('market.stat.ifInvested', { cur }),
+      value: `${worth} ${cur}`,
+      sub: t('market.stat.ifInvestedSub'),
+      hint: fill('market.stat.ifInvestedText', { cur, value: worth }),
+    })
+  }
+
+  if (fullYear && s.price != null) {
+    const dd = Math.round(maxDrawdown(series, s.price))
+    tiles.push({
+      key: 'dd',
+      label: t('market.stat.drawdown'),
+      value: `-${dd}%`,
+      sub: t('market.stat.drawdownSub'),
+      hint: fill('market.stat.drawdownText', { dd }),
+    })
+  }
+
+  const vol = fullYear ? dailyVolatility(series) : null
+  if (vol != null) {
+    tiles.push({
+      key: 'vol',
+      label: t('market.stat.volatility'),
+      value: `±${num(vol, 1)}%`,
+      sub: t('market.stat.volatilitySub'),
+      hint: fill('market.stat.volatilityText', { v: num(vol, 1) }),
+    })
+  }
+
+  if (s.volume != null && s.price != null) {
+    const turnover = s.volume * s.price
+    const avg = avgTurnover(series)
+    const rank = volumeRank > 0 ? ' ' + fill('market.stat.rankText', { index: rankIndex, rank: volumeRank }) : ''
+    tiles.push({
+      key: 'turnover',
+      label: t('market.stat.turnover'),
+      value: `${compact(turnover)} ${cur}`,
+      sub: avg ? fill('market.stat.turnoverSub', { x: num(turnover / avg, 1) }) : `${compact(s.volume)} ${t('market.volumeUnit')}`,
+      hint:
+        (avg
+          ? fill('market.stat.turnoverText', { vol: compact(s.volume), value: compact(turnover), avg: compact(avg), cur })
+          : fill('market.stat.turnoverTextNoAvg', { vol: compact(s.volume), value: compact(turnover), cur })) + rank,
+    })
+  }
 
   return (
     <>
@@ -73,49 +164,25 @@ export function StockStats({ s, candles, volumeRank, rankIndex, cur = '₺' }) {
         </div>
       )}
 
-      <div className="mt-4 space-y-4 border-t border-border pt-4">
-        <div>
-          <div className="mb-2 label text-muted-foreground">{t('market.dayRange')}</div>
-          <Track pos={dayPos} />
-          {hasDay && (
-            <p className="mt-2 text-ui text-foreground">
-              {t('market.dayRangeText')
-                .replace('{low}', num(s.dayLow))
-                .replace('{high}', num(s.dayHigh))
-                .replace('{cur}', cur)
-                .replace('{where}', t(where))}
-            </p>
-          )}
+      {tiles.length > 0 && (
+        // Sütun sayısı kapsayıcı genişliğine göre (dar Piyasa paneli 2, geniş sayfa 3)
+        <div className="@container mt-4 border-t border-border pt-4">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-4 @lg:grid-cols-3">
+            {tiles.map((tile) => (
+              <Tooltip key={tile.key} content={tile.hint}>
+                <div
+                  tabIndex={0}
+                  className="min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <div className="label text-muted-foreground">{tile.label}</div>
+                  <div className="tabular mt-1 text-figure font-bold text-foreground">{tile.value}</div>
+                  <div className="tabular mt-0.5 text-micro text-muted-foreground">{tile.sub}</div>
+                </div>
+              </Tooltip>
+            ))}
+          </div>
         </div>
-        <div className="border-t border-border pt-4">
-          <div className="mb-2 label text-muted-foreground">{t('market.band52')}</div>
-          <Track pos={band} fill="bg-input" />
-          {band != null && (
-            <p className="mt-2 text-ui text-foreground">
-              {belowPeak <= 0.5
-                ? t('market.atPeak')
-                : t('market.band52Text')
-                  .replace('{low}', num(s.week52Low))
-                  .replace('{high}', num(s.week52High))
-                  .replace('{cur}', cur)
-                  .replace('{below}', Math.round(belowPeak))
-                  .replace('{above}', Math.round(aboveLow))}
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div className="mt-4 border-t border-border pt-4">
-        <div className="label text-muted-foreground">{t('market.dailyVolume')}</div>
-        <div className="tabular mt-1 text-figure font-bold text-foreground">
-          {compact(s.volume)} <span className="text-ui font-medium text-muted-foreground">{t('market.volumeUnit')}</span>
-        </div>
-        {s.volume != null && volumeRank > 0 && (
-          <p className="mt-1 text-ui text-foreground">
-            {t('market.volumeText').replace('{vol}', compact(s.volume)).replace('{rank}', volumeRank).replace('{index}', rankIndex)}
-          </p>
-        )}
-      </div>
+      )}
     </>
   )
 }
