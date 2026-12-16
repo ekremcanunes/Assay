@@ -18,4 +18,7 @@ public interface IYahooFinanceClient
     // için period1/period2 kullanılır.
     Task<(List<DailyClose> Closes, string Currency)> GetDailyClosesAsync(
         string yahooSymbol, DateOnly from, DateOnly to);
+
+    // from tarihinden bugüne hisse bölünmeleri. null: Yahoo'ya ulaşılamadı; boş liste: bölünme yok.
+    Task<List<YahooSplit>?> GetSplitsAsync(string yahooSymbol, DateOnly from);
 }

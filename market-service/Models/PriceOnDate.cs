@@ -17,6 +17,10 @@ public class PriceOnDate
     // "close" = kapanış, "live" = bugün seçildi, kapanış henüz yok
     public string PriceKind { get; set; } = "close";
 
+    // Fiyatlar o gün gerçekte işlem gören fiyattır: sonraki bölünmeler geri alınmıştır.
+    // Bugünkü hisseye göre karşılığı = fiyat / SplitFactor. Sonradan bölünme yoksa 1.
+    public decimal SplitFactor { get; set; } = 1m;
+
     public decimal? PriceInNative { get; set; }
     public decimal? PriceInUsd { get; set; }
     public decimal? PriceInTry { get; set; }

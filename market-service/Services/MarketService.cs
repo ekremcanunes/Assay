@@ -71,7 +71,7 @@ public class MarketService : IMarketService
     }
 
     // "BIST:THYAO" → (BIST, THYAO); "XAU" → ("", XAU)
-    private static (string Market, string Symbol) ParseEntry(string entry)
+    public static (string Market, string Symbol) ParseEntry(string entry)
     {
         var parts = entry.Split(':', 2);
         return parts.Length == 2
