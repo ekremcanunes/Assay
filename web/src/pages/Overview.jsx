@@ -7,6 +7,7 @@ import { Section } from '@/components/Section'
 import { AreaSpark } from '@/components/AreaSpark'
 import { catOf } from '@/lib/assetColors'
 import { summarizeCategories, CATEGORY_TYPES } from '@/lib/portfolioCategories'
+import { splitQuantities } from '@/lib/split'
 import { num, pct, pctCls } from '@/components/market/marketFormat'
 import { ArrowRight, Lock, MessageCircle, Plus } from 'lucide-react'
 
@@ -205,7 +206,13 @@ function TopHoldings({ holdings, total }) {
   )
 }
 
-// Son işlemler: en yeni 5 alış/satış
+const TX_LABELS = { AssetBuy: 'overview.txBuy', AssetSell: 'overview.txSell', AssetSplit: 'overview.txSplit' }
+const splitText = (tx) => {
+  const { before, after } = splitQuantities(tx)
+  return `${formatQty(before)} → ${formatQty(after)}`
+}
+
+// Son işlemler: en yeni 5 alış/satış/bölünme
 function RecentTransactions() {
   const { t, lang } = useLanguage()
   const { data: items = [], isLoading } = useRecentTransactions(5)
@@ -226,14 +233,18 @@ function RecentTransactions() {
             <div key={tx.id} className="flex min-h-[52px] items-center justify-between gap-3 border-b border-border py-2 last:border-b-0">
               <div className="min-w-0">
                 <div className="truncate text-ui font-semibold text-foreground">
-                  {t(tx.type === 'AssetSell' ? 'overview.txSell' : 'overview.txBuy').replace('{symbol}', tx.symbol ?? '')}
+                  {t(TX_LABELS[tx.type]).replace('{symbol}', tx.symbol ?? '')}
                 </div>
                 <div className="tabular truncate text-micro text-muted-foreground">
                   {date(tx.date)}
                   {tx.quantity != null && tx.unitPrice != null && ` · ${formatQty(tx.quantity)} × ${formatMoney(tx.unitPrice, tx.currency)}`}
+                  {tx.type === 'AssetSplit' && ` · ${splitText(tx)}`}
                 </div>
               </div>
-              <div className="tabular shrink-0 text-ui font-semibold text-foreground">{formatMoney(tx.amount, tx.currency)}</div>
+              {/* Bölünmede para hareketi yok, tutar yazılmaz */}
+              {tx.type !== 'AssetSplit' && (
+                <div className="tabular shrink-0 text-ui font-semibold text-foreground">{formatMoney(tx.amount, tx.currency)}</div>
+              )}
             </div>
           ))
         )}

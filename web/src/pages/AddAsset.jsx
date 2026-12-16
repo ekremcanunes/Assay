@@ -70,7 +70,10 @@ export default function AddAsset() {
   const today = todayString()
   const { data: nowRef } = usePriceOnDate(market, date !== today ? symbol : null, assetType, today)
   const pickPrice = (v) => (currency === 'USD' ? v?.priceInUsd : v?.priceInTry)
-  const thenPrice = reference?.available ? pickPrice(reference) : null
+  // Hisse o tarihten sonra bölündüyse 1'den farklı. Alana o günün gerçek fiyatı yazılır;
+  // bugünle karşılaştırma ise bugünkü hisseye çevrilmiş fiyatla yapılır.
+  const splitFactor = reference?.available ? reference.splitFactor : 1
+  const thenPrice = reference?.available && pickPrice(reference) != null ? pickPrice(reference) / splitFactor : null
   const nowPrice = date === today ? thenPrice : nowRef?.available ? pickPrice(nowRef) : null
   const sinceThen = thenPrice != null && nowPrice != null && date !== today ? ((nowPrice - thenPrice) / thenPrice) * 100 : null
   const money = (v) => new Intl.NumberFormat(currency === 'TRY' ? 'tr-TR' : 'en-US', { style: 'currency', currency }).format(v)
@@ -373,6 +376,13 @@ export default function AddAsset() {
           <p className="text-micro text-muted-foreground">{t('assets.priceFetchError')}</p>
         ) : null}
 
+        {splitFactor !== 1 && (
+          <p className="flex items-start gap-1.5 text-micro text-warn">
+            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+            {t('buy.splitNote')}
+          </p>
+        )}
+
         {/* O gün / bugün karşılaştırması — yalnızca otomatik fiyatta */}
         {priceSource === 'auto' && thenPrice != null && (
           <div className="space-y-3 rounded-xl border border-border bg-secondary/50 p-3.5">
@@ -385,7 +395,7 @@ export default function AddAsset() {
               <>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="rounded-lg border border-border bg-card p-3">
-                    <div className="text-micro font-medium text-muted-foreground">{t('buy.thenPrice')}</div>
+                    <div className="text-micro font-medium text-muted-foreground">{t(splitFactor !== 1 ? 'buy.thenPriceSplit' : 'buy.thenPrice')}</div>
                     <div className="tabular mt-0.5 text-body font-bold text-foreground">{money(thenPrice)}</div>
                   </div>
                   <div className="rounded-lg border border-border bg-card p-3">
