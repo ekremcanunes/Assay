@@ -20,6 +20,8 @@ public class AssetHoldingDto
     public decimal? UnrealizedProfitLossPercent { get; set; }
     public bool PriceAvailable { get; set; }
     public DateTime CreatedAt { get; set; }
+    // Bu günkü bölünme adede güvenle uygulanamadı; kullanıcı adedini kontrol etmeli. Sorun yoksa null.
+    public DateOnly? SplitWarningDate { get; set; }
 
     // Detay kartı için native (işlem para birimi) piyasa verileri
     public string NativeCurrency { get; set; } = string.Empty;

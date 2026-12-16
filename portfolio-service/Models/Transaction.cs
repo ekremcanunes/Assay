@@ -26,6 +26,11 @@ public class Transaction
     public PriceSource? PriceSource { get; set; }
     // Sadece AssetSell: (satış fiyatı - ort. maliyet) * miktar, işlem para biriminde
     public decimal? RealizedProfitLoss { get; set; }
+    // Alım/satışta: bu işleme uygulanmış bölünmelerin toplam oranı. Quantity ve UnitPrice girildiği gibi kalır;
+    // bugünkü hisseyle adet = Quantity * SplitFactor. AssetSplit'te: o bölünmenin oranı (1'e 2 → 2).
+    public decimal SplitFactor { get; set; } = 1m;
+    // Bu güne kadarki bölünmelere bakıldı (uygulandı, gerekmedi ya da kullanıcı adedi doğruladı). null: hiç bakılmadı.
+    public DateOnly? SplitsHandledUntil { get; set; }
     public Guid? AssetId { get; set; }
     public Asset? Asset { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

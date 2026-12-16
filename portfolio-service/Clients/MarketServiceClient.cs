@@ -28,6 +28,9 @@ public class MarketServiceClient(HttpClient httpClient, IHttpContextAccessor htt
         await GetAsync<PriceOnDateResponse>($"/api/market/price-on/{Uri.EscapeDataString(symbol)}"
             + $"?market={Uri.EscapeDataString(market)}&assetType={Uri.EscapeDataString(assetType)}&date={Uri.EscapeDataString(date)}") ?? new();
 
+    public async Task<List<StockSplitResponse>> GetSplitsAsync(IEnumerable<string> entries) =>
+        await GetAsync<List<StockSplitResponse>>($"/api/market/splits?symbols={string.Join(",", entries)}") ?? new();
+
     // Alım kilidi (spec §4.6). 404 → null: enstrüman desteklenmiyor. 503 ve diğer hatalar, ulaşılamama
     // fırlatılır; çağıran bunları "doğrulanamadı" sayar ve alımı reddeder (fail closed).
     public async Task<SymbolSearchResponse?> GetInstrumentAsync(string market, string symbol)

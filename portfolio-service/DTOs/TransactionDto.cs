@@ -17,6 +17,8 @@ public class TransactionDto
     public decimal? Quantity { get; set; }
     public decimal? UnitPrice { get; set; }
     public decimal? RealizedProfitLoss { get; set; }
+    // AssetSplit'te bölünme oranı (1'e 2 → 2); alım/satışta uygulanmış bölünmelerin toplam oranı
+    public decimal SplitFactor { get; set; }
     public Guid? AssetId { get; set; }
     public DateTime CreatedAt { get; set; }
 }
