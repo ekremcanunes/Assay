@@ -105,3 +105,124 @@ Kullanıcıya dönük Assay'ın yanında, **Assay'ı işleten** bir iç araç. P
 - **Mobil uygulama:** React Native ne zaman, PWA ara adım olur mu — karar açık (2026-10-31 konuşması).
 - **Understand-Anything grafiği:** 2026-09-25'ten kalma, kodun ~%80'i değişti. Tam yeniden analiz Assay toparlandıktan sonra (aşama 0 sonu) yapılacak.
 - **Sır rotasyonu:** Neon şifresi ve Resend anahtarı bir ara sohbette görünmüştü; yenilenip yenilenmediği teyit edilmedi.
+
+## 10. Kariyer hedefi
+
+*Eklendi: 2026-12-21*
+
+**Hedef:** Uygulamalı yapay zekâ alanında (MLOps / ML platform mühendisliği) yetkin bir profil. Dayanak: ekonometri diploması + fintech'teki yazılım işi. Yapay zekâ ile ilgili bir bölüm okunmadı; bu eksik uygulamalı çalışmayla kapatılır.
+
+**MLOps:** modelleri üretimde çalıştırma, sürümleme ve izleme disiplini. §1'deki "mühendislik kabiliyeti" hedefinin (AWS, DevOps, Kubernetes, platform) yapay zekâ ile kesiştiği yer burasıdır.
+
+**Seçim ölçütü:** Bir proje ya da öğrenme adımı, içindeki ekonometri miktarına göre değil, kazandırdığı yetkinliğe göre seçilir.
+
+| Yetkinlik | Durum | Kaynak |
+|---|---|---|
+| Matematik ve istatistik | Dolu | Ekonometri diploması |
+| Yazılım geliştirme | Dolu | Mevcut iş, Assay |
+| Finans alan bilgisi | Dolu | Diploma + iş + Assay |
+| Modeli üretime koyma ve işletme | **Boş** | §11 ile kapatılacak |
+| Derin öğrenme ve LLM ile uygulamalı çalışma | **Boş** | §11 ile kapatılacak |
+
+**Kapsam dışı:** Araştırmacı rolleri. Bu roller çoğunlukla ilgili alanda doktora ister; bu yol oraya götürmez.
+
+**Sertifika sırası:** AWS AI Practitioner (hazırlık sürüyor) → AWS Machine Learning Engineer Associate (öneri, karar açık). İlki giriş seviyesidir ve tek başına yetmez; ikincisi doğrudan MLOps konularını sorar (SageMaker, eğitim hattı, izleme).
+
+**Yol haritasıyla ilişki:** Aşama 2–5 ve altyapı hattı MLOps'un platform yarısını öğretir. Model yarısı (eğitim hattı, model sürümleme, drift izleme) yol haritasında yoktur, çünkü İlke 3 gereği Assay'de model eğitilmez. Aşama 2 LLMOps öğretir (hazır bir LLM'i üretimde işletme). Model yarısı §11'deki yan projeyle kapatılır.
+
+## 11. Yan proje: Qwen ince ayarı (Assay dışında)
+
+*Eklendi: 2026-12-21 · Durum: taslak, başlamadı*
+
+Assay koduna dokunmayan ayrı bir proje. Amaç §10'daki iki boş satırı kapatmak. Ayrı repo ve ayrı hat kullanır; yalnız Assay'in hat kalıbını ve sunucusunu paylaşır.
+
+**İlkelerle ilişki:** İlke 3 ("LLM eğitilmez") Assay ürünü için geçerlidir ve değişmedi. Bu proje Assay'in parçası değildir; ürettiği model Assay'e bağlanmaz.
+
+**Ne yapılır:** Küçük bir Qwen modeli dar bir sınıflandırma işi için ince ayarlanır (fine-tuning) ve hatta bağlanır. Yöntem QLoRA: modelin tamamı değil, 4-bit modelin üstüne eklenen küçük ağırlık katmanları eğitilir.
+
+**Deney:** Üç model aynı test setinde karşılaştırılır.
+
+| Model | Rolü |
+|---|---|
+| TF-IDF + logit | Taban model |
+| Qwen 0.6B (ince ayarlı) | Sunucuya sığan aday |
+| Qwen 1.7B (ince ayarlı) | Daha büyük aday; sunucuya sığmaz, yalnız karşılaştırma için |
+
+Fark istatistiksel olarak anlamlı değilse ucuz olan kazanır. "Logit yetiyor" da geçerli bir sonuçtur. Bu karşılaştırma projenin ayırt edici kısmıdır.
+
+**Kısıtlar:**
+
+- Sunucu tek `t3.small` (2 GB RAM) ve Assay ile ortaktır. Sunucuda eğitim yapılmaz. Yalnız 4-bit 0.6B model, bellek sınırı verilmiş bir container'da CPU ile çalışır.
+- AWS kaynaklarının tamamı Terraform ile açılır (§5 kuralı). Proje sıfırdan başladığı için `terraform import` gerekmez.
+- Qwen2.5-3B araştırma lisanslıdır; kullanılmaz. Qwen3 küçük modeller Apache 2.0'dır (başlamadan önce model sayfasından doğrulanacak).
+
+**Eğitimin yeri:**
+
+| Aşama | Yer | Neden |
+|---|---|---|
+| Deneme | Kaggle Notebooks (ücretsiz GPU kotası) | Script ve veri hazırlığı bedelsiz denenir |
+| Hat | SageMaker training job (`ml.g4dn.xlarge`, spot) | Hat eğitimi kendisi başlatır; iş bitince makine kapanır; sertifika konusuyla örtüşür |
+| Yedek | Laptop (RTX 3060, 6 GB VRAM) | 0.6B rahat, 1.7B sınırda eğitilir |
+
+Notebook instance ve endpoint kullanılmaz; ikisi de açık kaldıkça ücret keser.
+
+**Hat (Assay kalıbının kopyası):**
+
+1. Ayrı repo, ayrı ECR deposu, model dosyaları için S3.
+2. CodePipeline + CodeBuild. Ek adım: değerlendirme ve kalite eşiği; eşiği geçemeyen model ilerlemez.
+3. Aynı EC2'de ayrı compose projesi, ayrı port ya da alt alan adı.
+4. AWS Budgets ile aylık harcama alarmı.
+
+**Açık kararlar:**
+
+- Sınıflandırma işi ve veri kaynağı (örnek aday: Türkçe finans haber başlığı; etiketli veri bulunmalı ya da üretilmeli).
+- "Bitti" ölçütü.
+- Reponun yeri ve adı.
+- Sıra: sertifika sınavından önce mi, sonra mı.
+
+**Açık kontroller:**
+
+- SageMaker GPU kotası yeni hesaplarda çoğu zaman sıfırdır. Kota artışı erken istenmeli; onay günler sürebilir.
+- GPU fiyatları ve Frankfurt'taki spot kapasitesi doğrulanmadı.
+- `t3.small` üstündeki boş bellek ölçülmedi.
+- Küçük Qwen modellerinin Türkçe kalitesi denenmedi.
+
+**Değerlendirilip sıraya alınmayan adaylar:** kur ve altın oynaklık servisi (GARCH), kredi skorkartı servisi (logit + PSI), drift izleme aracı, fiyat verisi anomali tespiti. Aynı hatta sonradan girebilirler; hat aynıdır, yalnız model değişir.
+
+## 12. Odak alanı: AI sistemlerinin ölçümü ve güvenilirliği
+
+*Eklendi: 2026-12-21*
+
+Odak alanı: AI sistemlerinin doğru çalıştığını ölçmek, canlıda izlemek ve maliyetini öngörmek.
+Temel: DevOps / SRE deneyimi ve ekonometri (istatistik) bilgisi.
+
+### 12.1 Eval istatistiktir
+
+Eval (evaluation), AI sisteminin doğruluğunu sabit bir test seti ile sayıya çeviren testtir.
+
+- **Örneklem büyüklüğü:** Test setinde kaç soru olursa sonuca güvenilir?
+- **Güven aralığı:** "%92 doğru" sonucunun hata payı nedir?
+- **Anlamlılık:** İki modelin veya iki prompt'un farkı gerçek mi, şans mı?
+
+### 12.2 Drift izleme zaman serisidir
+
+Drift, sistemin doğruluğunun zamanla kaymasıdır. Kod değişmese bile model, veri ve context değişir.
+
+- Doğruluk, gecikme ve hata oranı zaman serisi olarak izlenir.
+- Trend, mevsimsellik ve yapısal kırılma analizi uygulanır.
+
+### 12.3 FinOps ve kapasite planlama tahmin modelidir
+
+AI sistemlerinde token ve GPU harcaması büyük maliyet kalemidir.
+
+- Token ve GPU maliyetini öngörmek regresyon işidir.
+- Girdi: istek sayısı, istek boyutu, model seçimi. Çıktı: aylık maliyet ve gereken kapasite.
+- Maliyet, doğruluk ile birlikte raporlanır: "bu doğruluk kaç paraya mal oluyor?"
+
+### 12.4 Özet ve yol haritasındaki yeri
+
+| Alan | Soru | Kullanılan bilgi | Yol haritasında |
+|---|---|---|---|
+| Eval | Sistem doğru cevap veriyor mu? | Örneklem, güven aralığı, hipotez testi | Aşama 2 (Insight eval'i); §11 (üç modelin karşılaştırması) |
+| Drift izleme | Doğruluk zamanla düşüyor mu? | Zaman serisi analizi | §5 gözlemlenebilirlik (Aşama 2 ile); §11 hattı |
+| FinOps ve kapasite | Maliyet ve kapasite ne olacak? | Regresyon, tahmin modeli | Aşama 2 (token/maliyet metrikleri); §11 (AWS Budgets) |
