@@ -58,6 +58,14 @@ Bacaklarla birlikte ilerler; ayrı bir "altyapı dönemi" yoktur.
 | **EKS** (ya da maliyete göre k3s) | 4–5 civarı | Ölçeklemenin anlam kazandığı yer; pod'ların AWS erişimi GitHub OIDC'sinin aynı mantığı (IRSA / Pod Identity) |
 | **GitOps** | 5 ile | Platform katmanının parçası |
 
+**Kural — AWS işleri Terraform ile (2026-12-21, bağlayıcı):**
+
+- AWS kaynağı açan ya da değiştiren her iş Terraform koduyla yapılır.
+- Konsoldan ya da elle `aws` CLI komutuyla kaynak açılmaz ve değiştirilmez.
+- Yalnız okuma amaçlı CLI komutları (durum sorgulama) serbesttir.
+- Konsoldan açılmış mevcut bir kaynak, değiştirilmeden önce `terraform import` ile içeri alınır.
+- Terraform ile yönetilemeyen bir adım (ör. Service Quotas onayını beklemek) yapılmadan önce istisna olarak belirtilir.
+
 ## 6. Konuşulacak aday fikirler
 
 Henüz sıraya girmedi; aşamalar tasarlanırken değerlendirilecek. Hepsi yalnızca elimizdeki veriyle (Yahoo fiyatları, Frankfurter kurları, kullanıcının işlemleri) yapılabilir — yeni veri kaynağı ve yeni yasal yük getirmez.
