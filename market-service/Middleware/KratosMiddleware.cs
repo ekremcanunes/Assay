@@ -2,7 +2,8 @@ using System.Text.Json.Serialization;
 
 namespace market_service.Middleware;
 
-public class KratosMiddleware(RequestDelegate next, IHttpClientFactory httpClientFactory, IConfiguration configuration)
+public class KratosMiddleware(RequestDelegate next, IHttpClientFactory httpClientFactory, IConfiguration configuration,
+    ILogger<KratosMiddleware> logger)
 {
     public async Task InvokeAsync(HttpContext context)
     {
@@ -46,8 +47,9 @@ public class KratosMiddleware(RequestDelegate next, IHttpClientFactory httpClien
                 return;
             }
         }
-        catch
+        catch (Exception ex)
         {
+            logger.LogError(ex, "Kratos session check failed; request rejected with 503");
             context.Response.StatusCode = 503;
             await context.Response.WriteAsync("Auth service unavailable");
             return;

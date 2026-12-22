@@ -5,9 +5,17 @@ using market_service.Middleware;
 using market_service.Services;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
-using Serilog.Formatting.Compact;
+using Serilog.Templates;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Ortak log şeması (LOGGING.md §2). Alan eklersen web/nginx.log.conf ile birlikte değiştir.
+const string LogTemplate =
+    "{ {timestamp: UtcDateTime(@t), level: @l, message: @m, trace_id: @tr, span_id: @sp, exception: @x, ..@p} }\n";
+
+// Deploy edilen commit'in ilk 7 hanesi (compose APP_VERSION verir); durum şeridindeki sürümle aynı değer.
+var appVersion = builder.Configuration["APP_VERSION"];
+appVersion = string.IsNullOrWhiteSpace(appVersion) ? "dev" : appVersion[..Math.Min(7, appVersion.Length)];
 
 // Log seviyeleri appsettings/env var'dan okunur (bkz. docs/10-standards/LOGGING.md).
 // Container'da JSON, lokal geliştirmede okunabilir metin.
@@ -15,12 +23,13 @@ builder.Services.AddSerilog((services, cfg) =>
 {
     cfg.ReadFrom.Configuration(builder.Configuration)
        .ReadFrom.Services(services)
-       .Enrich.FromLogContext();
+       .Enrich.FromLogContext()
+       .Enrich.WithProperty("version", appVersion);
 
     if (builder.Environment.IsDevelopment())
         cfg.WriteTo.Console();
     else
-        cfg.WriteTo.Console(new CompactJsonFormatter());
+        cfg.WriteTo.Console(new ExpressionTemplate(LogTemplate));
 });
 
 builder.WebHost.UseUrls(builder.Configuration["ASPNETCORE_URLS"] ?? "http://0.0.0.0:5002");

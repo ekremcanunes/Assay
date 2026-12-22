@@ -1,11 +1,13 @@
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using portfolio_service.Services;
+using Serilog;
+using Serilog.Context;
 
 namespace portfolio_service.Middleware;
 
 public class KratosMiddleware(RequestDelegate next, IHttpClientFactory httpClientFactory, IConfiguration configuration,
-    IOptions<AuthOptions> authOptions)
+    IOptions<AuthOptions> authOptions, ILogger<KratosMiddleware> logger, IDiagnosticContext diagnosticContext)
 {
     public async Task InvokeAsync(HttpContext context)
     {
@@ -32,6 +34,7 @@ public class KratosMiddleware(RequestDelegate next, IHttpClientFactory httpClien
         if (!string.IsNullOrEmpty(sessionToken))
             request.Headers.Add("X-Session-Token", sessionToken);
 
+        string userId;
         try
         {
             var response = await client.SendAsync(request);
@@ -59,16 +62,22 @@ public class KratosMiddleware(RequestDelegate next, IHttpClientFactory httpClien
                 return;
             }
 
-            context.Items["UserId"] = session.Identity.Id;
+            userId = session.Identity.Id;
+            context.Items["UserId"] = userId;
         }
-        catch
+        catch (Exception ex)
         {
+            logger.LogError(ex, "Kratos session check failed; request rejected with 503");
             context.Response.StatusCode = 503;
             await context.Response.WriteAsync("Auth service unavailable");
             return;
         }
 
-        await next(context);
+        // Kratos kimlik numarası loga eklenir (LOGGING.md §5). İstek satırı bu blok bittikten sonra yazılır;
+        // LogContext ona ulaşmaz, bu yüzden IDiagnosticContext'e de verilir.
+        diagnosticContext.Set("UserId", userId);
+        using (LogContext.PushProperty("UserId", userId))
+            await next(context);
     }
 }
 

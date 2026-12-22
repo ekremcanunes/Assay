@@ -80,6 +80,8 @@ services:
       - ConnectionStrings__Redis=redis:6379
       - Kratos__BaseUrl=http://kratos:4433
       - Auth__RequiredAal=${AUTH_REQUIRED_AAL:-highest_available}
+      # Log satırlarındaki version alanı (LOGGING.md §2)
+      - APP_VERSION=${IMAGE_TAG:-dev}
     depends_on:
       - redis
       - kratos

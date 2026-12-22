@@ -193,9 +193,10 @@ public class AssetService(AppDbContext db, IMarketServiceClient marketClient, Sp
             var prices = await marketClient.GetPricesAsync(list);
             return prices.ToDictionary(p => PriceKey(p.Market, p.Symbol), p => p);
         }
-        catch
+        catch (Exception ex)
         {
             // Market servisi düşükse fiyatsız devam et; holding'ler PriceAvailable=false döner
+            logger.LogWarning(ex, "Fiyatlar alınamadı; {Count} sembol fiyatsız gösteriliyor", list.Count);
             return new();
         }
     }
