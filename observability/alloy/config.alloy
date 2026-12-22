@@ -62,6 +62,7 @@ loki.process "json" {
   }
 
   // Kratos: seviye adları küçük harf (info, warning, error); Serilog adlarına çevrilir.
+  // JSON olmayan satırda seviye boş kalır.
   stage.match {
     selector = "{service_name=\"kratos\"}"
 
@@ -71,7 +72,7 @@ loki.process "json" {
 
     stage.template {
       source   = "level"
-      template = "{{ if eq .Value \"info\" }}Information{{ else if eq .Value \"warning\" }}Warning{{ else if eq .Value \"error\" }}Error{{ else if eq .Value \"fatal\" }}Fatal{{ else }}{{ .Value }}{{ end }}"
+      template = "{{ if eq .Value \"info\" }}Information{{ else if eq .Value \"warning\" }}Warning{{ else if eq .Value \"error\" }}Error{{ else if eq .Value \"fatal\" }}Fatal{{ else if .Value }}{{ .Value }}{{ end }}"
     }
 
     stage.labels {

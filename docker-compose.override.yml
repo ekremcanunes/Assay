@@ -67,7 +67,8 @@ services:
   socket-proxy:
     image: lscr.io/linuxserver/socket-proxy:3.4.9
     environment:
-      - CONTAINERS=1   # container listesi, inspect ve loglar (GET)
+      - CONTAINERS=1   # container listesi ve inspect (GET)
+      - ALLOW_LOGS=1   # container loglarini okuma (GET). Bu imajda ayri izindir, varsayilani kapali
       - NETWORKS=1     # discovery.docker ag bilgisini okur (GET)
       - POST=0         # POST/PUT/DELETE kapali: container olusturma, durdurma, exec yok
     volumes:
