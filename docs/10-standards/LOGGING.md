@@ -14,12 +14,36 @@ Bu kural taşınabilirliği sağlar: EC2 → ECS → EKS geçişlerinde **uygula
 
 ## 2. Format
 
-- **Container'da (Development dışı):** `CompactJsonFormatter` ile tek satır JSON. Makine tarafından ayrıştırılabilir; CloudWatch'ta alan bazlı sorgulanır (`{ $.Symbol = "AAPL" }`).
+- **Container'da (Development dışı):** Ortak şemayla tek satır JSON (aşağıda). Makine tarafından ayrıştırılabilir; CloudWatch'ta alan bazlı sorgulanır (`{ $.Symbol = "AAPL" }`).
 - **Lokal `dotnet run` (Development):** Okunabilir düz metin. Geliştirici deneyimi için bilinçli istisna; container'a çıkan hiçbir ortamı etkilemez.
 
 Seçim `Program.cs` içinde `builder.Environment.IsDevelopment()` ile yapılır.
 
 JSON logu terminalde okumak için: `docker compose logs market-service | jq`
+
+### Ortak şema
+
+Kendi yazdığımız her servis (iki .NET servisi ve nginx) aynı çekirdek alanları yazar. Neden: logu toplayan araç değişince servis değişmez; tek sorgu bütün servislerde çalışır.
+
+| Alan | Anlamı | Not |
+|------|--------|-----|
+| `timestamp` | Olayın zamanı | ISO 8601 |
+| `level` | Seviye | `Information`, `Warning`, `Error`. Her satırda yazılır. |
+| `message` | Okunur mesaj | Şablonun değerlerle doldurulmuş hâli |
+| `trace_id` | İstek numarası | Bkz. §5. Arka plan işinin satırında yoktur. |
+| `exception` | Hata ayrıntısı | Yalnız loga hata nesnesi verildiyse |
+| `version` | Deploy edilen commit'in ilk 7 hanesi | Yalnız .NET servisleri. Compose `APP_VERSION` ile verir. |
+
+Mesajın kendi alanları çekirdek alanlardan sonra gelir:
+
+```json
+{"timestamp":"2026-12-23T10:15:02.1234567Z","level":"Warning","message":"Fiyatlar alınamadı; 5 sembol fiyatsız gösteriliyor","trace_id":"b124f3152faa9f7871fdbc03d740d61b","Count":5,"UserId":"a83e…","version":"045384f"}
+```
+
+- Mesajın alanını büyük harfle başlat: `{Count}`, `{Symbol}`. Neden: çekirdek alanla aynı adı taşıyan alan (`{message}`, `{level}`) onu ezer.
+- Şema iki yerde tanımlıdır: .NET'te `Program.cs` içindeki `LogTemplate`, nginx'te [`nginx.log.conf`](../../web/nginx.log.conf). Çekirdek alan eklersen ikisini birlikte değiştir.
+- Servis adını ve ortamı satıra yazma. Toplayıcı ekler.
+- Kratos hazır üründür ve kendi alan adlarını yazar. Toplayıcı seviyesini ortak adlara çevirir.
 
 ## 3. Seviye Politikası
 
@@ -40,6 +64,8 @@ Prod'da `Information` **kalıcı olarak açık bırakılmaz**. Sorun analizi iç
 Kapsamı istek başına tek satırdır (§4); uygulamanın geri kalan `Information` logları prod'da kapalı kalır. **Bu override silinmez** — silinirse prod'da trafik ve süre görünürlüğü tamamen kaybolur.
 
 **İstisna — BIST endeks senkronu (market-service).** `market_service.Services.IndexConstituentSyncJob` ve `market_service.Services.IndexConstituentSyncer` da `Information`'a açılmıştır. Job her çalışmada ne yaptığını tek `Information` satırıyla yazar (kapalı / liste taze / kaynak yeni değil / liste güncellendi); prod `Warning` iken bu satırlar düşerdi ve job'ın çalışıp çalışmadığı görünmezdi. Hacim çalışma başına bir satırdır.
+
+**İstisna — enstrüman senkronu (market-service).** `market_service.Services.InstrumentSyncJob` ve `market_service.Services.InstrumentSyncer` aynı sebeple `Information`'a açılmıştır. Çalışma başına bir özet satırı yazar.
 
 ### Seviye nasıl değiştirilir
 
@@ -88,6 +114,14 @@ Yeni bir gürültülü kütüphane fark edilirse çözüm seviyeyi global düş�
 - Kullanıcının tam portföy içeriği veya finansal pozisyonu
 - Kişisel veri (e-posta dahil) — kullanıcı ayrımı gerekiyorsa Kratos identity ID kullanılır
 
+**nginx erişim logu** ([`nginx.log.conf`](../../web/nginx.log.conf)) istek başına tek satır JSON yazar:
+
+- Yolu `?` sonrası olmadan yazar. Sorgu kısmında Kratos akış kimliği ve arama metni bulunur.
+- İstemci IP'sini yazar. Bu, kişisel veri yasağının tek istisnasıdır. Neden: rate limit ve saldırı teşhisi IP olmadan yapılamaz.
+- `error_log` biçimi nginx'te değiştirilemez. Hata satırı düz metindir ve isteği sorgu kısmıyla birlikte yazar.
+
+**`catch` hatayı yutmaz.** Kullanıcıya hata ya da eksik veri dönen her `catch`, sebebi istisna nesnesiyle loglar.
+
 **Döngü içinde loglama yapılmaz.** N sembol için N log satırı yerine tek özet satır yazılır (`"{Count} sembol için fiyat alınamadı"`).
 
 ## 5. Yapılandırılmış Log Yazımı
@@ -110,6 +144,16 @@ using (LogContext.PushProperty("UserId", userId))
     // bu scope'taki her log satırında UserId alanı bulunur
 }
 ```
+
+`UserId` alanını portfolio-service'te `KratosMiddleware` ekler. Değeri Kratos identity ID'dir. Başka yerde tekrar ekleme. market-service `UserId` yazmaz; satırları trace ID ile eşleşir.
+
+### Trace ID
+
+Trace ID, bir isteğin geçtiği bütün servislerde aynı kalan numaradır. nginx üretir ve `traceparent` başlığıyla iletir. .NET servisleri başlığı kendisi okur ve sonraki servise taşır; kod gerekmez.
+
+Alan adı her serviste `trace_id`'dir. Arka plan işinin satırında bulunmaz, çünkü o satır bir istekten doğmaz.
+
+nginx'e yeni bir `proxy_pass` bloğu eklersen `proxy_set_header traceparent $trace_parent;` satırını da ekle. Neden: `proxy_set_header` satırları blok başınadır, unutulan blokta iz kopar.
 
 ## 6. Docker Log Rotasyonu
 
@@ -141,12 +185,15 @@ ECS/Fargate'e geçilirse: task definition'da `awslogs` log driver'ı tanımlanı
 
 ## 8. Kontrol Listesi (yeni servis eklerken)
 
-- [ ] `Serilog.AspNetCore` paketi eklendi
+- [ ] `Serilog.AspNetCore` ve `Serilog.Expressions` paketleri eklendi
 - [ ] `Program.cs`'te `AddSerilog(...)` + `UseSerilogRequestLogging()` var
+- [ ] `Program.cs` ortak şemayı (`LogTemplate`) ve `version` alanını kullanıyor (bkz. §2)
+- [ ] `docker-compose.yml`'de servise `APP_VERSION` verildi
 - [ ] `appsettings.json`'da `Serilog:MinimumLevel` bölümü var, eski `Logging:LogLevel` bölümü **yok**
 - [ ] `docker-compose.yml`'de servise `logging: *default-logging` eklendi
 - [ ] `docker-compose.yml`'de servise `Serilog__MinimumLevel__*` kadranları eklendi (bkz. §3)
 - [ ] Servis dosyaya log yazmıyor, yalnızca stdout'a
+- [ ] `observability/alloy/config.alloy` içindeki `selector` servisin adını kapsıyor (yoksa `level` alanı çıkmaz)
 
 ## 9. Ek — `docker-compose.yml` sözdizimi
 
@@ -155,3 +202,35 @@ ECS/Fargate'e geçilirse: task definition'da `awslogs` log driver'ı tanımlanı
 | `x-logging:` | Compose | "Bu anahtarı yok say" — tanımı barındıracak yer |
 | `&ad` | YAML | Değeri etiketle (tanımla) |
 | `*ad` | YAML | Etiketlenen değeri buraya genişlet (kullan) |
+
+## 10. Toplama (dev)
+
+Dev'de bütün container logları tek yerde toplanır. Servisler `docker-compose.override.yml`'dedir; prod'da çalışmaz.
+
+```
+container stdout → Docker → socket-proxy → Alloy → Loki → Grafana
+```
+
+| Parça | Görevi | Ayar |
+|-------|--------|------|
+| `socket-proxy` | Docker'a bağlanan tek parça. Yalnız okuma izni verir. | `docker-compose.override.yml` |
+| `alloy` | Logları okur, JSON'u açar, etiketler, Loki'ye gönderir. | `observability/alloy/config.alloy` |
+| `loki` | Logları saklar. Süre `LOKI_RETENTION` ile değişir, varsayılan `24h`. | `observability/loki/loki.yml` |
+| `grafana` | Arama ekranı. Loki'yi veri kaynağı olarak kendisi ekler. | `observability/grafana/provisioning/` |
+
+Adresler: Grafana `http://localhost:3000`, Alloy `http://localhost:12345`. İkisi de yalnız bu makineden açılır.
+
+**Etiketi az tut.** Loki'de her etiket değeri ayrı bir indeks parçası açar. `service_name` ve `deployment_environment` yeter. `level` ve `trace_id` satıra bağlı alandır, indekslenmez; `|` ile süz. `UserId` satırın JSON'undadır; önce `| json` ile aç.
+
+Örnek sorgular (Grafana → Explore → Loki):
+
+```logql
+# Bir servisin hataları
+{service_name="portfolio-service"} | level="Error"
+
+# Bir isteğin bütün servislerdeki satırları
+{service_name=~"web|portfolio-service|market-service"} |= "<trace id>"
+
+# nginx'te 1 saniyeden uzun süren istekler
+{service_name="web"} | json | duration_s > 1
+```

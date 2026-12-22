@@ -390,7 +390,7 @@ portfolio-service → Kratos whoami → (Kratos → Neon)
 
 Kullanıcı oturumu bir istekte iki kez (portfolio-service ve market-service) Kratos'a soruluyor. Neon `us-east-1` bölgesinde; her sorgu okyanus ötesine gidiyor. Faz 1 alıma bir çağrı ekledi: işlem kuru için `/price-on/USD`.
 
-**İlk adım: ölçmek.** Tahminle değil, ölçümle başlanır. Bir isteğin süresi parçalara ayrılır: whoami, veritabanı, market-service, Redis, Yahoo. Loglarda `@tr` (trace id) zaten var; parça süreleri aynı trace altında loglanabilir.
+**İlk adım: ölçmek.** Tahminle değil, ölçümle başlanır. Bir isteğin süresi parçalara ayrılır: whoami, veritabanı, market-service, Redis, Yahoo. Loglarda `trace_id` zaten var; parça süreleri aynı trace altında loglanabilir.
 
 **Olası iyileştirmeler (ölçüme göre).**
 

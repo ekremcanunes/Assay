@@ -29,32 +29,23 @@ loki.source.docker "containers" {
   host          = "tcp://socket-proxy:2375"
   targets       = discovery.docker.containers.targets
   relabel_rules = discovery.relabel.containers.rules
-  forward_to    = [loki.process.serilog.receiver]
+  forward_to    = [loki.process.json.receiver]
 }
 
-// 4) JSON aç: yalnız Serilog yazan .NET servislerinde (diğerleri düz metin ya da farklı JSON).
-loki.process "serilog" {
+// 4) JSON aç: ortak şemadan (LOGGING.md §2) zamanı, seviyeyi ve trace ID'yi çıkar.
+loki.process "json" {
   forward_to = [otelcol.receiver.loki.default.receiver]
 
+  // .NET servisleri ve nginx aynı alan adlarını yazar.
+  // nginx hata logu düz metindir: JSON açılmaz, satır alansız geçer.
   stage.match {
-    selector = "{service_name=~\"portfolio-service|market-service\"}"
+    selector = "{service_name=~\"portfolio-service|market-service|web\"}"
 
-    // Serilog CLEF alanları: @t zaman, @l seviye, @tr trace ID.
     stage.json {
-      expressions = {
-        ts       = "\"@t\"",
-        level    = "\"@l\"",
-        trace_id = "\"@tr\"",
-      }
+      expressions = { ts = "timestamp", level = "", trace_id = "" }
     }
 
-    // CLEF'te Information seviyesi yazılmaz (@l yoksa Information demektir).
-    stage.template {
-      source   = "level"
-      template = "{{ if .Value }}{{ .Value }}{{ else }}Information{{ end }}"
-    }
-
-    // Satırın zamanı Docker'ın okuma zamanı değil, uygulamanın yazdığı an olsun.
+    // Satırın zamanı Docker'ın okuma zamanı değil, olayın yazıldığı an olsun.
     stage.timestamp {
       source = "ts"
       format = "RFC3339Nano"
@@ -67,6 +58,24 @@ loki.process "serilog" {
     // trace_id etiket değil: her isteğe özel, indeksi şişirir. Satıra bağlı, indekslenmeyen alan.
     stage.structured_metadata {
       values = { trace_id = "" }
+    }
+  }
+
+  // Kratos: seviye adları küçük harf (info, warning, error); Serilog adlarına çevrilir.
+  stage.match {
+    selector = "{service_name=\"kratos\"}"
+
+    stage.json {
+      expressions = { level = "" }
+    }
+
+    stage.template {
+      source   = "level"
+      template = "{{ if eq .Value \"info\" }}Information{{ else if eq .Value \"warning\" }}Warning{{ else if eq .Value \"error\" }}Error{{ else if eq .Value \"fatal\" }}Fatal{{ else }}{{ .Value }}{{ end }}"
+    }
+
+    stage.labels {
+      values = { level = "" }
     }
   }
 }

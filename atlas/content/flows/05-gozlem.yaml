@@ -161,7 +161,8 @@ steps:
       {
           cfg.ReadFrom.Configuration(builder.Configuration)
              .ReadFrom.Services(services)
-             .Enrich.FromLogContext();
+             .Enrich.FromLogContext()
+             .Enrich.WithProperty("version", appVersion);
 
   - id: json
     node: stdout
@@ -169,7 +170,8 @@ steps:
     title: "Container'da JSON, lokalde metin"
     what: >-
       Geçen satır `WriteTo.Console` ile stdout'a yazılır. Sink, Serilog'da satırın yazıldığı hedeftir; burada tek hedef konsoldur.
-      Ortam `Development` değilse `CompactJsonFormatter` ile tek satır JSON basılır.
+      Ortam `Development` değilse `LogTemplate` şablonuyla tek satır JSON basılır.
+      Her satırda aynı çekirdek alanlar bulunur: `timestamp`, `level`, `message`, `trace_id`.
       docker-compose `ASPNETCORE_ENVIRONMENT=Production` verir; bu yüzden container'da hep JSON çıkar.
       Lokal `dotnet run` ortamı `Development`'tır: düz metin basılır, yalnız terminalde görünür ve Docker'a gitmez.
     why: >-
@@ -182,7 +184,7 @@ steps:
       if (builder.Environment.IsDevelopment())
           cfg.WriteTo.Console();
       else
-          cfg.WriteTo.Console(new CompactJsonFormatter());
+          cfg.WriteTo.Console(new ExpressionTemplate(LogTemplate));
 
   - id: surucu
     node: driver

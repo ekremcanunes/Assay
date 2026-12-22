@@ -68,7 +68,7 @@ session:
 
 log:
   level: info
-  format: text
+  format: json
   leak_sensitive_values: false
 
 secrets:
