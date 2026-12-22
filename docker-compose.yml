@@ -13,8 +13,6 @@ services:
     command: migrate sql -e --yes
     environment:
       DSN: ${KRATOS_DSN}
-    volumes:
-      - ./kratos:/etc/config/kratos
     restart: on-failure
 
   kratos:
@@ -79,7 +77,7 @@ services:
       - BorsaIstanbul__ConstituentsSource=${BIST_CONSTITUENTS_SOURCE}
       - BorsaIstanbul__Cron=${BIST_SYNC_CRON}
       - BorsaIstanbul__MaxAgeDays=${BIST_MAX_AGE_DAYS}
-      - REDIS_CONNECTION=redis:6379
+      - ConnectionStrings__Redis=redis:6379
       - Kratos__BaseUrl=http://kratos:4433
       - Auth__RequiredAal=${AUTH_REQUIRED_AAL:-highest_available}
     depends_on:

@@ -33,3 +33,83 @@ services:
     image: axllent/mailpit:latest
     ports:
       - "8025:8025"
+
+  # --- Gozlem (yalniz dev): loglar tek yerde. Bkz. LOGGING.md "Toplama (dev)" ---
+  loki:
+    image: grafana/loki:3.7.11
+    command: -config.file=/etc/loki/loki.yml -config.expand-env=true
+    environment:
+      - LOKI_RETENTION=${LOKI_RETENTION:-24h}
+    volumes:
+      - ./observability/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    # Port yayinlanmaz: yalniz Grafana ve (adim 2'de) Alloy ic agdan ulasir.
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    ports:
+      - "127.0.0.1:3000:3000"   # yalniz bu makineden erisilir
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - loki
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    restart: unless-stopped
+
+  # Docker socket'ine baglanan TEK parca. Yalniz okuma (GET) izinli; Alloy buraya TCP ile baglanir.
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.9
+    environment:
+      - CONTAINERS=1   # container listesi, inspect ve loglar (GET)
+      - NETWORKS=1     # discovery.docker ag bilgisini okur (GET)
+      - POST=0         # POST/PUT/DELETE kapali: container olusturma, durdurma, exec yok
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    networks: [socket]   # ports yok: disariya acilmaz; yalniz Alloy gorur
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.22.0
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    environment:
+      - DEPLOYMENT_ENV=dev
+    volumes:
+      - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data   # okunan yer (position): Alloy yeniden olusunca kaldigi yerden devam eder
+    # docker.sock YOK: Docker'a yalniz socket-proxy uzerinden ulasir.
+    ports:
+      - "127.0.0.1:12345:12345"   # Alloy arayuzu: bilesenler ve akis grafigi (yalniz bu makine)
+    networks: [socket, default]
+    depends_on:
+      - socket-proxy
+      - loki
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    restart: unless-stopped
+
+volumes:
+  loki-data:
+  grafana-data:
+  alloy-data:
+
+networks:
+  # Yalniz socket-proxy ve Alloy bu agda; diger servisler proxy'ye ulasamaz.
+  socket:
