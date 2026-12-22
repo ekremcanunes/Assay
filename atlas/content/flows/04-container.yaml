@@ -209,7 +209,7 @@ steps:
     code: |
       market-service:
         environment:
-          - REDIS_CONNECTION=redis:6379
+          - ConnectionStrings__Redis=redis:6379
           - Kratos__BaseUrl=http://kratos:4433
 
       portfolio-service:
