@@ -36,6 +36,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(t => t.Market).HasDefaultValue(string.Empty);
             entity.Property(t => t.UsdTryRate).HasPrecision(18, 8);
             entity.Property(t => t.PriceSource).HasConversion<string>();
+            entity.Property(t => t.SplitFactor).HasPrecision(18, 8).HasDefaultValue(1m);
+            // Aynı anda gelen iki istek bir bölünmeyi iki kez uygulamasın: ikinci kayıt hata alır (bkz. SplitAdjuster)
+            entity.Property(t => t.SplitsHandledUntil).IsConcurrencyToken();
             entity.HasIndex(t => t.UserId);
             entity.HasIndex(t => t.Date);
             entity.HasIndex(t => t.Type);

@@ -20,14 +20,16 @@ public class PriceOnDateService : IPriceOnDateService
     private readonly IYahooFinanceClient _yahoo;
     private readonly IFrankfurterClient _frankfurter;
     private readonly IMarketService _marketService;
+    private readonly StockSplitService _splits;
     private readonly CacheStore _cache;
 
     public PriceOnDateService(IYahooFinanceClient yahoo, IFrankfurterClient frankfurter,
-        IMarketService marketService, CacheStore cache)
+        IMarketService marketService, StockSplitService splits, CacheStore cache)
     {
         _yahoo = yahoo;
         _frankfurter = frankfurter;
         _marketService = marketService;
+        _splits = splits;
         _cache = cache;
     }
 
@@ -52,7 +54,13 @@ public class PriceOnDateService : IPriceOnDateService
             return live;
         }
 
-        var result = await _cache.GetOrSetAsync(CacheKeys.PriceOn(assetType, market, symbol, date), async () =>
+        var isStock = assetType.Equals("Stock", StringComparison.OrdinalIgnoreCase);
+        var splits = isStock ? await _splits.GetAsync(market, symbol) : [];
+        // Bölünmeler bilinmeden o günün gerçek fiyatı hesaplanamaz; cache'e yazmadan "yok" denir.
+        if (splits is null) return NewResult(symbol, assetType, date);
+
+        var key = CacheKeys.PriceOn(assetType, market, symbol, date, splits.LastOrDefault()?.Date);
+        var result = await _cache.GetOrSetAsync(key, async () =>
         {
             var r = NewResult(symbol, assetType, date);
             if (assetType.Equals("Gold", StringComparison.OrdinalIgnoreCase))
@@ -60,10 +68,10 @@ public class PriceOnDateService : IPriceOnDateService
             else if (assetType.Equals("Currency", StringComparison.OrdinalIgnoreCase))
                 await FillCurrencyAsync(r, symbol, date);
             else
-                await FillStockAsync(r, market, symbol, date);
+                await FillStockAsync(r, market, symbol, date, splits);
             return r;
         },
-        // Kapanmış bir günün kapanışı bir daha değişmez → kalıcı.
+        // Kapanmış bir günün kapanışı bir daha değişmez → kalıcı (hissede yeni bölünme anahtarı değiştirir).
         // Başarısızlık kalıcı bir gerçek değil, geçici bir durum — kısa süre.
         r => r.Available ? CacheTtl.Permanent : CacheTtl.Failure);
 
@@ -94,7 +102,7 @@ public class PriceOnDateService : IPriceOnDateService
         r.Available = true;
     }
 
-    private async Task FillStockAsync(PriceOnDate r, string market, string symbol, DateOnly date)
+    private async Task FillStockAsync(PriceOnDate r, string market, string symbol, DateOnly date, List<StockSplit> splits)
     {
         var (closes, currency) = await _yahoo.GetDailyClosesAsync(
             YahooSymbol.ToYahoo(market, symbol), date.AddDays(-LookbackDays), date);
@@ -102,21 +110,25 @@ public class PriceOnDateService : IPriceOnDateService
         var hit = PickAtOrBefore(closes, date);
         if (hit == null) return;
 
+        // Yahoo eski kapanışı sonraki bölünmelere göre düşürür; kullanıcının o gün ödediği fiyat geri hesaplanır.
+        r.SplitFactor = splits.Where(s => s.Date > hit.Date).Aggregate(1m, (factor, s) => factor * s.Ratio);
+        var close = hit.Close * r.SplitFactor;
+
         r.EffectiveDate = hit.Date;
-        r.PriceInNative = hit.Close;
+        r.PriceInNative = close;
         r.NativeCurrency = string.IsNullOrEmpty(currency) ? "TRY" : currency;
 
         var usdTry = await RateOnAsync("USD", hit.Date);
 
         if (r.NativeCurrency.Equals("TRY", StringComparison.OrdinalIgnoreCase))
         {
-            r.PriceInTry = hit.Close;
-            r.PriceInUsd = usdTry > 0 ? hit.Close / usdTry : null;
+            r.PriceInTry = close;
+            r.PriceInUsd = usdTry > 0 ? close / usdTry : null;
         }
         else if (r.NativeCurrency.Equals("USD", StringComparison.OrdinalIgnoreCase))
         {
-            r.PriceInUsd = hit.Close;
-            r.PriceInTry = usdTry > 0 ? hit.Close * usdTry : null;
+            r.PriceInUsd = close;
+            r.PriceInTry = usdTry > 0 ? close * usdTry : null;
         }
         // Başka bir para birimi için kur çekmiyoruz; tahmin etmek yerine
         // PriceInTry null kalır ve Available = false olur (veri uydurma yok).

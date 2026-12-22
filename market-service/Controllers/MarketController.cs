@@ -14,17 +14,19 @@ public class MarketController : ControllerBase
     private readonly IMarketOverviewService _overviewService;
     private readonly IPriceHistoryService _historyService;
     private readonly IPriceOnDateService _priceOnDateService;
+    private readonly StockSplitService _splitService;
     private readonly InstrumentCatalog _catalog;
 
     public MarketController(IMarketService marketService, ISymbolSearchService searchService,
         IMarketOverviewService overviewService, IPriceHistoryService historyService,
-        IPriceOnDateService priceOnDateService, InstrumentCatalog catalog)
+        IPriceOnDateService priceOnDateService, StockSplitService splitService, InstrumentCatalog catalog)
     {
         _marketService = marketService;
         _searchService = searchService;
         _overviewService = overviewService;
         _historyService = historyService;
         _priceOnDateService = priceOnDateService;
+        _splitService = splitService;
         _catalog = catalog;
     }
 
@@ -111,6 +113,15 @@ public class MarketController : ControllerBase
         if (!YahooSymbol.IsValidMarketFor(assetType, market)) return BadRequest(new { error = "Unsupported market" });
 
         return Ok(await _historyService.GetHistoryAsync(market, symbol, assetType, range));
+    }
+
+    // Hisse bölünmeleri (son 10 yıl). symbols: "BIST:BIMAS,US:NVDA". Portföydeki adet düzeltmesi kullanır.
+    [HttpGet("splits")]
+    public async Task<ActionResult<List<StockSplit>>> Splits([FromQuery] string? symbols)
+    {
+        if (string.IsNullOrWhiteSpace(symbols)) return Ok(new List<StockSplit>());
+        return Ok(await _splitService.GetManyAsync(
+            symbols.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
     }
 
     // Tek günün fiyatı. date ham geçmez: katı yyyy-MM-dd parse edilir.

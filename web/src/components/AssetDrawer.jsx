@@ -6,6 +6,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useAssetTransactions } from '@/hooks/queries'
 import PriceChart from './PriceChart'
 import { buyPath } from '@/lib/portfolioCategories'
+import { splitQuantities } from '@/lib/split'
 import { ArrowDownRight, ArrowUpRight, Plus, TrendingUp, TrendingDown, Maximize2, Minimize2, X } from 'lucide-react'
 
 const fmt = (v, currency) =>
@@ -13,6 +14,18 @@ const fmt = (v, currency) =>
     ? new Intl.NumberFormat(currency === 'TRY' ? 'tr-TR' : 'en-US', { style: 'currency', currency }).format(v)
     : '—'
 const fmtNum = (v) => (v != null ? new Intl.NumberFormat('tr-TR').format(v) : '—')
+
+// Lot satırı: tür etiketi, rengi ve adet metni. Bölünme kâr/zarar değildir, nötr renkte durur (IL-04).
+const LOT_TYPES = {
+  AssetBuy: { label: 'assets.buy', cls: 'text-up' },
+  AssetSell: { label: 'assets.sell', cls: 'text-down' },
+  AssetSplit: { label: 'assets.split', cls: 'text-muted-foreground' },
+}
+const lotQuantity = (lot) => {
+  if (lot.type !== 'AssetSplit') return fmtNum(lot.quantity)
+  const { before, after } = splitQuantities(lot)
+  return `${fmtNum(before)} → ${fmtNum(after)}`
+}
 
 function Row({ label, value, valueClass = 'text-foreground' }) {
   return (
@@ -183,10 +196,10 @@ export default function AssetDrawer({ holding, onClose, onSell }) {
             {lots.map((lot) => (
               <tr key={lot.id}>
                 <td className="py-2.5">{new Date(lot.date).toLocaleDateString('tr-TR')}</td>
-                <td className={`py-2.5 font-semibold ${lot.type === 'AssetSell' ? 'text-down' : 'text-up'}`}>
-                  {lot.type === 'AssetSell' ? t('assets.sell') : t('assets.buy')}
+                <td className={`py-2.5 font-semibold ${LOT_TYPES[lot.type].cls}`}>
+                  {t(LOT_TYPES[lot.type].label)}
                 </td>
-                <td className="py-2.5 text-right">{fmtNum(lot.quantity)}</td>
+                <td className="py-2.5 text-right">{lotQuantity(lot)}</td>
                 <td className="py-2.5 text-right">{fmt(lot.unitPrice, lot.currency)}</td>
               </tr>
             ))}

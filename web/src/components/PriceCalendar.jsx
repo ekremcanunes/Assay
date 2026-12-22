@@ -98,8 +98,9 @@ function CalendarSheet({ market = '', symbol, assetType, label, value, onClose, 
   const ccy = history?.currency ?? 'TRY'
   const money = (v) => (v == null ? '—' : new Intl.NumberFormat(locale, { style: 'currency', currency: ccy }).format(v))
   const near = !older && hasSeries ? nearestClose(closes, picked) : null
+  // Tek gün sorgusu o günün gerçek fiyatını verir; takvim serisi gibi bugünkü hisseye çevrilir (bölünme)
   const pickedPrice = older
-    ? (olderRef?.available ? (ccy === 'USD' ? olderRef.priceInUsd : olderRef.priceInTry) : null)
+    ? (olderRef?.available ? (ccy === 'USD' ? olderRef.priceInUsd : olderRef.priceInTry) / olderRef.splitFactor : null)
     : near?.value ?? null
   const nowPrice = hasSeries ? [...closes.values()].at(-1) : null
   const diff = pickedPrice != null && nowPrice != null && picked !== todayStr ? ((nowPrice - pickedPrice) / pickedPrice) * 100 : null

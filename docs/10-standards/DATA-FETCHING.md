@@ -52,8 +52,8 @@ Fiyat içeren sorgularda frontend süre tutmaz. Süre yalnızca backend'de, [`ma
 | Sınıf | Süre | Veri |
 |---|---|---|
 | `Live` | 5 dk | Anlık fiyat, piyasa özeti, endeks, gün içi grafik, "bugün" fiyatı |
-| `Daily` | 1 saat | Günlük grafik, sparkline serileri |
-| `Permanent` | 30 gün | Geçmiş günün kapanışı |
+| `Daily` | 1 saat | Günlük grafik, sparkline serileri, hisse bölünmeleri |
+| `Permanent` | 30 gün | Geçmiş günün kapanışı. Hissede anahtar son bölünme gününü içerir; yeni bölünmede kayıt yenilenir. |
 | `Failure` | 5 dk | Başarısız tarihli fiyat cevabı |
 
 Akış:

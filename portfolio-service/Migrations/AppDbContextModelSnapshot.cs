@@ -18,7 +18,7 @@ namespace portfolio_service.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.20")
+                .HasAnnotation("ProductVersion", "9.0.23")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -167,6 +167,16 @@ namespace portfolio_service.Migrations
                     b.Property<decimal?>("RealizedProfitLoss")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("SplitFactor")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)")
+                        .HasDefaultValue(1m);
+
+                    b.Property<DateOnly?>("SplitsHandledUntil")
+                        .IsConcurrencyToken()
+                        .HasColumnType("date");
 
                     b.Property<string>("Symbol")
                         .HasColumnType("text");

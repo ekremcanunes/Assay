@@ -59,6 +59,7 @@ builder.Services.AddSingleton<IndexMembership>();
 builder.Services.AddScoped<IndexConstituentSyncer>();
 builder.Services.AddHostedService<IndexConstituentSyncJob>();
 builder.Services.AddScoped<IMarketService, MarketService>();
+builder.Services.AddScoped<StockSplitService>();
 builder.Services.AddScoped<ISymbolSearchService, SymbolSearchService>();
 builder.Services.AddScoped<IMarketOverviewService, MarketOverviewService>();
 builder.Services.AddScoped<IPriceHistoryService, PriceHistoryService>();

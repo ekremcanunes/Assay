@@ -77,6 +77,7 @@ public class TransactionService(AppDbContext db) : ITransactionService
         Quantity = t.Quantity,
         UnitPrice = t.UnitPrice,
         RealizedProfitLoss = t.RealizedProfitLoss,
+        SplitFactor = t.SplitFactor,
         AssetId = t.AssetId,
         CreatedAt = t.CreatedAt
     };

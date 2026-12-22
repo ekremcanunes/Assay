@@ -7,13 +7,17 @@ using portfolio_service.Models;
 
 namespace portfolio_service.Services;
 
-public class AssetService(AppDbContext db, IMarketServiceClient marketClient, ILogger<AssetService> logger) : IAssetService
+public class AssetService(AppDbContext db, IMarketServiceClient marketClient, SplitAdjuster splitAdjuster,
+    ILogger<AssetService> logger) : IAssetService
 {
     public async Task<List<AssetHoldingDto>> GetHoldingsAsync(string userId)
     {
         var assets = await db.Assets.Where(a => a.UserId == userId).OrderBy(a => a.Symbol).ToListAsync();
-        var priceMap = await GetPriceMapAsync(assets);
-        return assets.Select(a => MapToHolding(a, priceMap)).ToList();
+        var priceTask = GetPriceMapAsync(assets);
+        var unresolvedSplits = await splitAdjuster.ApplyAsync(assets);
+        var priceMap = await priceTask;
+        return assets.Select(a => MapToHolding(a, priceMap,
+            unresolvedSplits.TryGetValue(a.Id, out var day) ? day : null)).ToList();
     }
 
     public async Task<AssetHoldingDto> BuyAsync(BuyAssetDto dto, string userId)
@@ -78,6 +82,10 @@ public class AssetService(AppDbContext db, IMarketServiceClient marketClient, IL
 
         await db.SaveChangesAsync();
 
+        // Geçmiş tarihli alım o günün adediyle girilir; sonraki bölünmeler hemen uygulanır
+        if (SplitAdjuster.MarketDay(date) < SplitAdjuster.MarketDay(DateTime.UtcNow))
+            await splitAdjuster.ApplyAsync([asset]);
+
         var priceMap = await GetPriceMapAsync([asset]);
         return MapToHolding(asset, priceMap);
     }
@@ -137,6 +145,13 @@ public class AssetService(AppDbContext db, IMarketServiceClient marketClient, IL
 
         if (dto.Quantity.HasValue) asset.Quantity = dto.Quantity.Value;
         if (dto.PurchasePrice.HasValue) asset.AvgCostBasis = dto.PurchasePrice.Value;
+
+        // Kullanıcı adedi doğruladı: bugüne kadarki bölünmeler bu varlıkta kapanır, uyarı kalkar.
+        // İki alan da boş gelebilir ("Adedim doğru").
+        var today = SplitAdjuster.MarketDay(DateTime.UtcNow);
+        var trades = await db.Transactions
+            .Where(t => t.AssetId == asset.Id && t.Type != TransactionType.AssetSplit).ToListAsync();
+        foreach (var trade in trades) trade.SplitsHandledUntil = today;
 
         await db.SaveChangesAsync();
 
@@ -205,7 +220,8 @@ public class AssetService(AppDbContext db, IMarketServiceClient marketClient, IL
         return null;
     }
 
-    private static AssetHoldingDto MapToHolding(Asset a, Dictionary<string, MarketPriceResponse> priceMap)
+    private static AssetHoldingDto MapToHolding(Asset a, Dictionary<string, MarketPriceResponse> priceMap,
+        DateOnly? splitWarningDate = null)
     {
         var price = priceMap.GetValueOrDefault(PriceKey(a.Market, a.Symbol));
         var priceInTry = price?.PriceInTry ?? 0m;
@@ -242,6 +258,7 @@ public class AssetService(AppDbContext db, IMarketServiceClient marketClient, IL
             UnrealizedProfitLossPercent = unrealizedPercent,
             PriceAvailable = price is not null,
             CreatedAt = a.CreatedAt,
+            SplitWarningDate = splitWarningDate,
             NativeCurrency = price?.NativeCurrency ?? string.Empty,
             NativePrice = nativePrice,
             PreviousClose = price?.PreviousClose,

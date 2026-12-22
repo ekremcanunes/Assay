@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useSellAsset, useUpdateAsset, useDeleteAsset } from '@/hooks/queries'
@@ -11,6 +11,7 @@ import { buyPath } from '@/lib/portfolioCategories'
 import { Section } from '@/components/Section'
 import { catOf } from '@/lib/assetColors'
 import { apiErrorMessage } from '@/lib/apiError'
+import { formatDisplayDate } from '@/lib/date'
 import { Plus, Pencil, Trash2, X, Check, ArrowDownRight, AlertTriangle } from 'lucide-react'
 
 const formatMoney = (v, currency = 'TRY') =>
@@ -30,6 +31,22 @@ const derive = (h) => {
     pl,
     plColor: pl > 0 ? 'text-up' : pl < 0 ? 'text-down' : 'text-muted-foreground',
   }
+}
+
+// Bölünme adede güvenle uygulanamadı: kullanıcı ya Düzenle ile düzeltir ya da adedini onaylar
+function SplitWarning({ date, onConfirm, disabled }) {
+  const { t, lang } = useLanguage()
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1" onClick={(e) => e.stopPropagation()}>
+      <p className="flex min-w-0 items-start gap-1.5 whitespace-normal text-micro text-warn">
+        <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+        {t('assets.splitWarning').replace('{date}', formatDisplayDate(date, lang))}
+      </p>
+      <button type="button" onClick={onConfirm} disabled={disabled} className="inline-flex min-h-11 shrink-0 items-center text-micro font-semibold text-primary hover:underline disabled:opacity-40 md:min-h-0">
+        {t('assets.splitConfirm')}
+      </button>
+    </div>
+  )
 }
 
 // Varlık listesi (mobil kart / masaüstü tablo) + sat, düzenle, sil.
@@ -68,6 +85,16 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
         await updateMutation.mutateAsync({ id: editing.id, data: { quantity: parseFloat(form.quantity), purchasePrice: form.price ? parseFloat(form.price) : null } })
       }
       setEditing(null)
+    } catch (err) {
+      setError(apiErrorMessage(err, t))
+    }
+  }
+
+  // Alansız güncelleme: adet değişmez, bölünme uyarısı kapanır
+  const confirmQuantity = async (id) => {
+    setError(null)
+    try {
+      await updateMutation.mutateAsync({ id, data: {} })
     } catch (err) {
       setError(apiErrorMessage(err, t))
     }
@@ -196,6 +223,10 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
                           </div>
                         </dl>
 
+                        {h.splitWarningDate && (
+                          <div className="mt-2.5"><SplitWarning date={h.splitWarningDate} onConfirm={() => confirmQuantity(h.id)} disabled={saving} /></div>
+                        )}
+
                         <div className="mt-3 flex gap-2" onClick={(e) => e.stopPropagation()}>
                           <button onClick={() => startSell(h)} className="press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-down/10 text-ui font-semibold text-down hover:bg-down/15" title={t('assets.sell')}>
                             <ArrowDownRight className="h-3.5 w-3.5" />
@@ -243,9 +274,9 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
                     const clickable = !isActive
 
                     return (
+                      <Fragment key={h.id}>
                       <tr
-                        key={h.id}
-                        className={`group hover:bg-secondary ${clickable ? 'cursor-pointer' : ''}`}
+                        className={`group hover:bg-secondary ${clickable ? 'cursor-pointer' : ''} ${h.splitWarningDate && !isActive ? 'border-b-0' : ''}`}
                         onClick={() => clickable && setDrawer(h)}
                       >
                         <td className="px-2 py-3.5 font-bold text-foreground group-hover:underline">
@@ -309,6 +340,14 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
                           </>
                         )}
                       </tr>
+                      {h.splitWarningDate && !isActive && (
+                        <tr>
+                          <td colSpan={7} className="px-2 pb-3">
+                            <SplitWarning date={h.splitWarningDate} onConfirm={() => confirmQuantity(h.id)} disabled={saving} />
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
                     )
                   })}
                 </tbody>
