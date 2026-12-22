@@ -4,6 +4,18 @@ Sonraya bırakılan işler. Her madde: sorun, neden önemli, seçenekler, öneri
 
 ---
 
+## Atlas değişikliği Assay pipeline'ını tetikliyor
+
+*Eklendi: 2026-11-02 · Bağlam: Atlas (`feat/atlas`, spec `docs/superpowers/specs/2026-11-02-atlas-design.md` §7)*
+
+**Sorun.** `build-push.yml` (`main-prod`) ve `wsl-deploy.yml` (`test`) `paths-ignore` taşımıyor. Yalnız `atlas/` değiştiren bir merge de Assay'ın üç image'ını yeniden build eder ve EC2'ye (veya WSL'e) deploy eder.
+
+**Şu anki etkisi.** Gereksiz build süresi ve ECR'da gereksiz image; deploy sırasında kısa kesinti. Veri kaybı yok.
+
+**Öneri.** İki workflow'a `paths-ignore: [ "atlas/**" ]` eklensin (`codeql.yml`'deki kalıp). Karışık commit'te pipeline yine çalışır. Prod pipeline işi: `PIPELINE-SECURITY.md` okunarak, öğrenme modunda.
+
+---
+
 ## Prod deploy: durum şeridi için ortam değişkenleri
 
 *Eklendi: 2026-10-31 · Bağlam: Piyasa ekranı / durum şeridi*
@@ -511,3 +523,25 @@ Kullanıcı oturumu bir istekte iki kez (portfolio-service ve market-service) Kr
 | 5 | k6 ile yük testi | **Prod'da değil, staging'de.** Prod'da Twelve Data ücretsiz limitini tüketir ve gerçek kullanıcıyı etkiler. AWS'in yük testi politikasını yapmadan önce kontrol et |
 
 **Not.** 4. adımın alarmı, "Arka plan senkronlarının hataları kimseye haber vermiyor" maddesindeki log alarmıyla aynı CloudWatch altyapısını kullanır; ikisi birlikte planlanabilir. `/api/system/status` (durum şeridi, `SystemController`) ALB sağlık denetimi olarak kullanılamaz: `KratosMiddleware` yüzünden kimlik doğrulama ister. Ama içindeki `SELECT 1` veritabanı ping'i, 1. adımdaki readiness kontrolüne örnek olur.
+
+---
+
+## Enstrüman senkronu: 2026-11-13 Neon incelemesi bulguları
+
+*Eklendi: 2026-11-14 · Bağlam: 2026-11-13 21:51 UTC senkronunun Neon'da incelenmesi (54 satır değişti, hepsi US)*
+
+### 1. Test sembolü `PTEST` aktif listeye girdi
+
+**Sorun.** Twelve Data NASDAQ listesi `PTEST` sembolünü veriyor (adı da `PTEST`). Bu, Nasdaq'ın sistem testi için kullandığı sahte bir semboldür. `InstrumentSyncer.Filter` tür ve biçim filtresinden geçirdi; satır şimdi aktif.
+
+**Neden önemli.** Kullanıcı aramada gerçek olmayan bir sembol görebilir ve alım deneyebilir. Fiyatı yoktur.
+
+**Öneri.** `Filter`'a bilinen test sembolleri için küçük bir dışlama listesi ekle (ör. `PTEST`, Nasdaq'ın `ZVZZT`/`ZWZZT`/`ZXZZT` test sembolleri). Listedeki semboller bir sonraki senkronda pasife çekilir.
+
+### 2. BIST kaynağı boş dönerse senkron yine "tamamlandı" sayılıyor
+
+**Sorun.** BIST satırlarının son değişikliği 2026-10-23 (ilk yükleme); üç haftada hiç değişmedi. Neden doğrulanmadı: liste gerçekten sabit olabilir ya da BIST kaynağı her senkronda boş dönüyor olabilir. Kod bir kaynak boş dönünce yalnız Warning yazıp diğer kaynaklarla devam ediyor ve `LastCompletedAt`'i güncelliyor. Bu yüzden tek kaynağın sürekli başarısız olması sessiz kalır.
+
+**Neden önemli.** BIST'te yeni halka arzlar aramaya hiç girmez ve kimse fark etmez.
+
+**Öneri.** Önce doğrula: bir sonraki senkronun `Instrument sync completed ... sources:` log satırında `BIST stock: ok(655)` mı yoksa `failed` mı yazıyor bak. Başarısızsa nedeni bul. Kalıcı çözüm için kaynak başına "son başarılı senkron" zamanı tut; bir kaynak N gündür başarısızsa Error logla.
