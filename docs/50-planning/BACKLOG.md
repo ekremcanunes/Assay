@@ -374,33 +374,37 @@ Uygulamadan önce DESIGN.md okunur.
 
 ---
 
-## İstek süreleri yüksek (500 ms – 1,7 sn)
+## İstek süreleri yüksek: sürenin çoğu Kratos oturum kontrolü
 
-*Eklendi: 2026-10-23 · Bağlam: Faz 1 deploy sonrası WSL log incelemesi*
+*Eklendi: 2026-10-23 · Ölçüldü: 2026-12-23 (istek izleri, `LOGGING.md` §12)*
 
-**Gözlem.** portfolio-service istek logunda (`Elapsed`) çoğu istek 500–950 ms: `GET /api/assets` ~900 ms, `/api/market/search` ~920 ms, `/api/market/price-on` ~900 ms. Alım (`POST /api/assets/buy`) 1,5–1,7 sn. Karşılaştırılacak eski ölçüm yok.
+**Sorun.** Her istek veriyi hazırlamadan önce oturum kontrolünü bekliyor. Kontrol bir istekte iki kez yapılıyor: önce portfolio-service, sonra market-service.
 
-**Muhtemel sebep.** Her istek birden çok ağ turu atıyor:
+**Ölçüm.** `GET /api/market/history/XU100`, toplam 1050 ms:
 
-```
-portfolio-service → Kratos whoami → (Kratos → Neon)
-                  → Neon (veri, us-east-1)
-                  → market-service → Kratos whoami (tekrar) → Redis / Yahoo
-```
+| Adım | Süre | Pay |
+|---|---|---|
+| Kratos `whoami`, portfolio-service sorar | 446 ms | %42 |
+| Kratos `whoami`, market-service sorar | 448 ms | %43 |
+| Yahoo (asıl veri) | 108 ms | %10 |
+| Diğer | 48 ms | %5 |
 
-Kullanıcı oturumu bir istekte iki kez (portfolio-service ve market-service) Kratos'a soruluyor. Neon `us-east-1` bölgesinde; her sorgu okyanus ötesine gidiyor. Faz 1 alıma bir çağrı ekledi: işlem kuru için `/price-on/USD`.
+Veri Redis'te hazırken bile `GET /api/market/overview` 902 ms sürdü; 888 ms'si iki `whoami` idi.
 
-**İlk adım: ölçmek.** Tahminle değil, ölçümle başlanır. Bir isteğin süresi parçalara ayrılır: whoami, veritabanı, market-service, Redis, Yahoo. Loglarda `trace_id` zaten var; parça süreleri aynı trace altında loglanabilir.
+**Sebep.** Bir `whoami`, Kratos içinde art arda üç veritabanı adımıdır: oturum, kimlik, kimliğin adresleri. Neon `us-east-1` bölgesinde olduğu için her adım yaklaşık 145 ms sürer. 3 × 145 = 435 ms. Kratos'un kendi işi 1 ms'nin altındadır.
 
-**Olası iyileştirmeler (ölçüme göre).**
+**Seçenekler.**
 
-| # | Önlem | Etki | İş |
+| # | Önlem | Beklenen etki | Bedel |
 |---|---|---|---|
-| 1 | whoami sonucunu kısa süre (ör. 30 sn) önbellekle | İstek başına bir veya iki Kratos turu azalır | Küçük; oturum iptali gecikmeli yansır |
-| 2 | Neon bölgesini kullanıcıya yaklaştır (ör. `eu-central-1`) | Her sorgu daha kısa sürer | Orta; veritabanı taşıma |
-| 3 | İşlem kurunu alım cevabından sonra arka planda doldur | Alım süresi kısalır | Küçük; kur kısa süre boş kalır |
+| 1 | `whoami` sonucunu kısa süre (ör. 30 sn) Redis'te tut | Süre içindeki isteklerde iki kontrol de kalkar, ~890 ms azalır | Çıkış ve oturum iptali en çok o süre kadar geç yansır. 2FA seviyesi de önbelleğe girer; giriş adımında temizlenmeli |
+| 2 | Neon'u `eu-central-1`'e taşı | Her veritabanı adımı kısalır; yalnız oturum değil bütün sorgular hızlanır | Veritabanı taşıma işi. Prod sunucusu zaten Frankfurt'ta |
+| 3 | market-service oturumu yeniden sormasın, portfolio-service'e güvensin | İstek başına ~445 ms azalır | market-service korumasız kalır; önce "Servisler arası kimlik doğrulama yok" maddesi çözülmeli |
+| 4 | İşlem kurunu alım cevabından sonra arka planda doldur | Yalnız alım (`POST /api/assets/buy`) kısalır | Kur kısa süre boş kalır |
 
-**Öneri.** Önce ölçüm; iyileştirme ölçüme göre seçilir.
+**Öneri.** Önce 2, sonra gerekirse 1. Neden: 2 asıl sebebi çözer ve güvenlikten ödün vermez. Taşımadan sonra yeniden ölç; `whoami` 50 ms'nin altına inerse 1'e gerek kalmaz.
+
+**Nasıl ölçülür.** Grafana → "2 · Servis" → "Son istekler" → bir isteğin zaman çizgisi. Log satırında `KratosMs` alanı.
 
 ---
 
