@@ -1,0 +1,225 @@
+# Alarm kuralları. Eşikler LOGGING.md §11'deki tabloyla aynı; prod'da aynı koşullar CloudWatch'ta kurulur.
+# Değişiklikten sonra: docker compose restart grafana
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: assay
+    folder: Assay
+    interval: 1m
+    rules:
+      - uid: servis-hatasi
+        title: Servis hata yazdı
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "{{ $labels.service_name }} son 5 dakikada hata yazdı. Panelde 'Son hatalar' bölümüne bak."
+          __dashboardUid__: assay
+          __panelId__: "18"
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: |-
+                sum by (service_name) (count_over_time({service_name=~"portfolio-service|market-service|kratos"} | level=~"Error|Fatal" [5m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: cok-5xx
+        title: 5xx cevapları arttı
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Son 5 dakikada en az 5 istek 5xx ile döndü."
+          __dashboardUid__: assay
+          __panelId__: "12"
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: |-
+                sum(count_over_time({service_name="web"} | json | status=~"5.." [5m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [4] }
+      - uid: senkron-sorunu
+        title: Senkron kaynağı okunamadı
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Hisse listesi ya da endeks üyeliği senkronu kaynağını okuyamadı. Tablo eski listeyle kalır."
+          __dashboardUid__: assay
+          __panelId__: "19"
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: |-
+                sum(count_over_time({service_name="market-service"} | level="Warning" |~ "Instrument sync: (no source succeeded|source )|Index constituent file" [15m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: tarayici-hatasi
+        title: Tarayıcı hataları arttı
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Son 15 dakikada en az 5 tarayıcı hatası bildirildi."
+          __dashboardUid__: assay
+          __panelId__: "20"
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: |-
+                sum(count_over_time({service_name="portfolio-service"} |= "BrowserError" [15m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [4] }
+      - uid: servis-kapali
+        title: Servis ayakta değil
+        condition: B
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "{{ $labels.service_name }} 2 dakikadır çalışmıyor."
+          __dashboardUid__: assay-altyapi
+          __panelId__: "8"
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                absent(docker_container_status_uptime_ns{service_name="web"}) or absent(docker_container_status_uptime_ns{service_name="portfolio-service"}) or absent(docker_container_status_uptime_ns{service_name="market-service"}) or absent(docker_container_status_uptime_ns{service_name="kratos"}) or absent(docker_container_status_uptime_ns{service_name="redis"})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: yeniden-basladi
+        title: Container kendiliğinden yeniden başladı
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "{{ $labels.service_name }} son 10 dakikada çöküp yeniden başladı."
+          __dashboardUid__: assay-altyapi
+          __panelId__: "9"
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                delta(docker_container_status_restart_count{service_name!=""}[10m])
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: bellek-doluyor
+        title: Sunucu belleği doluyor
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Sunucu belleğinin %90'ından fazlası 5 dakikadır dolu."
+          __dashboardUid__: assay-altyapi
+          __panelId__: "3"
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                100 - mem_available_percent
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [90] }
+      - uid: disk-doluyor
+        title: Sunucu diski doluyor
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Sunucu diskinin %85'inden fazlası dolu."
+          __dashboardUid__: assay-altyapi
+          __panelId__: "4"
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              expr: |-
+                disk_used_percent{path="/"}
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [85] }

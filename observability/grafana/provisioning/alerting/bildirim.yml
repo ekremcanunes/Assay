@@ -1,0 +1,17 @@
+# Alarm e-postası. Dev'de SMTP sunucusu Mailpit'tir: posta gerçek adrese gitmez, http://localhost:8025'e düşer.
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: e-posta
+    receivers:
+      - uid: e-posta
+        type: email
+        settings:
+          addresses: alarm@assay.local
+policies:
+  - orgId: 1
+    receiver: e-posta
+    group_by: [alertname, service_name]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h

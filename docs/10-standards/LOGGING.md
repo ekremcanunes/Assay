@@ -120,6 +120,8 @@ Yeni bir gürültülü kütüphane fark edilirse çözüm seviyeyi global düş�
 - İstemci IP'sini yazar. Bu, kişisel veri yasağının tek istisnasıdır. Neden: rate limit ve saldırı teşhisi IP olmadan yapılamaz.
 - `error_log` biçimi nginx'te değiştirilemez. Hata satırı düz metindir ve isteği sorgu kısmıyla birlikte yazar.
 
+**Tarayıcı hataları.** Yakalanmayan JavaScript hatasını [`errorReporter.js`](../../web/src/lib/errorReporter.js) `POST /api/client-errors` ile bildirir. portfolio-service `Warning` olarak loglar: `BrowserError`, `BrowserStack`, `PagePath`. Uç oturum istemez; IP başına dakikada 20 istekle sınırlıdır.
+
 **`catch` hatayı yutmaz.** Kullanıcıya hata ya da eksik veri dönen her `catch`, sebebi istisna nesnesiyle loglar.
 
 **Döngü içinde loglama yapılmaz.** N sembol için N log satırı yerine tek özet satır yazılır (`"{Count} sembol için fiyat alınamadı"`).
@@ -146,6 +148,23 @@ using (LogContext.PushProperty("UserId", userId))
 ```
 
 `UserId` alanını portfolio-service'te `KratosMiddleware` ekler. Değeri Kratos identity ID'dir. Başka yerde tekrar ekleme. market-service `UserId` yazmaz; satırları trace ID ile eşleşir.
+
+### Sürenin dağılımı
+
+İstek satırı (`HTTP GET ... responded`) sürenin nereye gittiğini de taşır. Değerleri `RequestStats` toplar, `ExternalCallTimer` ölçer.
+
+| Alan | Servis | Anlamı |
+|------|--------|--------|
+| `KratosMs`, `KratosCalls` | ikisi | Oturum kontrolü |
+| `MarketMs`, `MarketCalls` | portfolio-service | market-service çağrıları |
+| `YahooMs`, `YahooCalls` | market-service | Yahoo çağrıları |
+| `FrankfurterMs`, `FrankfurterCalls` | market-service | Kur çağrıları |
+| `CacheHits`, `CacheMisses` | market-service | Redis'ten gelen ve kaynaktan çekilen kayıt sayısı |
+
+- `...Ms` değeri, en az bir cevabın beklendiği süredir. Aynı anda giden çağrılar üst üste sayılmaz.
+- `Elapsed` ile bu değerlerin farkı servisin kendi işi ve veritabanıdır.
+- Dış çağrı başına ayrı satır yazma (§4).
+- Bir istek içinde yeni bir dış kaynağa gidiyorsan `HttpClient` kaydına `.AddHttpMessageHandler(Timed("Ad"))` ekle.
 
 ### Trace ID
 
@@ -216,7 +235,7 @@ container stdout → Docker → socket-proxy → Alloy → Loki → Grafana
 | `socket-proxy` | Docker'a bağlanan tek parça. Yalnız okuma izni verir. | `docker-compose.override.yml` |
 | `alloy` | Logları okur, JSON'u açar, etiketler, Loki'ye gönderir. | `observability/alloy/config.alloy` |
 | `loki` | Logları saklar. Süre `LOKI_RETENTION` ile değişir, varsayılan `24h`. | `observability/loki/loki.yml` |
-| `grafana` | Arama ekranı. Loki'yi veri kaynağı olarak kendisi ekler. | `observability/grafana/provisioning/` |
+| `grafana` | Arama, panel ve alarm ekranı. Kaynakları, paneli ve kuralları dosyadan kendisi yükler. | `observability/grafana/provisioning/` |
 
 Adresler: Grafana `http://localhost:3000`, Alloy `http://localhost:12345`. İkisi de yalnız bu makineden açılır.
 
@@ -234,3 +253,47 @@ Adresler: Grafana `http://localhost:3000`, Alloy `http://localhost:12345`. İkis
 # nginx'te 1 saniyeden uzun süren istekler
 {service_name="web"} | json | duration_s > 1
 ```
+
+## 11. Metrik, panel ve alarm (dev)
+
+```
+sunucu ve container'lar → Telegraf → Prometheus → Grafana → e-posta (Mailpit)
+```
+
+| Parça | Görevi | Ayar |
+|-------|--------|------|
+| `telegraf` | 15 saniyede bir bellek, disk, CPU, container belleği ve yeniden başlama sayısını ölçer. | `observability/telegraf/telegraf.conf` |
+| `prometheus` | Metrikleri 7 gün saklar. | `observability/prometheus/prometheus.yml` |
+| Panel | Üç sayfa, aşağıda. Grafana girişte "Genel bakış"ı açar. | `observability/grafana/provisioning/dashboards/` |
+| Alarm | Sekiz kural, dakikada bir değerlendirilir. | `observability/grafana/provisioning/alerting/` |
+
+Sayfalar dört sinyale göre düzenlidir: trafik, hata, süre, doluluk (Google SRE "four golden signals").
+
+| Sayfa | Cevapladığı soru | Dosya |
+|-------|------------------|-------|
+| 1 · Genel bakış | Sistem sağlıklı mı? | `genel-bakis.json` |
+| 2 · Servis | Seçilen serviste sorun nerede? | `servis.json` |
+| 3 · Altyapı | Sunucu ve container'lar dayanıyor mu? | `altyapi.json` |
+
+Yeni panel eklerken:
+
+- Başlığı kısa yaz, açıklama (`description`) alanını doldur, birimi (`unit`) seç.
+- Eşik rengini alarm eşiğiyle aynı tut. Yeşil iyi, turuncu dikkat, kırmızı sorun.
+- Paneli sorusuna uyan sayfaya koy. Sayfa ekleme, önce var olan üçüne bak.
+
+Paneli ve kuralları dosyada değiştir. Ekranda yapılan değişiklik kalıcı değildir. Dosya değişince `docker compose restart grafana` çalıştır.
+
+| Alarm | Koşul | Kaynak |
+|-------|-------|--------|
+| Servis hata yazdı | 5 dakikada 1 `Error` ya da `Fatal` satırı | Log |
+| 5xx cevapları arttı | 5 dakikada 5 istek | Log |
+| Senkron kaynağı okunamadı | 15 dakikada 1 senkron uyarısı | Log |
+| Tarayıcı hataları arttı | 15 dakikada 5 bildirim | Log |
+| Servis ayakta değil | `web`, `portfolio-service`, `market-service`, `kratos` ya da `redis` 2 dakika yok | Metrik |
+| Container kendiliğinden yeniden başladı | 10 dakikada 1 | Metrik |
+| Sunucu belleği doluyor | 5 dakika boyunca %90 üstü | Metrik |
+| Sunucu diski doluyor | 5 dakika boyunca %85 üstü | Metrik |
+
+Dev'de alarm postası gerçek adrese gitmez; Mailpit'e düşer (`http://localhost:8025`).
+
+Prod'da bu yığın çalışmaz. Aynı koşulları CloudWatch alarmı olarak Terraform ile kur (§7).

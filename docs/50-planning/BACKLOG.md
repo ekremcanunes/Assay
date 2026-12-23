@@ -500,7 +500,9 @@ Kullanıcı oturumu bir istekte iki kez (portfolio-service ve market-service) Kr
 
 **Neden önemli.** "BT müdahale etsin" kararı ancak biri logu görürse işler. Ekran son listeyi göstermeye devam ettiği için sorun kullanıcı tarafında fark edilmez; liste sessizce eskiyebilir.
 
-**Öneri.** Bu iki senkronun `Error` satırları için log alarmı (ör. CloudWatch metric filter + e-posta). Alternatif: haftalık log kontrolü alışkanlığı.
+**Durum (2026-12-23).** Dev'de çözüldü: Grafana alarmı e-posta gönderir (`LOGGING.md` §11). Prod'da hâlâ açık.
+
+**Öneri.** Prod'da aynı koşullar için CloudWatch metric filter + e-posta, Terraform ile.
 
 ---
 

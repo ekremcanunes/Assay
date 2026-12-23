@@ -1,0 +1,8 @@
+# Grafana açılışta bu klasördeki sayfaları (.json) kendisi yükler. Kalıcı değişiklik o dosyalarda yapılır.
+apiVersion: 1
+providers:
+  - name: assay
+    folder: Assay
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards
