@@ -61,13 +61,13 @@ loki.process "json" {
     }
   }
 
-  // Kratos: seviye adları küçük harf (info, warning, error); Serilog adlarına çevrilir.
+  // Kratos: seviye adları küçük harf (info, warning, error); Serilog adlarına çevrilir. İstek numarası otel_trace_id'dedir.
   // JSON olmayan satırda seviye boş kalır.
   stage.match {
     selector = "{service_name=\"kratos\"}"
 
     stage.json {
-      expressions = { level = "" }
+      expressions = { level = "", trace_id = "otel_trace_id" }
     }
 
     stage.template {
@@ -77,6 +77,10 @@ loki.process "json" {
 
     stage.labels {
       values = { level = "" }
+    }
+
+    stage.structured_metadata {
+      values = { trace_id = "" }
     }
   }
 }
@@ -96,6 +100,9 @@ otelcol.processor.transform "default" {
   log_statements {
     context    = "log"
     statements = [
+      // Bağlantı yenilenince son satır tekrar okunur. Loki aynı satırı, bütün alanları eşitse bir kez saklar;
+      // okunma anı her seferinde değiştiği için satırın kendi zamanına eşitlenir.
+      `set(observed_time_unix_nano, time_unix_nano)`,
       `set(resource.attributes["service.name"], attributes["service_name"])`,
       `set(resource.attributes["deployment.environment"], attributes["deployment_environment"])`,
       `set(severity_text, attributes["level"]) where attributes["level"] != nil`,
