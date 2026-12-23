@@ -408,6 +408,35 @@ Veri Redis'te hazırken bile `GET /api/market/overview` 902 ms sürdü; 888 ms's
 
 ---
 
+## Fiyat süresi dolunca ilk kullanıcı Yahoo'yu bekliyor
+
+*Eklendi: 2026-12-23 · Bağlam: istek izleri kurulumu (`LOGGING.md` §12)*
+
+**Sorun.** Fiyatlar Redis'te 5 dakika tutulur. Süre dolunca Piyasalar'a ilk giren kullanıcı, bütün fiyatların Yahoo'dan yeniden çekilmesini bekler.
+
+**Ölçüm.** `GET /api/market/overview`, market-service süresi:
+
+| Durum | Yahoo çağrısı | Yahoo bekleme | Toplam |
+|---|---|---|---|
+| Süre dolmuş | 32 | 760 ms | 1207 ms |
+| Redis'te hazır | 0 | 0 | 451 ms |
+
+**Ek sorun.** Süre dolduğu anda iki kullanıcı birden girerse ikisi de aynı fiyatları ayrı ayrı çeker. Aynı anda en fazla 8 çağrı sınırı (`MaxParallelQuotes`) istek başınadır, ortak değildir. Yahoo resmî bir API değildir; çok istek engellenmeye yol açabilir.
+
+**Seçenekler.**
+
+| # | Önlem | Etki | Bedel |
+|---|---|---|---|
+| 1 | Süresi dolan veriyi hemen göster, arkada yenile | Kimse beklemez | Kullanıcı bir kez biraz eski fiyat görür. Üst sınır gerekir (ör. en çok 15 dk eski) |
+| 2 | Borsa açıkken 5 dakikada bir arka planda yenile | Kimse beklemez, fiyat hep taze | Kimse bakmasa da Yahoo'ya istek gider |
+| 3 | Aynı fiyatı isteyen ikinci isteği birincinin cevabına bağla | Çift çağrı kalkar | İlk kullanıcı yine bekler |
+
+**Öneri.** 1 ve 3 birlikte. Değişiklik tek yerdedir: `market-service/Caching/CacheStore.cs`.
+
+**Sıra.** Oturum kontrolünden sonra. Neden: oturum her istekte ~890 ms bekletir, bu ise 5 dakikada bir ~760 ms.
+
+---
+
 ## `Transactions` tablosundaki kolonlar gözden geçirilmeli
 
 *Eklendi: 2026-10-23 · Bağlam: Faz 1 sonrası işlem tablosu kontrolü*
