@@ -115,3 +115,21 @@ When explaining anything, if you use a concept or term that has an established m
 Example: "the deploy is **immutable** — the image built and scanned in CI is deployed exactly as-is, byte for byte; nothing is rebuilt or patched on the server."
 
 ---
+
+## 9. Keep Reports Simple
+
+> Every reply is in Basit Teknik Türkçe (`docs/10-standards/WRITING.md`, the Turkish adaptation of ASD-STE100).
+
+When work is finished, report it in this order and stop:
+
+1. **Need** — what was missing or broken, in one sentence.
+2. **Done** — what changed, in one or two sentences.
+3. **How** — the file and the setting, only as much as needed to follow it.
+4. **Your part** — what the user must check or decide, if anything.
+
+- One sentence, one fact. Short sentences.
+- Several jobs → one short block or table row per job. Not a log of every step taken.
+- Leave out trial steps, measurements and side findings unless they change a decision.
+- Explain a problem with a concrete example before giving its solution.
+
+---

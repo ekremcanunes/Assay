@@ -19,7 +19,7 @@ Proje dokümanları bu klasörde, numaralı kategori klasörleri altında tutulu
 - [10-standards/DESIGN.md](10-standards/DESIGN.md) — **Warm Editorial** tasarım sistemi: açık + koyu token'lar, tek kobalt aksan, 8 basamaklı tip ölçeği, köşe/gölge kademeleri, bileşen anatomisi, veri dürüstlüğü. Landing + auth + panel için tek standart. **UI değişikliğinden önce zorunlu okuma.** Canlı referans: `/landing`.
 - [10-standards/DATA-FETCHING.md](10-standards/DATA-FETCHING.md) — React Query veri çekme kuralları. **Web'de veri çeken kod yazmadan önce zorunlu okuma.**
 - [10-standards/PIPELINE-SECURITY.md](10-standards/PIPELINE-SECURITY.md) — Pipeline güvenlik standardı (planlama): kod hangi analiz istasyonlarından geçer, araç seçimi, GitHub Actions/CodePipeline sorumluluk ayrımı, öncelik sırası.
-- [10-standards/LOGGING.md](10-standards/LOGGING.md) — Loglama standardı: stdout+JSON kuralı, seviye politikası, ne loglanmaz, docker rotasyonu, AWS'ye geçiş adımları. **Log yazan veya log altyapısına dokunan değişikliklerde zorunlu okuma.**
+- [10-standards/LOGGING.md](10-standards/LOGGING.md) — Loglama standardı: stdout+JSON kuralı, seviye politikası, ne loglanmaz, docker rotasyonu, AWS'ye geçiş adımları, dev'de log toplama, metrik, panel ve alarm. **Log yazan veya log altyapısına dokunan değişikliklerde zorunlu okuma.**
 - [10-standards/WRITING.md](10-standards/WRITING.md) — Yazım standardı (Basit Teknik Türkçe, ASD-STE100 uyarlaması): kısa cümle, emir kipi, kural kimliği. **Standart dokümanı veya agent talimatı yazmadan önce zorunlu okuma.**
 - [20-modules/GOLD-MODULE.md](20-modules/GOLD-MODULE.md) — Altın modülü tasarımı.
 - [20-modules/SCREENS.md](20-modules/SCREENS.md) — Ekranların içeriği ve davranışı (taslak; DESIGN.md'den taşınan ham notlar).
@@ -32,6 +32,7 @@ Proje dokümanları bu klasörde, numaralı kategori klasörleri altında tutulu
 - [50-planning/BACKLOG.md](50-planning/BACKLOG.md) — Sonraya bırakılan işler: sorun, seçenekler, öneri (ilk madde: kayıtta hesabın OTP'den önce oluşması).
 - [50-planning/PLATFORM-ROADMAP.md](50-planning/PLATFORM-ROADMAP.md) — Platform yol haritası: vizyon (Assay anlatır, karar vermez), ilkeler (hesap kodda, yorum LLM'de), aşamalar (Assay toparlama → Insight/LLM → bildirim → platform katmanı → yeni bacaklar) ve her aşamanın öğrettiği altyapı. **Yeni iş seçmeden önce oku.**
 - [40-learning/NGINX-LEARNING.md](40-learning/NGINX-LEARNING.md) — Nginx & reverse proxy notları: nginx.conf satır satır, `proxy_pass` sondaki `/` kuralı, Compose DNS, session cookie akışı, rebuild gerekliliği, proxy atlamayı engelleme.
+- [40-learning/LOG-ALTYAPISI.pptx](40-learning/LOG-ALTYAPISI.pptx) — Log altyapısı sunumu (12 slayt): logun yolu, ortak şema, istek numarası, uyum standartları, dev ve prod farkı, canlı denemeden çıkan dersler.
 
 ## Kurallar
 
