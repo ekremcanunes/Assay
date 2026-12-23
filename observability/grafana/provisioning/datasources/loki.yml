@@ -14,4 +14,4 @@ datasources:
           matcherType: label
           matcherRegex: trace_id
           datasourceUid: loki
-          url: '{service_name=~"web|portfolio-service|market-service"} |= "$${__value.raw}"'
+          url: '{service_name=~"web|portfolio-service|market-service|kratos"} |= "$${__value.raw}"'
