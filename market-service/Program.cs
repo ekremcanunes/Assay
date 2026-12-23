@@ -5,6 +5,8 @@ using market_service.Data;
 using market_service.Middleware;
 using market_service.Services;
 using Microsoft.EntityFrameworkCore;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using Serilog;
 using Serilog.Templates;
 
@@ -32,6 +34,19 @@ builder.Services.AddSerilog((services, cfg) =>
     else
         cfg.WriteTo.Console(new ExpressionTemplate(LogTemplate));
 });
+
+// İstek izleri (LOGGING.md §12): gelen istek, dış HTTP çağrıları ve veritabanı sorguları zaman çizgisi olur.
+// Hedef adres verilmemişse (prod) hiçbir şey ölçülmez ve gönderilmez. Adresi ve protokolü OTEL_* değişkenleri verir.
+if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+{
+    builder.Services.AddOpenTelemetry()
+        .ConfigureResource(resource => resource.AddService("market-service", serviceVersion: appVersion))
+        .WithTracing(tracing => tracing
+            .AddAspNetCoreInstrumentation()
+            .AddHttpClientInstrumentation()
+            .AddSource("Npgsql")
+            .AddOtlpExporter());
+}
 
 builder.WebHost.UseUrls(builder.Configuration["ASPNETCORE_URLS"] ?? "http://0.0.0.0:5002");
 

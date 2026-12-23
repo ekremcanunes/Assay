@@ -6,6 +6,8 @@ using portfolio_service.Clients;
 using portfolio_service.Data;
 using portfolio_service.Middleware;
 using portfolio_service.Services;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using Serilog;
 using Serilog.Templates;
 
@@ -33,6 +35,19 @@ builder.Services.AddSerilog((services, cfg) =>
     else
         cfg.WriteTo.Console(new ExpressionTemplate(LogTemplate));
 });
+
+// İstek izleri (LOGGING.md §12): gelen istek, dış HTTP çağrıları ve veritabanı sorguları zaman çizgisi olur.
+// Hedef adres verilmemişse (prod) hiçbir şey ölçülmez ve gönderilmez. Adresi ve protokolü OTEL_* değişkenleri verir.
+if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+{
+    builder.Services.AddOpenTelemetry()
+        .ConfigureResource(resource => resource.AddService("portfolio-service", serviceVersion: appVersion))
+        .WithTracing(tracing => tracing
+            .AddAspNetCoreInstrumentation()
+            .AddHttpClientInstrumentation()
+            .AddSource("Npgsql")
+            .AddOtlpExporter());
+}
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
