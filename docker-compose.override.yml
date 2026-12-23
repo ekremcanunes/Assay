@@ -75,6 +75,8 @@ services:
       - GF_SMTP_HOST=mailpit:1025
       - GF_SMTP_FROM_ADDRESS=grafana@assay.local
       - GF_SMTP_STARTTLS_POLICY=NoStartTLS
+      # Yalniz uyari ve hatalar; kendi istek satirlari loglari dolduruyordu
+      - GF_LOG_LEVEL=warn
       # Giriste acilan sayfa
       - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/provisioning/dashboards/genel-bakis.json
     volumes:
@@ -137,6 +139,7 @@ services:
       - NETWORKS=1     # discovery.docker ag bilgisini okur (GET)
       - INFO=1         # Telegraf Docker surumunu ve sunucu bilgisini okur (GET)
       - POST=0         # POST/PUT/DELETE kapali: container olusturma, durdurma, exec yok
+      - LOG_LEVEL=warning   # Her Docker istegini yazmasin; toplanan loglarin cogu bu satirlardi
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     read_only: true
