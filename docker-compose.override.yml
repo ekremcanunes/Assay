@@ -4,6 +4,10 @@
 services:
   market-service:
     build: ./market-service
+    environment:
+      # Izler Alloy'a gider (LOGGING.md §12). Bu satirlar yoksa servis iz uretmez.
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
     ports:
       - "5002:5002"
     # BIST endeks dosyasi icin lokal klasor (konteyner host diskini goremez). BIST_DATA_DIR yoksa .bist/
@@ -11,6 +15,10 @@ services:
       - ${BIST_DATA_DIR:-./.bist}:/data/bist:ro
   portfolio-service:
     build: ./portfolio-service
+    environment:
+      # Izler Alloy'a gider (LOGGING.md §12). Bu satirlar yoksa servis iz uretmez.
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
     ports:
       - "5001:5001"
   web:
@@ -25,6 +33,14 @@ services:
   kratos:
     # --dev: HTTP'de guvenli (Secure) cookie zorunlulugunu gevsetir; yalnizca yerelde.
     command: serve -c /etc/config/kratos/kratos.yml --dev --watch-courier
+    environment:
+      # Kratos kendi adimlarini (veritabani dahil) iz olarak gonderir
+      TRACING_SERVICE_NAME: kratos
+      TRACING_PROVIDER: otel
+      TRACING_PROVIDERS_OTLP_SERVER_URL: alloy:4318
+      TRACING_PROVIDERS_OTLP_INSECURE: "true"
+      # 0: Kratos kendiliginden iz baslatmaz (saniyede bir e-posta kuyruguna bakar). Istekle gelen iz yine kaydedilir.
+      TRACING_PROVIDERS_OTLP_SAMPLING_SAMPLING_RATIO: "0"
     ports:
       - "4433:4433"
       - "4434:4434"
@@ -34,7 +50,7 @@ services:
     ports:
       - "8025:8025"
 
-  # --- Gozlem (yalniz dev): log, metrik, panel ve alarm. Bkz. LOGGING.md §10 ve §11 ---
+  # --- Gozlem (yalniz dev): log, metrik, iz, panel ve alarm. Bkz. LOGGING.md §10-§12 ---
   loki:
     image: grafana/loki:3.7.11
     command: -config.file=/etc/loki/loki.yml -config.expand-env=true
@@ -67,6 +83,19 @@ services:
     depends_on:
       - loki
       - prometheus
+      - tempo
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    restart: unless-stopped
+
+  # Istek izleri: her istegin adim adim suresi
+  tempo:
+    image: grafana/tempo:2.10.11
+    command: -config.file=/etc/tempo/tempo.yml
+    volumes:
+      - ./observability/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo-data:/var/tempo
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
@@ -148,6 +177,7 @@ volumes:
   grafana-data:
   alloy-data:
   prometheus-data:
+  tempo-data:
 
 networks:
   # Yalniz socket-proxy, Alloy ve Telegraf bu agda; diger servisler proxy'ye ulasamaz.

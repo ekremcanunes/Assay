@@ -297,3 +297,26 @@ Paneli ve kuralları dosyada değiştir. Ekranda yapılan değişiklik kalıcı 
 Dev'de alarm postası gerçek adrese gitmez; Mailpit'e düşer (`http://localhost:8025`).
 
 Prod'da bu yığın çalışmaz. Aynı koşulları CloudWatch alarmı olarak Terraform ile kur (§7).
+
+## 12. İstek izleri (dev)
+
+İz (trace), bir isteğin adım adım süresini gösteren zaman çizgisidir. Her adıma span denir. Log "ne oldu" sorusunu, iz "süre nereye gitti" sorusunu cevaplar.
+
+```
+.NET servisleri ve Kratos → Alloy → Tempo → Grafana
+```
+
+| Kaynak | Ürettiği adımlar |
+|--------|------------------|
+| portfolio-service, market-service | Gelen istek, dış HTTP çağrıları, veritabanı sorguları |
+| Kratos | Oturum kontrolü ve kendi veritabanı sorguları |
+| nginx | Adım üretmez. Yalnız istek numarasını üretir (§5). |
+
+- İzi OpenTelemetry ile üret ve OTLP ile gönder. Neden: hedef değişince servis kodu değişmez.
+- Servise yalnız Alloy'un adresini ver (`OTEL_EXPORTER_OTLP_ENDPOINT`). Tempo'nun adresini servise yazma.
+- Adres verilmeyen ortamda servis iz üretmez. Prod böyledir.
+- Yeni .NET servisinde `Program.cs`'teki `AddOpenTelemetry()` bloğunu kullan.
+- İze de hassas veri yazma (§4). Adresin `?` sonrasındaki değerler `Redacted` olarak yazılır; bu ayarı kapatma.
+- Saklama süresi 24 saattir (`observability/tempo/tempo.yml`).
+
+Zaman çizgisini açmak için: Servis sayfasında "Son istekler" listesinden Trace ID'ye tıkla ya da bir log satırında "Zaman çizgisi" bağlantısını kullan.

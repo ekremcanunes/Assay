@@ -549,7 +549,7 @@
     },
     {
       "id": 10,
-      "title": "Trafik, hata, süre",
+      "title": "Zaman çizgisi",
       "type": "row",
       "collapsed": false,
       "panels": [],
@@ -562,12 +562,62 @@
     },
     {
       "id": 11,
+      "title": "Son istekler",
+      "description": "Trace ID'ye tıkla: isteğin adım adım süresi açılır. nginx iz üretmez; o seçiliyken liste boştur",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"$servis\" && kind=server}",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Trafik, hata, süre",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 13,
       "title": "İstek sayısı",
       "description": "Servise gelen istek",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 18,
+        "y": 27,
         "w": 8,
         "h": 8
       },
@@ -678,13 +728,13 @@
       ]
     },
     {
-      "id": 12,
+      "id": 14,
       "title": "5xx oranı",
       "description": "Çizgiler: %1 dikkat, %5 sorun",
       "type": "timeseries",
       "gridPos": {
         "x": 8,
-        "y": 18,
+        "y": 27,
         "w": 8,
         "h": 8
       },
@@ -766,13 +816,13 @@
       ]
     },
     {
-      "id": 13,
+      "id": 15,
       "title": "Cevap süresi",
       "description": "Servisin cevap verme süresi",
       "type": "timeseries",
       "gridPos": {
         "x": 16,
-        "y": 18,
+        "y": 27,
         "w": 8,
         "h": 8
       },
@@ -828,26 +878,26 @@
       ]
     },
     {
-      "id": 14,
+      "id": 16,
       "title": "Süre nereye gidiyor",
       "type": "row",
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 35,
         "w": 24,
         "h": 1
       }
     },
     {
-      "id": 15,
+      "id": 17,
       "title": "Ortalama süre dağılımı",
       "description": "Her kaynak yalnız ona giden isteklerden hesaplanır. Kalan süre servisin kendi işi ve veritabanıdır",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 36,
         "w": 12,
         "h": 8
       },
@@ -933,13 +983,13 @@
       ]
     },
     {
-      "id": 16,
+      "id": 18,
       "title": "Önbellekten karşılanan (market)",
       "description": "Servis seçimiyle değişmez. Kalanı Yahoo ya da Frankfurter'den çekildi",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 27,
+        "y": 36,
         "w": 12,
         "h": 8
       },
@@ -986,26 +1036,26 @@
       ]
     },
     {
-      "id": 17,
+      "id": 19,
       "title": "Hangi adres",
       "type": "row",
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 44,
         "w": 24,
         "h": 1
       }
     },
     {
-      "id": 18,
+      "id": 20,
       "title": "En yavaş adresler",
       "description": "%95 süre, seçili zaman aralığında",
       "type": "bargauge",
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 45,
         "w": 12,
         "h": 9
       },
@@ -1071,13 +1121,13 @@
       ]
     },
     {
-      "id": 19,
+      "id": 21,
       "title": "En çok istek alan adresler",
       "description": "Seçili zaman aralığında",
       "type": "bargauge",
       "gridPos": {
         "x": 12,
-        "y": 36,
+        "y": 45,
         "w": 12,
         "h": 9
       },
@@ -1134,26 +1184,26 @@
       ]
     },
     {
-      "id": 20,
+      "id": 22,
       "title": "Yavaş istekler",
       "type": "row",
       "collapsed": false,
       "panels": [],
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 54,
         "w": 24,
         "h": 1
       }
     },
     {
-      "id": 21,
+      "id": 23,
       "title": "1 saniyeden uzun istekler",
       "description": "Süreler milisaniye",
       "type": "logs",
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 55,
         "w": 24,
         "h": 7
       },

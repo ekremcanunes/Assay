@@ -1,4 +1,6 @@
-// Alloy: dev log toplayıcı. Akış: bul -> etiketle -> oku -> JSON aç -> OpenTelemetry'ye çevir -> Loki.
+// Alloy: dev toplayıcı.
+// Log akışı (1-8): bul -> etiketle -> oku -> JSON aç -> OpenTelemetry'ye çevir -> Loki.
+// İz akışı (9-11): servisler gönderir -> ortam adı eklenir -> Tempo.
 // Docker'a doğrudan değil, yalnız okuma izni olan socket-proxy üzerinden bağlanır.
 
 // 1) Bul: çalışan container'ları proxy'ye sor.
@@ -127,5 +129,60 @@ otelcol.processor.batch "default" {
 otelcol.exporter.otlphttp "loki" {
   client {
     endpoint = "http://loki:3100/otlp"
+  }
+}
+
+// 9) İzleri al: .NET servisleri ve Kratos OTLP ile buraya gönderir. Tempo'nun adresini bilmezler.
+otelcol.receiver.otlp "traces" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces = [otelcol.processor.transform.traces.input]
+  }
+}
+
+// 10) Ortam adını ekle, düzelt ve paketle.
+otelcol.processor.transform "traces" {
+  error_mode = "ignore"
+
+  trace_statements {
+    context    = "resource"
+    statements = [
+      "set(attributes[\"deployment.environment\"], \"" + sys.env("DEPLOYMENT_ENV") + "\")",
+    ]
+  }
+
+  trace_statements {
+    context    = "span"
+    statements = [
+      // nginx istek numarasını üretir ama iz göndermez; ilk servisin üst adımı bulunamaz. O adım kök yapılır.
+      // nginx'in verdiği üst adım numarası, istek numarasının ilk 16 hanesidir (web/nginx.log.conf).
+      `set(parent_span_id, SpanID(0x0000000000000000)) where parent_span_id.string == Substring(trace_id.string, 0, 16)`,
+      // Dış çağrının adı yalnız "GET" gelir; kime gittiği eklenir. Veritabanı adımı da adından anlaşılsın.
+      `set(name, Concat([attributes["http.request.method"], attributes["server.address"]], " ")) where kind == SPAN_KIND_CLIENT and attributes["server.address"] != nil`,
+      `set(name, "SQL sorgusu") where attributes["db.system"] != nil`,
+      // Veritabanı adresi ve kullanıcı adı izde gerekmez.
+      `delete_key(attributes, "db.connection_string")`,
+      `delete_key(attributes, "db.user")`,
+    ]
+  }
+
+  output {
+    traces = [otelcol.processor.batch.traces.input]
+  }
+}
+
+otelcol.processor.batch "traces" {
+  output {
+    traces = [otelcol.exporter.otlphttp.tempo.input]
+  }
+}
+
+// 11) Gönder: OTLP ile Tempo'ya.
+otelcol.exporter.otlphttp "tempo" {
+  client {
+    endpoint = "http://tempo:4318"
   }
 }

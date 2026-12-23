@@ -1,0 +1,15 @@
+apiVersion: 1
+datasources:
+  - name: Tempo
+    type: tempo
+    uid: tempo
+    access: proxy
+    url: http://tempo:3200
+    jsonData:
+      # Zaman çizgisinden loglara geçiş: aynı isteğin bütün servislerdeki satırları.
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: -1m
+        spanEndTimeShift: 1m
+        customQuery: true
+        query: '{service_name=~"web|portfolio-service|market-service|kratos"} |= "$${__trace.traceId}"'
