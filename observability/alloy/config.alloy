@@ -61,13 +61,13 @@ loki.process "json" {
     }
   }
 
-  // Kratos: seviye adları küçük harf (info, warning, error); Serilog adlarına çevrilir. İstek numarası otel_trace_id'dedir.
+  // Kratos: seviye adları küçük harf (info, warning, error); Serilog adlarına çevrilir. İstek numarası otel.trace_id alanındadır.
   // JSON olmayan satırda seviye boş kalır.
   stage.match {
     selector = "{service_name=\"kratos\"}"
 
     stage.json {
-      expressions = { level = "", trace_id = "otel_trace_id" }
+      expressions = { level = "", trace_id = "otel.trace_id" }
     }
 
     stage.template {
