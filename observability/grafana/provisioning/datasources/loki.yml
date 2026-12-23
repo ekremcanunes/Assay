@@ -11,6 +11,7 @@ datasources:
       # Satırdaki trace_id tıklanır olur: aynı isteğin bütün servislerdeki satırlarını açar.
       derivedFields:
         - name: Bu isteğin bütün satırları
-          matcherRegex: '"trace_id":"(\w+)"'
+          matcherType: label
+          matcherRegex: trace_id
           datasourceUid: loki
           url: '{service_name=~"web|portfolio-service|market-service"} |= "$${__value.raw}"'

@@ -873,7 +873,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "quantile_over_time(0.95, {service_name=~\"portfolio-service|market-service\"} | json | RequestPath!=\"\" | unwrap Elapsed [$__auto]) by (service_name)",
+          "expr": "quantile_over_time(0.95, {service_name=~\"portfolio-service|market-service\"} | json | StatusCode!=\"\" | unwrap Elapsed [$__auto]) by (service_name)",
           "legendFormat": "{{service_name}}",
           "queryType": "range"
         }
