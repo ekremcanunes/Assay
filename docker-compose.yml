@@ -53,12 +53,14 @@ services:
   redis:
     image: redis:alpine
     logging: *default-logging
+    restart: unless-stopped
     expose:
       - "6379"
 
   market-service:
     image: ${ECR_REGISTRY:-local}/assay/market-service:${IMAGE_TAG:-dev}
     logging: *default-logging
+    restart: unless-stopped
     expose:
       - "5002"
     environment:
@@ -89,6 +91,7 @@ services:
   portfolio-service:
     image: ${ECR_REGISTRY:-local}/assay/portfolio-service:${IMAGE_TAG:-dev}
     logging: *default-logging
+    restart: unless-stopped
     expose:
       - "5001"
     environment:
@@ -126,6 +129,7 @@ services:
   web:
     image: ${ECR_REGISTRY:-local}/assay/web:${IMAGE_TAG:-dev}
     logging: *default-logging
+    restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
