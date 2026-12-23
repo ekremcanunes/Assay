@@ -1,11 +1,12 @@
 using System.Text.Json;
+using market_service.Common;
 using Microsoft.Extensions.Caching.Distributed;
 
 namespace market_service.Caching;
 
 // "Cache'e bak, yoksa çek, yaz" akışının tek uygulaması. Kayıt bitiş anıyla birlikte saklanır,
 // çünkü IDistributedCache bir kaydın kalan süresini veremez.
-public class CacheStore(IDistributedCache cache, CacheLifetime lifetime)
+public class CacheStore(IDistributedCache cache, CacheLifetime lifetime, RequestStats stats)
 {
     private record Entry<T>(T Value, DateTimeOffset ExpiresAt);
 
@@ -20,11 +21,13 @@ public class CacheStore(IDistributedCache cache, CacheLifetime lifetime)
             var entry = JsonSerializer.Deserialize<Entry<T>>(cached);
             if (entry?.Value != null)
             {
+                stats.CacheHit();
                 lifetime.Report(entry.ExpiresAt);
                 return entry.Value;
             }
         }
 
+        stats.CacheMiss();
         var value = await fetch();
         if (value == null) return null;
 

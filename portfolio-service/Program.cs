@@ -43,13 +43,18 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CacheLifetime>();
+builder.Services.AddScoped<RequestStats>();
 
 builder.Services.AddHttpClient<IMarketServiceClient, MarketServiceClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["ServiceUrls:MarketService"] ?? "http://localhost:5002");
-});
+}).AddHttpMessageHandler(Timed("Market"));
 
-builder.Services.AddHttpClient("Kratos");
+builder.Services.AddHttpClient("Kratos").AddHttpMessageHandler(Timed("Kratos"));
+
+static Func<IServiceProvider, DelegatingHandler> Timed(string target) =>
+    services => new ExternalCallTimer(target, services.GetRequiredService<IHttpContextAccessor>());
+
 builder.Services.AddHttpClient<IKratosAdminClient, KratosAdminClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["Kratos:AdminUrl"] ?? "http://kratos:4434");
@@ -65,17 +70,21 @@ builder.Services.AddScoped<InviteService>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy("invite", context =>
+    options.AddPolicy("invite", context => PerIp(context, 5, TimeSpan.FromHours(1)));
+    // Tarayıcı hata bildirimi de oturumsuz: IP başına dakikada 20 istek. Log hacmini sınırlar.
+    options.AddPolicy("client-errors", context => PerIp(context, 20, TimeSpan.FromMinutes(1)));
+
+    static RateLimitPartition<string> PerIp(HttpContext context, int limit, TimeSpan window)
     {
         var ip = context.Request.Headers["X-Real-IP"].ToString();
         if (string.IsNullOrEmpty(ip)) ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = 5,
-            Window = TimeSpan.FromHours(1),
+            PermitLimit = limit,
+            Window = window,
             QueueLimit = 0,
         });
-    });
+    }
 });
 
 builder.Services.AddScoped<SplitAdjuster>();
@@ -125,7 +134,9 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.UseSerilogRequestLogging();
+// İstek satırına sürenin dağılımı eklenir: KratosMs, MarketMs (LOGGING.md §5)
+app.UseSerilogRequestLogging(options => options.EnrichDiagnosticContext = (diagnosticContext, context) =>
+    context.RequestServices.GetRequiredService<RequestStats>().WriteTo(diagnosticContext));
 app.UseCors();
 app.UseRateLimiter();
 app.UseMiddleware<KratosMiddleware>();

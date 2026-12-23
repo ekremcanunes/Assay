@@ -1,5 +1,6 @@
 using market_service.Caching;
 using market_service.Clients;
+using market_service.Common;
 using market_service.Data;
 using market_service.Middleware;
 using market_service.Services;
@@ -52,11 +53,16 @@ builder.Services.AddStackExchangeRedisCache(options =>
 builder.Services.AddDbContext<MarketDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("MarketDb")));
 
-builder.Services.AddHttpClient<IFrankfurterClient, FrankfurterClient>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<RequestStats>();
+builder.Services.AddHttpClient<IFrankfurterClient, FrankfurterClient>().AddHttpMessageHandler(Timed("Frankfurter"));
 builder.Services.AddHttpClient<ITwelveDataClient, TwelveDataClient>();
-builder.Services.AddHttpClient<IYahooFinanceClient, YahooFinanceClient>();
+builder.Services.AddHttpClient<IYahooFinanceClient, YahooFinanceClient>().AddHttpMessageHandler(Timed("Yahoo"));
 builder.Services.AddHttpClient<IBorsaIstanbulClient, BorsaIstanbulClient>();
-builder.Services.AddHttpClient("Kratos");
+builder.Services.AddHttpClient("Kratos").AddHttpMessageHandler(Timed("Kratos"));
+
+static Func<IServiceProvider, DelegatingHandler> Timed(string target) =>
+    services => new ExternalCallTimer(target, services.GetRequiredService<IHttpContextAccessor>());
 
 builder.Services.AddScoped<CacheLifetime>();
 builder.Services.AddScoped<CacheStore>();
@@ -100,7 +106,9 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseSerilogRequestLogging();
+// İstek satırına sürenin dağılımı eklenir: KratosMs, YahooMs, CacheHits (LOGGING.md §5)
+app.UseSerilogRequestLogging(options => options.EnrichDiagnosticContext = (diagnosticContext, context) =>
+    context.RequestServices.GetRequiredService<RequestStats>().WriteTo(diagnosticContext));
 app.UseCors();
 app.UseMiddleware<KratosMiddleware>();
 app.UseMiddleware<CacheLifetimeMiddleware>();
