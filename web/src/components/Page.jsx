@@ -27,8 +27,8 @@ export function Page({ title, meta, actions, tabs, band, back, children }) {
         </div>
         {/* Başlığa yapışık ek şerit (ör. Portföy toplamı) — başlıkla birlikte kaydırmada üstte kalır */}
         {band && <div className="pb-3 md:pb-4">{band}</div>}
-        {/* Sekmeler dar ekranda taşarsa yatay kaydırılır — sayfa gövdesi kaymaz */}
-        {tabs && <div className="flex gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{tabs}</div>}
+        {/* Sekmeler dar ekranda taşarsa yatay kaydırılır — sayfa gövdesi kaymaz. "!": index.css'teki genel çubuk kuralını ezer */}
+        {tabs && <div className="flex gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden">{tabs}</div>}
       </header>
       <div className="px-4 py-4 md:px-8 md:py-6">{children}</div>
     </>
