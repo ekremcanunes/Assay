@@ -22,6 +22,9 @@ jobs:
       - name: Deploy
         run: |
           cd $GITHUB_WORKSPACE
-          docker compose down --remove-orphans
-          docker compose up --build -d
+          # Önce build: build düşerse çalışan konteynerler kapanmaz, eski sürüm ayakta kalır.
+          docker compose build
+          # force-recreate: tüm konteynerler yeniden oluşturulur; yalnız bağlanan config dosyası (kratos, observability) değişse de yeni hali yüklenir.
+          # remove-orphans: compose'dan çıkarılan servislerin konteynerleri silinir.
+          docker compose up -d --force-recreate --remove-orphans
           docker compose ps
