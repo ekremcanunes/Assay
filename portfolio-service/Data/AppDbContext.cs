@@ -8,6 +8,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<WatchlistItem> WatchlistItems => Set<WatchlistItem>();
+    public DbSet<PriceAlert> PriceAlerts => Set<PriceAlert>();
     public DbSet<InviteRequest> InviteRequests => Set<InviteRequest>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -50,6 +51,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(w => w.Market).HasDefaultValue(string.Empty);
             entity.Property(w => w.PriceAtAdd).HasPrecision(18, 8);
             entity.HasIndex(w => new { w.UserId, w.Market, w.Symbol }).IsUnique();
+        });
+
+        modelBuilder.Entity<PriceAlert>(entity =>
+        {
+            entity.Property(a => a.AssetType).HasConversion<string>();
+            entity.Property(a => a.Direction).HasConversion<string>().HasMaxLength(8);
+            entity.Property(a => a.TargetPrice).HasPrecision(18, 8);
+            entity.Property(a => a.PriceAtCreate).HasPrecision(18, 8);
+            entity.Property(a => a.TriggeredPrice).HasPrecision(18, 8);
+            entity.HasIndex(a => a.UserId);
         });
 
         modelBuilder.Entity<InviteRequest>(entity =>

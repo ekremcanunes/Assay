@@ -6,6 +6,9 @@ const ERROR_KEYS = {
   INSTRUMENT_CHECK_UNAVAILABLE: 'assets.instrumentCheckUnavailable',
   CURRENCY_MISMATCH: 'assets.currencyMismatch',
   INSUFFICIENT_QUANTITY: 'assets.insufficientQuantity',
+  PRICE_UNAVAILABLE: 'alert.priceUnavailable',
+  ALERT_LIMIT: 'alert.limit',
+  ALERT_TARGET_REACHED: 'alert.targetReached',
 }
 
 export function apiErrorMessage(err, t) {

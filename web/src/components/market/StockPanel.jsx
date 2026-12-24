@@ -14,6 +14,9 @@ import { catOf } from '@/lib/assetColors'
 import { pulse as computePulse } from '@/lib/marketPulse'
 import { cn } from '@/lib/utils'
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
+import { Segment } from '@/components/Segment'
+import HeatMap from './HeatMap'
+import Highlights from './Highlights'
 import { num, pct, pctCls, compact } from './marketFormat'
 
 const SORTS = [
@@ -25,6 +28,9 @@ const SORTS = [
 // Tablo ve mobil liste sayfa başına bu kadar satır gösterir (İzlediklerim ile aynı).
 const PAGE_SIZE = 10
 
+// Liste | harita tercihi sayfalar arası kalıcı (PriceChart'taki grafik türü gibi)
+const VIEW_KEY = 'marketView'
+
 const moodCls = { strongUp: 'text-up', up: 'text-up', flat: 'text-muted-foreground', down: 'text-down', strongDown: 'text-down' }
 
 // Kayan detay paneli (AssetDrawer) piyasa modu için veri şekli
@@ -34,7 +40,7 @@ const toQuote = (s) => ({
   week52High: s.week52High, week52Low: s.week52Low, volume: s.volume, priceAvailable: true,
 })
 
-// Borsa bölümü: nabız kartı (BIST 100, yorum, dağılım, öne çıkanlar) + seçili endeksin tablosu.
+// Borsa bölümü: nabız kartı (BIST 100, yorum, dağılım) + öne çıkanlar + seçili endeksin tablosu ya da ısı haritası.
 // Endeks segmenti (indexes: { kod: ad }) tablo başlığındadır; yorum, dağılım ve öne çıkanlar da seçili listeden hesaplanır.
 // lg+ ekranda satıra tıklamak sağdaki sabit paneli seçer (onSelect); daha darda kayan panel açılır.
 export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode, onIndexChange, loading, selected, onSelect }) {
@@ -43,9 +49,13 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
   const [drawer, setDrawer] = useState(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('gainers')
+  const [view, setView] = useState(() => (localStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'list'))
+  const chooseView = (next) => {
+    setView(next)
+    localStorage.setItem(VIEW_KEY, next)
+  }
 
   const p = useMemo(() => computePulse(stocks), [stocks])
-  const volumeLeader = useMemo(() => stocks.reduce((b, s) => ((s.volume ?? -1) > (b?.volume ?? -1) ? s : b), null), [stocks])
 
   // Seçili endeks içinde arama tamamen client-side: en fazla 100 satır, ağ turu gereksiz.
   const q = query.trim().toLocaleUpperCase('tr')
@@ -70,12 +80,6 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
 
   const open = (s) => (wide && onSelect ? onSelect(s.symbol) : setDrawer(toQuote(s)))
   const isSel = (s) => wide && selected === s.symbol
-
-  const highlights = [
-    [p.top, 'market.topGainer'],
-    [p.bottom, 'market.topLoser'],
-    [volumeLeader, 'market.volumeLeader'],
-  ].filter(([s]) => s)
 
   return (
     <div className="space-y-4">
@@ -137,41 +141,11 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
             </span>
           ))}
         </div>
-
-        {/* Öne çıkan hisseler — hepsi seçili endeksin mevcut verisinden */}
-        {highlights.length > 0 && (
-          <div className="mt-5 border-t border-border pt-4">
-            <div className="label mb-2.5 text-muted-foreground">{t('market.highlights')}</div>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {highlights.map(([s, label]) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => open(s)}
-                  className={cn(
-                    'press flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3 text-left hover:border-input',
-                    isSel(s) ? 'border-primary/50 bg-primary/5' : 'border-border'
-                  )}
-                >
-                  <SymbolBadge symbol={s.symbol} size="h-9 w-9" />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
-                      <span className="text-ui font-bold text-foreground">{s.symbol}</span>
-                    </span>
-                    <span className="block truncate text-micro text-muted-foreground">{t(label)}</span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="tabular block text-ui font-semibold text-foreground">{num(s.price)}</span>
-                    {label === 'market.volumeLeader'
-                      ? <span className="tabular block text-micro text-muted-foreground">{compact(s.volume)}</span>
-                      : <span className={`tabular block text-micro font-semibold ${pctCls(s.changePercent)}`}>{pct(s.changePercent)}</span>}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </section>
+
+      {!loading && stocks.length > 0 && (
+        <Highlights stocks={stocks} indexLabel={indexes[indexCode]} isSelected={isSel} onOpen={open} />
+      )}
 
       {/* Endeks tablosu (BIST 30 / BIST 100) */}
       <section className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
@@ -192,6 +166,7 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
               </button>
             ))}
           </div>
+          <Segment label={t('heat.view')} options={[['list', t('heat.list')], ['map', t('heat.map')]]} value={view} onChange={chooseView} />
           <div className="flex w-full flex-wrap items-center gap-2 md:ml-auto md:w-auto">
             {/* Sıralama — segment */}
             <div role="radiogroup" className="flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] bg-secondary p-1">
@@ -233,7 +208,9 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
           </div>
         )}
 
-        {!loading && (<>
+        {!loading && view === 'map' && sorted.length > 0 && <HeatMap stocks={sorted} isSelected={isSel} onOpen={open} />}
+
+        {!loading && view === 'list' && (<>
         {/* Mobil: satır listesi */}
         <ul className="divide-y divide-border border-t border-border md:hidden">
           {visible.map((s) => (

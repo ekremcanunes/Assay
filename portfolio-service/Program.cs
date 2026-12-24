@@ -102,6 +102,8 @@ builder.Services.AddRateLimiter(options =>
     }
 });
 
+builder.Services.AddScoped<PriceAlertChecker>();
+builder.Services.AddHostedService<PriceAlertJob>();
 builder.Services.AddScoped<SplitAdjuster>();
 builder.Services.AddScoped<IAssetService, AssetService>();
 builder.Services.AddScoped<ITransactionService, TransactionService>();

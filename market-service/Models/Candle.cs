@@ -22,3 +22,13 @@ public class PriceHistory
     // Seçili aralığa göre değişim bununla hesaplanır. Altın ve dövizde yok (null).
     public decimal? PreviousClose { get; set; }
 }
+
+// Ay sonu kapanışları, eskiden yeniye. Month: "2026-12".
+public class MonthlyCloses
+{
+    public string Symbol { get; set; } = string.Empty;
+    public string Currency { get; set; } = string.Empty;
+    public List<MonthClose> Months { get; set; } = [];
+}
+
+public record MonthClose(string Month, decimal Close);

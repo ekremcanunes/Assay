@@ -6,8 +6,10 @@ import { useHoldings, useInstrument, usePriceHistory, useQuote } from '@/hooks/q
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Page, PrimaryAction } from '@/components/Page'
 import PageLoader from '@/components/PageLoader'
+import AlertButton from '@/components/AlertButton'
 import PriceChart from '@/components/PriceChart'
 import WatchButton from '@/components/WatchButton'
+import MonthlyReturns from '@/components/market/MonthlyReturns'
 import { StockStats } from '@/components/market/StockStats'
 import { num, pct } from '@/components/market/marketFormat'
 import { rangeChange, rangeHint, rangeLabel } from '@/components/market/rangeChange'
@@ -77,6 +79,7 @@ export default function AssetDetail() {
       actions={wide && (
         <div className="flex items-center gap-2">
           <WatchButton assetType="Stock" market={market} symbol={symbol} />
+          <AlertButton instrument={{ assetType: 'Stock', market, symbol }} />
           <PrimaryAction onClick={buy}><Plus className="h-4 w-4" />{t('market.addToPortfolio')}</PrimaryAction>
         </div>
       )}
@@ -84,6 +87,7 @@ export default function AssetDetail() {
       {/* Mobil: eylemler alt çubuğun hemen üstünde sabit (MB-06); md+ başlıkta */}
       <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
         <WatchButton assetType="Stock" market={market} symbol={symbol} iconOnly />
+        <AlertButton instrument={{ assetType: 'Stock', market, symbol }} iconOnly />
         <button
           type="button"
           onClick={buy}
@@ -128,6 +132,7 @@ export default function AssetDetail() {
             </div>
             {price != null && <StockStats s={{ ...q, price }} candles={history?.candles} cur={cur} />}
           </section>
+          <MonthlyReturns market={market} symbol={symbol} assetType="Stock" />
         </div>
 
         {holding && (

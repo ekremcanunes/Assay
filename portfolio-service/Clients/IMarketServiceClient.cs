@@ -7,6 +7,9 @@ public interface IMarketServiceClient
     Task<MarketOverviewResponse> GetOverviewAsync();
     Task<List<MarketQuoteResponse>> GetIndexStocksAsync(string indexCode);
     Task<PriceHistoryResponse> GetHistoryAsync(string market, string symbol, string assetType, string range);
+    Task<MonthlyClosesResponse> GetMonthlyClosesAsync(string market, string symbol, string assetType);
+    // Arka plan işi için: kullanıcı oturumu gerektirmez (market-service /internal/prices).
+    Task<List<MarketPriceResponse>> GetPricesInternalAsync(IEnumerable<string> symbols);
     Task<PriceOnDateResponse> GetPriceOnAsync(string market, string symbol, string assetType, string date);
     // entries: "BIST:BIMAS", "US:NVDA"
     Task<List<StockSplitResponse>> GetSplitsAsync(IEnumerable<string> entries);

@@ -67,6 +67,8 @@ Kapsamı istek başına tek satırdır (§4); uygulamanın geri kalan `Informati
 
 **İstisna — enstrüman senkronu (market-service).** `market_service.Services.InstrumentSyncJob` ve `market_service.Services.InstrumentSyncer` aynı sebeple `Information`'a açılmıştır. Çalışma başına bir özet satırı yazar.
 
+**İstisna — fiyat alarmı (portfolio-service).** `portfolio_service.Services.PriceAlertChecker` aynı sebeple `Information`'a açılmıştır. Bekleyen alarm varsa çalışma başına bir özet satırı yazar (5 dakikada bir).
+
 ### Seviye nasıl değiştirilir
 
 Deploy gerektirmez — `.env` dosyasındaki üç ayrı kadran ile. Her biri farklı bir log kümesini yönetir; **tek bir kadran hepsini birden açmaz**:

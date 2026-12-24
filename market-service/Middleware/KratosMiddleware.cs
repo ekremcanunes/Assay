@@ -7,6 +7,13 @@ public class KratosMiddleware(RequestDelegate next, IHttpClientFactory httpClien
 {
     public async Task InvokeAsync(HttpContext context)
     {
+        // Servisler arası arka plan çağrısı: kullanıcı oturumu yok (bkz. MarketController.GetPricesInternal)
+        if (context.Request.Path.StartsWithSegments("/internal"))
+        {
+            await next(context);
+            return;
+        }
+
         var kratosUrl = configuration["Kratos:BaseUrl"] ?? "http://kratos:4433";
         var client = httpClientFactory.CreateClient("Kratos");
 

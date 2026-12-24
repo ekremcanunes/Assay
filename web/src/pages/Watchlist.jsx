@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { ChartColumn } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Page, GhostAction } from '@/components/Page'
+import AlertsPanel from '@/components/AlertsPanel'
 import WatchlistPanel from '@/components/market/WatchlistPanel'
 import { cn } from '@/lib/utils'
 
-// İzleme listesi sayfası (/watchlist). İçerik Piyasa · İzlediklerim sekmesiyle aynı bileşen; özet yalnız burada.
+// İzleme listesi sayfası (/watchlist). İçerik Piyasa · İzlediklerim sekmesiyle aynı bileşen; özet ve fiyat alarmları yalnız burada.
 export default function Watchlist() {
   const { t } = useLanguage()
   const [summaryOpen, setSummaryOpen] = useState(false)
@@ -26,6 +27,9 @@ export default function Watchlist() {
       }
     >
       <WatchlistPanel showSummary={summaryOpen} />
+      <div className="mt-4 max-w-3xl">
+        <AlertsPanel />
+      </div>
     </Page>
   )
 }

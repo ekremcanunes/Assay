@@ -58,6 +58,15 @@ public class MarketController(IMarketServiceClient marketServiceClient) : Contro
         return await ForwardAsync(() => marketServiceClient.GetHistoryAsync(market ?? string.Empty, symbol.Trim(), assetType, range));
     }
 
+    // Ay sonu kapanışları (10 yıl)
+    [HttpGet("monthly/{symbol}")]
+    public async Task<ActionResult<MonthlyClosesResponse>> Monthly(string symbol,
+        [FromQuery] string assetType = "Stock", [FromQuery] string? market = null)
+    {
+        if (string.IsNullOrWhiteSpace(symbol)) return BadRequest();
+        return await ForwardAsync(() => marketServiceClient.GetMonthlyClosesAsync(market ?? string.Empty, symbol.Trim(), assetType));
+    }
+
     // Tarihe göre fiyat
     [HttpGet("price-on/{symbol}")]
     public async Task<ActionResult<PriceOnDateResponse>> PriceOn(string symbol,

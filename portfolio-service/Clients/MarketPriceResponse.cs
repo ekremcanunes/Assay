@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace portfolio_service.Clients;
 
 public class MarketPriceResponse
@@ -11,6 +13,9 @@ public class MarketPriceResponse
 
     // Detay kartı için native (işlem para birimi) veriler
     public string NativeCurrency { get; set; } = string.Empty;
+    // Fiyat, enstrümanın kendi para biriminde
+    [JsonIgnore]
+    public decimal? NativePrice => NativeCurrency == "USD" ? PriceInUsd : PriceInTry;
     public decimal? PreviousClose { get; set; }
     public decimal? DayHigh { get; set; }
     public decimal? DayLow { get; set; }

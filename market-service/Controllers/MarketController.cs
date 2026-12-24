@@ -39,6 +39,11 @@ public class MarketController : ControllerBase
         return Ok(prices);
     }
 
+    // Arka plan işleri için (portfolio-service fiyat alarmı): kullanıcı oturumu yoktur, KratosMiddleware bu yolu atlar.
+    // nginx yalnız /api/ yolunu servislere iletir; /internal dışarıdan ulaşılamaz.
+    [HttpGet("/internal/prices")]
+    public Task<ActionResult<List<MarketPrice>>> GetPricesInternal([FromQuery] string? symbols) => GetPrices(symbols);
+
     [HttpGet("price/{symbol}")]
     public async Task<ActionResult<MarketPrice>> GetPrice(string symbol, [FromQuery] string? market = null)
     {
@@ -113,6 +118,20 @@ public class MarketController : ControllerBase
         if (!YahooSymbol.IsValidMarketFor(assetType, market)) return BadRequest(new { error = "Unsupported market" });
 
         return Ok(await _historyService.GetHistoryAsync(market, symbol, assetType, range));
+    }
+
+    // Ay sonu kapanışları (10 yıl): aylık getiri tablosu ve düzenli yatırım simülatörü.
+    [HttpGet("monthly/{symbol}")]
+    public async Task<ActionResult<MonthlyCloses>> Monthly(string symbol,
+        [FromQuery] string assetType = "Stock", [FromQuery] string? market = null)
+    {
+        if (string.IsNullOrWhiteSpace(symbol)) return BadRequest();
+        if (!PriceOnDateService.IsValidAssetType(assetType)) return BadRequest(new { error = "Unsupported assetType" });
+
+        market = YahooSymbol.NormalizeMarket(market);
+        if (!YahooSymbol.IsValidMarketFor(assetType, market)) return BadRequest(new { error = "Unsupported market" });
+
+        return Ok(await _historyService.GetMonthlyClosesAsync(market, symbol, assetType));
     }
 
     // Hisse bölünmeleri (son 10 yıl). symbols: "BIST:BIMAS,US:NVDA". Portföydeki adet düzeltmesi kullanır.

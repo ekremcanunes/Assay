@@ -24,6 +24,13 @@ public class MarketServiceClient(HttpClient httpClient, IHttpContextAccessor htt
         await GetAsync<PriceHistoryResponse>($"/api/market/history/{Uri.EscapeDataString(symbol)}"
             + $"?market={Uri.EscapeDataString(market)}&assetType={Uri.EscapeDataString(assetType)}&range={Uri.EscapeDataString(range)}") ?? new();
 
+    public async Task<MonthlyClosesResponse> GetMonthlyClosesAsync(string market, string symbol, string assetType) =>
+        await GetAsync<MonthlyClosesResponse>($"/api/market/monthly/{Uri.EscapeDataString(symbol)}"
+            + $"?market={Uri.EscapeDataString(market)}&assetType={Uri.EscapeDataString(assetType)}") ?? new();
+
+    public async Task<List<MarketPriceResponse>> GetPricesInternalAsync(IEnumerable<string> symbols) =>
+        await GetAsync<List<MarketPriceResponse>>($"/internal/prices?symbols={string.Join(",", symbols)}") ?? new();
+
     public async Task<PriceOnDateResponse> GetPriceOnAsync(string market, string symbol, string assetType, string date) =>
         await GetAsync<PriceOnDateResponse>($"/api/market/price-on/{Uri.EscapeDataString(symbol)}"
             + $"?market={Uri.EscapeDataString(market)}&assetType={Uri.EscapeDataString(assetType)}&date={Uri.EscapeDataString(date)}") ?? new();

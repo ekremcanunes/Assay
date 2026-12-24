@@ -43,6 +43,12 @@ export const watchlistApi = {
   remove: (id) => api.delete(`/api/watchlist/${id}`),
 }
 
+export const alertApi = {
+  getAll: () => api.get('/api/alerts'),
+  add: (data) => api.post('/api/alerts', data),
+  remove: (id) => api.delete(`/api/alerts/${id}`),
+}
+
 export const marketApi = {
   search: (q) => api.get('/api/market/search', { params: { q } }),
   overview: () => api.get('/api/market/overview'),
@@ -53,6 +59,8 @@ export const marketApi = {
   // market: hisse için BIST/US (kimliğin parçası), altın ve dövizde ''. Yahoo yazımını (.IS vb.) backend üretir.
   history: (market, symbol, assetType, range) =>
     api.get(`/api/market/history/${encodeURIComponent(symbol)}`, { params: { market, assetType, range } }),
+  monthly: (market, symbol, assetType) =>
+    api.get(`/api/market/monthly/${encodeURIComponent(symbol)}`, { params: { market, assetType } }),
   priceOn: (market, symbol, assetType, date) =>
     api.get(`/api/market/price-on/${encodeURIComponent(symbol)}`, { params: { market, assetType, date } }),
 }

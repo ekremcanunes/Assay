@@ -1,3 +1,4 @@
+using System.Globalization;
 using market_service.Caching;
 using market_service.Clients;
 using market_service.Common;
@@ -34,6 +35,38 @@ public class PriceHistoryService : IPriceHistoryService
         _cache = cache;
     }
 
+    // Son 10 yılın ay sonu kapanışları (son kayıt içinde bulunulan ay). Aylık getiri tablosu ve simülatör kullanır.
+    // Günlük seriden alınır: aylık mumda altın, ay başının kuruyla çevrilir ve değer yanlış çıkar.
+    public async Task<MonthlyCloses> GetMonthlyClosesAsync(string market, string symbol, string assetType)
+    {
+        market = YahooSymbol.NormalizeMarket(market);
+        symbol = YahooSymbol.Normalize(symbol);
+
+        var result = await _cache.GetOrSetAsync(CacheKeys.Monthly(assetType, market, symbol), async () =>
+        {
+            var history = await FetchAsync(market, symbol, assetType, ("10y", "1d"));
+            if (history.Candles.Count == 0) return null;   // boş cevap önbelleğe yazılmaz, sonraki istek yeniden dener
+            return new MonthlyCloses
+            {
+                Symbol = symbol,
+                Currency = history.Currency,
+                Months = history.Candles
+                    .GroupBy(c => DateTimeOffset.FromUnixTimeSeconds(c.Time).UtcDateTime.ToString("yyyy-MM", CultureInfo.InvariantCulture))
+                    .Select(g => new MonthClose(g.Key, g.Last().Close))
+                    .ToList(),
+            };
+        }, _ => CacheTtl.Daily);
+
+        return result ?? new MonthlyCloses { Symbol = symbol };
+    }
+
+    private Task<PriceHistory> FetchAsync(string market, string symbol, string assetType, (string Range, string Interval) spec) =>
+        assetType.Equals("Gold", StringComparison.OrdinalIgnoreCase)
+            ? GoldHistoryAsync(spec)
+            : assetType.Equals("Currency", StringComparison.OrdinalIgnoreCase)
+                ? CurrencyHistoryAsync(symbol, spec)
+                : StockHistoryAsync(market, symbol, spec);
+
     public static bool IsValidRange(string range) => Ranges.ContainsKey(range);
 
     public async Task<PriceHistory> GetHistoryAsync(string market, string symbol, string assetType, string range)
@@ -49,11 +82,7 @@ public class PriceHistoryService : IPriceHistoryService
 
         var history = await _cache.GetOrSetAsync(CacheKeys.History(assetType, market, symbol, range), async () =>
         {
-            var h = assetType.Equals("Gold", StringComparison.OrdinalIgnoreCase)
-                ? await GoldHistoryAsync(spec)
-                : assetType.Equals("Currency", StringComparison.OrdinalIgnoreCase)
-                    ? await CurrencyHistoryAsync(symbol, spec)
-                    : await StockHistoryAsync(market, symbol, spec);
+            var h = await FetchAsync(market, symbol, assetType, spec);
             h.Symbol = symbol;
             h.Range = range;
             return h;
@@ -117,19 +146,21 @@ public class PriceHistoryService : IPriceHistoryService
             "1mo" => 30,
             "3mo" => 90,
             "1y" => 365,
+            "10y" => 3650,
             _ => 1825,
         };
 
-        var series = await _frankfurter.GetSeriesAsync(symbol, days);
-        var start = DateTimeOffset.UtcNow.Date.AddDays(-series.Count + 1);
+        // Kur kendi günüyle eşlenir. Kaynak hafta sonunu atlar; sırayla gün vermek tarihleri kaydırıyordu.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var series = await _frankfurter.GetRateSeriesAsync(symbol, today.AddDays(-days), today);
 
-        var candles = series.Select((rate, i) => new Candle
+        var candles = series.Select(kv => new Candle
         {
-            Time = new DateTimeOffset(start.AddDays(i), TimeSpan.Zero).ToUnixTimeSeconds(),
-            Open = rate,
-            High = rate,
-            Low = rate,
-            Close = rate,
+            Time = new DateTimeOffset(kv.Key.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds(),
+            Open = kv.Value,
+            High = kv.Value,
+            Low = kv.Value,
+            Close = kv.Value,
         }).ToList();
 
         return new PriceHistory { Candles = candles, Currency = "TRY" };

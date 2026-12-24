@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { usePriceHistory } from '@/hooks/queries'
+import AlertButton from '@/components/AlertButton'
 import PriceChart from '@/components/PriceChart'
 import { catOf } from '@/lib/assetColors'
 import { buyPath } from '@/lib/portfolioCategories'
@@ -75,14 +76,17 @@ export default function StockDetail({ stock: s, volumeRank, indexLabel }) {
 
       <StockStats s={s} candles={history?.candles} volumeRank={volumeRank} rankIndex={indexLabel} />
 
-      <button
-        type="button"
-        onClick={() => navigate(buyPath({ type: 'Stock', symbol: s.symbol, market: 'BIST', name: s.name }))}
-        className="press mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-primary text-body font-semibold text-primary-foreground hover:opacity-90"
-      >
-        <Plus className="h-4 w-4" />
-        {t('market.addToPortfolio')}
-      </button>
+      <div className="mt-4 flex gap-2">
+        <AlertButton instrument={{ assetType: 'Stock', market: 'BIST', symbol: s.symbol }} iconOnly />
+        <button
+          type="button"
+          onClick={() => navigate(buyPath({ type: 'Stock', symbol: s.symbol, market: 'BIST', name: s.name }))}
+          className="press flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-[10px] bg-primary text-body font-semibold text-primary-foreground hover:opacity-90"
+        >
+          <Plus className="h-4 w-4" />
+          {t('market.addToPortfolio')}
+        </button>
+      </div>
     </aside>
   )
 }

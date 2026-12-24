@@ -52,7 +52,7 @@ Fiyat içeren sorgularda frontend süre tutmaz. Süre yalnızca backend'de, [`ma
 | Sınıf | Süre | Veri |
 |---|---|---|
 | `Live` | 5 dk | Anlık fiyat, piyasa özeti, endeks, gün içi grafik, "bugün" fiyatı |
-| `Daily` | 1 saat | Günlük grafik, sparkline serileri, hisse bölünmeleri |
+| `Daily` | 1 saat | Günlük grafik, ay sonu kapanışları, sparkline serileri, hisse bölünmeleri |
 | `Permanent` | 30 gün | Geçmiş günün kapanışı. Hissede anahtar son bölünme gününü içerir; yeni bölünmede kayıt yenilenir. |
 | `Failure` | 5 dk | Başarısız tarihli fiyat cevabı |
 
@@ -91,6 +91,9 @@ Sonuç:
 | `usePriceHistory()` | `['price-history', symbol, assetType, range]` | Sunucu (§2.1) | Grafik veri serisi |
 | `usePriceOnDate()` | `['price-on-date', symbol, assetType, date]` | Sunucu (§2.1) | Tarihe göre tek gün kapanışı |
 | `useSymbolSearch()` | `['symbol-search', q]` | Sunucu (§2.1) | BIST evreninde sembol arama |
+| `useCompareHistories()` | `['price-history', …]` | Sunucu (§2.1) | Karşılaştır; `usePriceHistory` ile aynı önbellek |
+| `useMonthlyCloses()` | `['monthly-closes', market, symbol, assetType]` | Sunucu (§2.1) | Son 10 yılın ay sonu kapanışları |
+| `useAlerts()` | `['alerts']` | 60 sn | Fiyat alarmları. Fiyat içermez; ekran açıkken 5 dakikada bir yenilenir |
 | `useMarketOverview()` | `['market-overview']` | Sunucu (§2.1) | BIST 30 + endeks + döviz/altın |
 
 `useHoldings()` ve `useDashboard()` da `staleTime` değerini sunucudan alır.

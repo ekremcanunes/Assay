@@ -1,9 +1,10 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { assetApi, dashboardApi, transactionApi, marketApi, systemApi, watchlistApi } from '@/services/api'
+import { useQueries, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { alertApi, assetApi, dashboardApi, transactionApi, marketApi, systemApi, watchlistApi } from '@/services/api'
 
 export const queryKeys = {
   holdings: ['holdings'],
   watchlist: ['watchlist'],
+  alerts: ['alerts'],
   dashboard: ['dashboard'],
   transactions: ['transactions'],
   marketOverview: ['market-overview'],
@@ -87,6 +88,23 @@ export function useRemoveWatch() {
   })
 }
 
+// Fiyat alarmları. Fiyat içermez; sunucu 5 dakikada bir kontrol ettiği için ekran açıkken aynı aralıkla tazelenir.
+export function useAlerts() {
+  return useQuery({
+    queryKey: queryKeys.alerts,
+    queryFn: () => alertApi.getAll().then((r) => r.data),
+    refetchInterval: 5 * 60_000,
+  })
+}
+
+function useAlertMutation(mutationFn) {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn, onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.alerts }) })
+}
+
+export const useAddAlert = () => useAlertMutation((data) => alertApi.add(data))
+export const useRemoveAlert = () => useAlertMutation((id) => alertApi.remove(id))
+
 // Varlık sayfası: tek varlığın fiyatı + gün/52H istatistikleri. Bulunamazsa (404) tekrar denenmez.
 export function useQuote(market, symbol) {
   return useQuery({
@@ -111,10 +129,35 @@ export function useInstrument(market, symbol) {
 // market hisse için BIST/US, altın ve dövizde ''.
 
 // Grafik serisi
+const priceHistoryQuery = (market, symbol, assetType, range) => ({
+  queryKey: ['price-history', market, symbol, assetType, range],
+  ...serverCached(() => marketApi.history(market, symbol, assetType, range)),
+  enabled: !!symbol,
+})
+
 export function usePriceHistory(market, symbol, assetType, range) {
+  return useQuery(priceHistoryQuery(market, symbol, assetType, range))
+}
+
+// Karşılaştır: birden çok varlığın serisi, usePriceHistory ile aynı önbellek. combine modül düzeyinde:
+// sonuç değişmedikçe aynı nesne döner, grafik boşuna yeniden kurulmaz.
+const combineHistories = (results) => ({
+  histories: results.map((r) => r.data),
+  loading: results.some((r) => r.isLoading),
+})
+
+export function useCompareHistories(instruments, range) {
+  return useQueries({
+    queries: instruments.map((i) => priceHistoryQuery(i.market, i.symbol, i.assetType, range)),
+    combine: combineHistories,
+  })
+}
+
+// Son 10 yılın ay sonu kapanışları: aylık getiri tablosu ve simülatör
+export function useMonthlyCloses(market, symbol, assetType) {
   return useQuery({
-    queryKey: ['price-history', market, symbol, assetType, range],
-    ...serverCached(() => marketApi.history(market, symbol, assetType, range)),
+    queryKey: ['monthly-closes', market, symbol, assetType],
+    ...serverCached(() => marketApi.monthly(market, symbol, assetType)),
     enabled: !!symbol,
   })
 }

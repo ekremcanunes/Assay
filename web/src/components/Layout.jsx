@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
-import { LayoutDashboard, CandlestickChart, Wallet, Menu, Settings, Star, X } from 'lucide-react'
+import { LayoutDashboard, CandlestickChart, Wallet, Menu, PiggyBank, Settings, Star, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { APP_NAME } from '@/lib/app'
 import { useAuth } from '@/contexts/AuthContext'
@@ -92,8 +92,9 @@ export default function Layout() {
   const marketNav = [
     { to: '/market', label: t('nav.market'), short: t('nav.marketShort'), icon: CandlestickChart },
   ]
-  // Alt çubuk 4 sekmede kalır (MB-03): izleme listesi masaüstünde kenar çubuğunda, mobilde Menü'de.
+  // Alt çubuk 4 sekmede kalır (MB-03): izleme listesi ve simülatör masaüstünde kenar çubuğunda, mobilde Menü'de.
   const watchItem = { to: '/watchlist', label: t('nav.watchlist'), icon: Star }
+  const simItem = { to: '/simulator', label: t('nav.simulator'), icon: PiggyBank }
 
   // Hesap, tema ve dil Ayarlar sayfasında (/account). Kenar çubuğunda yalnız baş harfli tek satır:
   // e-posta burada yazılmaz, kırpılmaz; tamamı Ayarlar'da görünür.
@@ -135,6 +136,7 @@ export default function Layout() {
             <NavItem key={item.to} {...item} />
           ))}
           <NavItem {...watchItem} />
+          <NavItem {...simItem} />
         </nav>
 
         {/* Alt blok: Ayarlar (hesap, tema, dil) */}
@@ -184,6 +186,7 @@ export default function Layout() {
             </div>
             <div className="flex flex-col gap-0.5" onClick={() => setMenuOpen(false)}>
               <NavItem {...watchItem} className="h-11" />
+              <NavItem {...simItem} className="h-11" />
               {settingsItem}
             </div>
           </div>

@@ -10,6 +10,9 @@ public static class CacheKeys
     public static string History(string assetType, string market, string symbol, string range) =>
         Build("history", assetType.ToLowerInvariant(), market, symbol, range.ToLowerInvariant());
 
+    public static string Monthly(string assetType, string market, string symbol) =>
+        Build("monthly", assetType.ToLowerInvariant(), market, symbol);
+
     // lastSplit: hissenin son bölünme günü. Yeni bölünme Yahoo'nun eski fiyatlarını değiştirir; anahtar da
     // değiştiği için 30 günlük eski kayıt okunmaz. Bölünmemiş hissede, altında ve dövizde null.
     public static string PriceOn(string assetType, string market, string symbol, DateOnly date, DateOnly? lastSplit) =>

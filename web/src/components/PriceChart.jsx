@@ -4,6 +4,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import { usePriceHistory } from '@/hooks/queries'
 import { Skeleton } from '@/components/ui/skeleton'
+import { token } from '@/lib/chartTheme'
 import { ChartArea, ChartCandlestick, ExternalLink } from 'lucide-react'
 
 const RANGES = ['1d', '1w', '1mo', '3mo', '1y', '5y']
@@ -14,15 +15,6 @@ const AREA_TOKEN = { Stock: '--cat-stock', Gold: '--cat-gold', Currency: '--cat-
 
 // Grafik türü tercihi (alan | mum) sayfalar arası kalıcı
 const TYPE_KEY = 'chartType'
-
-// Token'ı CSS renk dizesine çevirir: "152 72% 28%" → "hsl(152 72% 28%)".
-// alpha verilirse "hsl(152 72% 28% / 0.22)". Tek renk kaynağı index.css;
-// grafikte ad-hoc renk yok (DESIGN.md §8).
-const token = (name, alpha) => {
-  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  if (!raw) return 'transparent'
-  return alpha == null ? `hsl(${raw})` : `hsl(${raw} / ${alpha})`
-}
 
 // Yalnızca TradingView'de gerçekten bulunan semboller için dış bağlantı üretilir.
 const tradingViewUrl = (symbol, assetType, exchange) => {
