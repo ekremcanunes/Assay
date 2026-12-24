@@ -17,7 +17,7 @@ const short = (v) => (v == null ? '' : Math.abs(v) < 0.05 ? num(0, 1) : `${v > 0
 export default function MonthlyReturns({ market, symbol, assetType, label }) {
   const { t, lang } = useLanguage()
   const { data, isLoading } = useMonthlyCloses(market, symbol, assetType)
-  const { years, average } = useMemo(() => monthlyReturns(data?.months ?? []), [data])
+  const { years, average, ups } = useMemo(() => monthlyReturns(data?.months ?? []), [data])
   const names = useMemo(() => {
     const fmt = new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-US', { month: 'short' })
     return Array.from({ length: 12 }, (_, m) => fmt.format(new Date(2024, m, 1)))
@@ -60,6 +60,11 @@ export default function MonthlyReturns({ market, symbol, assetType, label }) {
                   {average.map((v, m) => (
                     <td key={m} className={cn(cell, 'font-bold')} style={v == null ? undefined : { background: heatFill(v, HEAT_MAX_MONTH) }}>{short(v)}</td>
                   ))}
+                  <td />
+                </tr>
+                <tr>
+                  <th scope="row" className={cn(head, 'whitespace-nowrap')}>{t('monthly.ups')}</th>
+                  {ups.map((u, m) => <td key={m} className={cell}>{u.of ? `${u.up}/${u.of}` : ''}</td>)}
                   <td />
                 </tr>
               </tbody>

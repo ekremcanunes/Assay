@@ -23,6 +23,14 @@ export function labelOf(i, t) {
   return i.symbol === 'XU100' ? 'BIST 100' : i.symbol
 }
 
+// Miktarın birimi: dövizde kendi işareti, altında gram, hissede adet. Endeks alınıp satılmaz, "birim" denir.
+const FX_SIGN = { USD: '$', EUR: '€', GBP: '£' }
+export function unitOf(i, t) {
+  if (i.assetType === 'Gold') return t('buy.unitGram')
+  if (i.assetType === 'Currency') return FX_SIGN[i.symbol]
+  return t(i.symbol === 'XU100' ? 'pick.unitIndex' : 'buy.unitPiece')
+}
+
 export const currencySign = (c) => (c === 'USD' ? '$' : '₺')
 
 // Fiyat serisinin para birimi: ABD hissesi dolar, gerisi (BIST, altın, döviz) lira
