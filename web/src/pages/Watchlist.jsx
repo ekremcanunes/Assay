@@ -26,9 +26,12 @@ export default function Watchlist() {
         </GhostAction>
       }
     >
-      <WatchlistPanel showSummary={summaryOpen} />
-      <div className="mt-4 max-w-3xl">
-        <AlertsPanel />
+      {/* Geniş ekranda alarmlar listenin sağında durur; daha dar ekranda altına iner */}
+      <div className="space-y-4 2xl:grid 2xl:grid-cols-[minmax(0,48rem)_360px] 2xl:items-start 2xl:gap-6 2xl:space-y-0">
+        <WatchlistPanel showSummary={summaryOpen} />
+        <div className="max-w-3xl">
+          <AlertsPanel />
+        </div>
       </div>
     </Page>
   )
