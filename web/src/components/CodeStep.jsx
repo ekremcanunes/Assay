@@ -65,7 +65,6 @@ export default function CodeStep({
               shake={shake}
               label={t('auth.otpCodeLabel')}
             />
-            <p className="mt-2 text-micro text-muted-foreground">{t('auth.otpPasteHint')}</p>
 
             <button type="submit" disabled={loading || code.length !== 6 || !ready} className={`${authSubmitCls} mt-6`}>
               {loading && ready ? t('auth.otpVerifying') : t('auth.otpVerify')}
