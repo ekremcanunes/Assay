@@ -6,6 +6,8 @@ public interface IMarketServiceClient
     Task<List<SymbolSearchResponse>> SearchAsync(string query);
     Task<MarketOverviewResponse> GetOverviewAsync();
     Task<List<MarketQuoteResponse>> GetIndexStocksAsync(string indexCode);
+    Task<List<MarketQuoteResponse>> GetWorldIndicesAsync();
+    Task<List<RiskReturnResponse>> GetRiskReturnAsync();
     Task<PriceHistoryResponse> GetHistoryAsync(string market, string symbol, string assetType, string range);
     Task<MonthlyClosesResponse> GetMonthlyClosesAsync(string market, string symbol, string assetType);
     // Arka plan işi için: kullanıcı oturumu gerektirmez (market-service /internal/prices).

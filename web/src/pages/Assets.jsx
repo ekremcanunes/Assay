@@ -3,6 +3,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { usePortfolioSummary } from '@/hooks/usePortfolioSummary'
 import { Page, PrimaryAction } from '@/components/Page'
 import { CategoryCard } from '@/components/CategoryCard'
+import PortfolioCompare from '@/components/PortfolioCompare'
 import HoldingsList from '@/components/HoldingsList'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatPct } from '@/lib/format'
@@ -59,6 +60,7 @@ export default function Assets() {
             </div>
           </section>
           <HoldingsList holdings={holdings} isLoading={isLoading} queryError={error} />
+          <PortfolioCompare />
         </div>
       )}
     </Page>

@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
 import { Segment } from '@/components/Segment'
 import HeatMap from './HeatMap'
+import RiskMap from './RiskMap'
 import Highlights from './Highlights'
 import { num, pct, pctCls, compact } from './marketFormat'
 
@@ -28,8 +29,9 @@ const SORTS = [
 // Tablo ve mobil liste sayfa başına bu kadar satır gösterir (İzlediklerim ile aynı).
 const PAGE_SIZE = 10
 
-// Liste | harita tercihi sayfalar arası kalıcı (PriceChart'taki grafik türü gibi)
+// Liste | harita | risk tercihi sayfalar arası kalıcı (PriceChart'taki grafik türü gibi)
 const VIEW_KEY = 'marketView'
+const VIEWS = ['list', 'map', 'risk']
 
 const moodCls = { strongUp: 'text-up', up: 'text-up', flat: 'text-muted-foreground', down: 'text-down', strongDown: 'text-down' }
 
@@ -49,7 +51,10 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
   const [drawer, setDrawer] = useState(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('gainers')
-  const [view, setView] = useState(() => (localStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'list'))
+  const [viewPref, setView] = useState(() => (VIEWS.includes(localStorage.getItem(VIEW_KEY)) ? localStorage.getItem(VIEW_KEY) : 'list'))
+  // Risk haritası yalnız BIST 30 için hesaplanır; BIST 100 seçilince listeye dönülür, tercih saklı kalır
+  const riskable = indexCode === 'XU030'
+  const view = viewPref === 'risk' && !riskable ? 'list' : viewPref
   const chooseView = (next) => {
     setView(next)
     localStorage.setItem(VIEW_KEY, next)
@@ -166,8 +171,9 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
               </button>
             ))}
           </div>
-          <Segment label={t('heat.view')} options={[['list', t('heat.list')], ['map', t('heat.map')]]} value={view} onChange={chooseView} />
-          <div className="flex w-full flex-wrap items-center gap-2 md:ml-auto md:w-auto">
+          <Segment label={t('heat.view')} options={[['list', t('heat.list')], ['map', t('heat.map')], ...(riskable ? [['risk', t('risk.tab')]] : [])]} value={view} onChange={chooseView} />
+          {/* Risk haritası sıralanmaz ve süzülmez */}
+          <div className={cn('flex w-full flex-wrap items-center gap-2 md:ml-auto md:w-auto', view === 'risk' && 'hidden')}>
             {/* Sıralama — segment */}
             <div role="radiogroup" className="flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] bg-secondary p-1">
               {SORTS.map((s) => (
@@ -209,6 +215,8 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
         )}
 
         {!loading && view === 'map' && sorted.length > 0 && <HeatMap stocks={sorted} isSelected={isSel} onOpen={open} />}
+
+        {!loading && view === 'risk' && <RiskMap stocks={stocks} isSelected={isSel} onOpen={open} />}
 
         {!loading && view === 'list' && (<>
         {/* Mobil: satır listesi */}
@@ -301,7 +309,7 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
         )}
         </>)}
 
-        {!loading && sorted.length === 0 && (
+        {!loading && view !== 'risk' && sorted.length === 0 && (
           <div className="border-t border-border px-4 py-8 text-center">
             <p className="text-micro text-muted-foreground">{t('market.notInIndex').replace('{index}', indexes[indexCode])}</p>
             {wideSearching && <p className="mt-2 text-micro text-muted-foreground">{t('common.loading')}</p>}

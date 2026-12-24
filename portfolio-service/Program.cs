@@ -105,6 +105,7 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddScoped<PriceAlertChecker>();
 builder.Services.AddHostedService<PriceAlertJob>();
 builder.Services.AddScoped<SplitAdjuster>();
+builder.Services.AddScoped<PortfolioComparer>();
 builder.Services.AddScoped<IAssetService, AssetService>();
 builder.Services.AddScoped<ITransactionService, TransactionService>();
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection("Auth"));

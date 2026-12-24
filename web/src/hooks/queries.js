@@ -153,6 +153,16 @@ export function useCompareHistories(instruments, range) {
   })
 }
 
+// Dünya endeksleri ve seans saatleri
+export function useWorldIndices() {
+  return useQuery({ queryKey: ['world-indices'], ...serverCached(() => marketApi.world()) })
+}
+
+// BIST 30 getiri ve oynaklık — yalnız Risk görünümü açılınca istenir
+export function useRiskReturn() {
+  return useQuery({ queryKey: ['risk-return'], ...serverCached(() => marketApi.riskReturn()) })
+}
+
 // Son 10 yılın ay sonu kapanışları: aylık getiri tablosu ve simülatör
 export function useMonthlyCloses(market, symbol, assetType) {
   return useQuery({
@@ -178,6 +188,14 @@ export function useHoldings() {
   return useQuery({
     queryKey: queryKeys.holdings,
     ...serverCached(() => assetApi.getAll()),
+  })
+}
+
+// Portföy kıyası. Anahtar ['dashboard', …] ile başlar: al-sat sonrası invalidate bunu da tazeler.
+export function usePortfolioComparison() {
+  return useQuery({
+    queryKey: [...queryKeys.dashboard, 'compare'],
+    ...serverCached(() => dashboardApi.compare()),
   })
 }
 

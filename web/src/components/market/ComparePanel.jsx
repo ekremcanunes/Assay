@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { QUICK_WITH_INDEX, keyOf, labelOf, parseKey } from '@/lib/instrument'
 import { rebase } from '@/lib/compare'
 import { cn } from '@/lib/utils'
+import RelativeSection from './RelativeSection'
 import { num, pct, pctCls } from './marketFormat'
 
 // Seri rengi yerine göredir ve yalnız ayırt eder (GoldFxPanel'deki gibi). Çıkarılan serinin yeri boş kalır:
@@ -103,6 +104,8 @@ export default function ComparePanel() {
           </>
         )}
       </Section>
+
+      <RelativeSection />
     </div>
   )
 }

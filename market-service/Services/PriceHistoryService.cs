@@ -21,6 +21,7 @@ public class PriceHistoryService : IPriceHistoryService
         ["3mo"] = ("3mo", "1d"),
         ["1y"] = ("1y", "1d"),
         ["5y"] = ("5y", "1wk"),
+        ["10y"] = ("10y", "1d"),   // yalnız sunucu içi hesap (portföy kıyası); grafikte sunulmaz
     };
 
     private readonly IYahooFinanceClient _yahoo;

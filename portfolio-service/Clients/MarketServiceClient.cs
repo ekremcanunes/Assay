@@ -20,6 +20,12 @@ public class MarketServiceClient(HttpClient httpClient, IHttpContextAccessor htt
     public async Task<List<MarketQuoteResponse>> GetIndexStocksAsync(string indexCode) =>
         await GetAsync<List<MarketQuoteResponse>>($"/api/market/index-stocks/{Uri.EscapeDataString(indexCode)}") ?? new();
 
+    public async Task<List<MarketQuoteResponse>> GetWorldIndicesAsync() =>
+        await GetAsync<List<MarketQuoteResponse>>("/api/market/world") ?? new();
+
+    public async Task<List<RiskReturnResponse>> GetRiskReturnAsync() =>
+        await GetAsync<List<RiskReturnResponse>>("/api/market/risk-return") ?? new();
+
     public async Task<PriceHistoryResponse> GetHistoryAsync(string market, string symbol, string assetType, string range) =>
         await GetAsync<PriceHistoryResponse>($"/api/market/history/{Uri.EscapeDataString(symbol)}"
             + $"?market={Uri.EscapeDataString(market)}&assetType={Uri.EscapeDataString(assetType)}&range={Uri.EscapeDataString(range)}") ?? new();

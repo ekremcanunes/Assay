@@ -25,6 +25,7 @@ export const assetApi = {
 
 export const dashboardApi = {
   get: () => api.get('/api/dashboard'),
+  compare: () => api.get('/api/dashboard/compare'),
 }
 
 export const systemApi = {
@@ -61,6 +62,8 @@ export const marketApi = {
     api.get(`/api/market/history/${encodeURIComponent(symbol)}`, { params: { market, assetType, range } }),
   monthly: (market, symbol, assetType) =>
     api.get(`/api/market/monthly/${encodeURIComponent(symbol)}`, { params: { market, assetType } }),
+  world: () => api.get('/api/market/world'),
+  riskReturn: () => api.get('/api/market/risk-return'),
   priceOn: (market, symbol, assetType, date) =>
     api.get(`/api/market/price-on/${encodeURIComponent(symbol)}`, { params: { market, assetType, date } }),
 }

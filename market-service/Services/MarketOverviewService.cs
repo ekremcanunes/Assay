@@ -53,6 +53,12 @@ public class MarketOverviewService : IMarketOverviewService
         return new MarketOverview { Indices = indices, Strip = strip, Stocks = stocks };
     }
 
+    // Dünya endeksleri (Yahoo sembolü). Ad ve şehir arayüzdedir; seans saatini Yahoo verir.
+    private static readonly string[] WorldIndices = ["^GSPC", "^IXIC", "^FTSE", "^GDAXI", "^N225", "^HSI"];
+
+    public async Task<List<MarketQuote>> GetWorldIndicesAsync() =>
+        (await Task.WhenAll(WorldIndices.Select(s => IndexQuoteAsync(s, s)))).Where(q => q != null).Select(q => q!).ToList();
+
     // Üyelik Borsa İstanbul'un resmî listesinden (IndexMembership); fiyat portföyle aynı
     // stock:BIST:{symbol} anahtarından. Önbellek boşken BIST 100 tek seferde 100 Yahoo isteği
     // demek; engellenmemek için aynı anda en fazla MaxParallelQuotes istek gider.
@@ -95,7 +101,7 @@ public class MarketOverviewService : IMarketOverviewService
         };
     }
 
-    // Endeks yalnızca bu ekranda gösterilir; kendi anahtarı (index:...) canlı sınıfta tutulur.
+    // Endeks yalnızca Piyasa ekranında gösterilir; kendi anahtarı (index:...) canlı sınıfta tutulur.
     private async Task<MarketQuote?> IndexQuoteAsync(string yahooSymbol, string name)
     {
         var quote = await _cache.GetOrSetAsync(CacheKeys.Price("Index", string.Empty, yahooSymbol), async () =>

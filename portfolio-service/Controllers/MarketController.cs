@@ -29,6 +29,14 @@ public class MarketController(IMarketServiceClient marketServiceClient) : Contro
         return await ForwardAsync(() => marketServiceClient.GetIndexStocksAsync(indexCode));
     }
 
+    [HttpGet("world")]
+    public async Task<ActionResult<List<MarketQuoteResponse>>> World() =>
+        await ForwardAsync(() => marketServiceClient.GetWorldIndicesAsync());
+
+    [HttpGet("risk-return")]
+    public async Task<ActionResult<List<RiskReturnResponse>>> RiskReturn() =>
+        await ForwardAsync(() => marketServiceClient.GetRiskReturnAsync());
+
     // Varlık sayfası: tek varlığın anlık fiyatı ve gün/52H istatistikleri. Kimlik (market, symbol);
     // hisse "BIST:THYAO", altın/döviz market boş ("XAU", "USD"). Fiyat bulunamazsa 404.
     [HttpGet("quote")]

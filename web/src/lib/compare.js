@@ -1,6 +1,7 @@
 // Serileri ortak bir güne göre 100'e eşitler. items: [{ candles: [{ time, close }] }]
 // Ortak gün: en geç başlayan serinin ilk günü. Böylece hepsi aynı dönemi anlatır.
-const dayOf = (unix) => new Date(unix * 1000).toISOString().slice(0, 10)
+// Gün Türkiye saatiyle (UTC+3): haftalık mum İstanbul'da pazartesi 00:00'dır, UTC'de pazar görünürdü.
+const dayOf = (unix) => new Date((unix + 3 * 3600) * 1000).toISOString().slice(0, 10)
 
 export function rebase(items) {
   const byDay = items.map(({ candles }) => {

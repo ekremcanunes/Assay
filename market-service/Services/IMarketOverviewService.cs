@@ -8,4 +8,5 @@ public interface IMarketOverviewService
 
     // Bir endeksin (IndexConstituent.Bist30 / Bist100) hisseleri, fiyatlarıyla.
     Task<List<MarketQuote>> GetIndexStocksAsync(string indexCode);
+    Task<List<MarketQuote>> GetWorldIndicesAsync();
 }

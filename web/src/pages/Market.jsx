@@ -9,6 +9,7 @@ import StockPanel from '@/components/market/StockPanel'
 import StockDetail from '@/components/market/StockDetail'
 import GoldFxPanel from '@/components/market/GoldFxPanel'
 import ComparePanel from '@/components/market/ComparePanel'
+import WorldPanel from '@/components/market/WorldPanel'
 import WatchlistPanel from '@/components/market/WatchlistPanel'
 import { num, pct, pctCls } from '@/components/market/marketFormat'
 import { sessionOf, formatAsOf } from '@/lib/marketSession'
@@ -28,8 +29,8 @@ function Ticker({ label, quote }) {
 // Borsa sekmesindeki endeks segmenti. Kod, backend'deki IndexConstituents.IndexCode ile aynıdır.
 const INDEXES = { XU030: 'BIST 30', XU100: 'BIST 100' }
 
-// Piyasa: dört sekme (BIST · Altın & Döviz · İzlediklerim · Karşılaştır), seçili sekme adreste
-// (?tab=goldfx|watch|compare) — yenileyince aynısı açılır.
+// Piyasa: beş sekme (BIST · Altın & Döviz · Dünya · İzlediklerim · Karşılaştır), seçili sekme adreste
+// (?tab=goldfx|world|watch|compare) — yenileyince aynısı açılır.
 // NASDAQ/NYSE sekmeleri kaldırıldı (ücretsiz ABD listesi kaynağı yok); ABD hisse sayfası ve izleme çalışır.
 // Borsa'da endeks segmenti (BIST 30 · BIST 100) de adreste (?index=xu100); BIST 30 piyasa özetiyle gelir,
 // BIST 100 yalnız seçilince ayrı istekle yüklenir.
@@ -40,7 +41,7 @@ export default function Market() {
   const { data, isLoading } = useMarketOverview()
   const [params, setParams] = useSearchParams()
   const [selectedSymbol, setSelectedSymbol] = useState(null)
-  const tab = ['goldfx', 'watch', 'compare'].includes(params.get('tab')) ? params.get('tab') : 'stocks'
+  const tab = ['goldfx', 'world', 'watch', 'compare'].includes(params.get('tab')) ? params.get('tab') : 'stocks'
   const setTab = (next) => setParams(next === 'stocks' ? {} : { tab: next }, { replace: true })
   const indexCode = params.get('index') === 'xu100' ? 'XU100' : 'XU030'
   const setIndexCode = (next) => setParams(next === 'XU100' ? { index: 'xu100' } : {}, { replace: true })
@@ -79,16 +80,19 @@ export default function Market() {
         <>
           <PageTab active={tab === 'stocks'} onClick={() => setTab('stocks')}>{t('market.tileStocks')}</PageTab>
           <PageTab active={tab === 'goldfx'} onClick={() => setTab('goldfx')}>{t('market.tileGoldFx')}</PageTab>
+          <PageTab active={tab === 'world'} onClick={() => setTab('world')}>{t('world.tab')}</PageTab>
           <PageTab active={tab === 'watch'} onClick={() => setTab('watch')}>{t('watch.tab')}</PageTab>
           <PageTab active={tab === 'compare'} onClick={() => setTab('compare')}>{t('compare.tab')}</PageTab>
         </>
       }
     >
-      {/* İzlediklerim ve Karşılaştır piyasa özetini beklemez: kendi verileri var */}
+      {/* İzlediklerim, Karşılaştır ve Dünya piyasa özetini beklemez: kendi verileri var */}
       {tab === 'watch' ? (
         <WatchlistPanel />
       ) : tab === 'compare' ? (
         <ComparePanel />
+      ) : tab === 'world' ? (
+        <WorldPanel bist100={bist100} />
       ) : isLoading ? (
         <div className="space-y-4">
           <Skeleton className="h-72 w-full" />

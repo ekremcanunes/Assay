@@ -95,6 +95,15 @@ public class MarketController : ControllerBase
         return Ok(await _overviewService.GetOverviewAsync());
     }
 
+    // Dünya endeksleri: fiyat, değişim ve seans saatleri
+    [HttpGet("world")]
+    public async Task<ActionResult<List<MarketQuote>>> World() => Ok(await _overviewService.GetWorldIndicesAsync());
+
+    // BIST 30: 1 yıllık getiri ve oynaklık
+    [HttpGet("risk-return")]
+    public async Task<ActionResult<List<RiskReturn>>> RiskReturn([FromServices] RiskReturnService service) =>
+        Ok(await service.GetBist30Async());
+
     // Bir endeksin hisseleri (piyasa ekranındaki BIST 30 / BIST 100 segmenti).
     // indexCode, IndexConstituents tablosunun IndexCode sütunudur; yalnız tutulan endeksler kabul edilir.
     [HttpGet("index-stocks/{indexCode}")]

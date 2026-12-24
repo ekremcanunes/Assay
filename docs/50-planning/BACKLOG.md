@@ -431,7 +431,9 @@ Veri Redis'te hazırken bile `GET /api/market/overview` 902 ms sürdü; 888 ms's
 | 2 | Borsa açıkken 5 dakikada bir arka planda yenile | Kimse beklemez, fiyat hep taze | Kimse bakmasa da Yahoo'ya istek gider |
 | 3 | Aynı fiyatı isteyen ikinci isteği birincinin cevabına bağla | Çift çağrı kalkar | İlk kullanıcı yine bekler |
 
-**Öneri.** 1 ve 3 birlikte. Değişiklik tek yerdedir: `market-service/Caching/CacheStore.cs`.
+**Durum (2026-12-24).** 3 yapıldı (`market-service/Caching/CacheStore.cs`): aynı kaydı aynı anda isteyen istekler kaynağa tek çağrı yapar. Kural tek market-service kopyası içindir; birden çok kopya ayrı ayrı çeker.
+
+**Öneri.** 1 kaldı; aynı dosyadadır.
 
 **Sıra.** Oturum kontrolünden sonra. Neden: oturum her istekte ~890 ms bekletir, bu ise 5 dakikada bir ~760 ms.
 

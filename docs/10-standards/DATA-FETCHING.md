@@ -93,6 +93,9 @@ Sonuç:
 | `useSymbolSearch()` | `['symbol-search', q]` | Sunucu (§2.1) | BIST evreninde sembol arama |
 | `useCompareHistories()` | `['price-history', …]` | Sunucu (§2.1) | Karşılaştır; `usePriceHistory` ile aynı önbellek |
 | `useMonthlyCloses()` | `['monthly-closes', market, symbol, assetType]` | Sunucu (§2.1) | Son 10 yılın ay sonu kapanışları |
+| `useWorldIndices()` | `['world-indices']` | Sunucu (§2.1) | Dünya endeksleri ve seans saatleri |
+| `useRiskReturn()` | `['risk-return']` | Sunucu (§2.1) | BIST 30 getiri ve oynaklık |
+| `usePortfolioComparison()` | `['dashboard', 'compare']` | Sunucu (§2.1) | Portföy kıyası; al-sat sonrası yenilenir |
 | `useAlerts()` | `['alerts']` | 60 sn | Fiyat alarmları. Fiyat içermez; ekran açıkken 5 dakikada bir yenilenir |
 | `useMarketOverview()` | `['market-overview']` | Sunucu (§2.1) | BIST 30 + endeks + döviz/altın |
 

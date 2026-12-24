@@ -1038,6 +1038,249 @@
           "queryType": "range"
         }
       ]
+    },
+    {
+      "id": 21,
+      "title": "Fiyat alarmları",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 22,
+      "title": "Tetiklenen ve gönderilen",
+      "description": "Tetiklenen alarm, giden e-posta ve gitmeyen e-posta. Gitmeyen her çalışmada yeniden sayılır.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 8,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "noValue": "yok",
+          "custom": {
+            "lineWidth": 0,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "drawStyle": "bars"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tetiklendi"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "e-posta gitti"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "e-posta gitmedi"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(sum_over_time({service_name=\"portfolio-service\"} |= \"Price alerts checked\" | json | unwrap Triggered [$__auto]))",
+          "legendFormat": "tetiklendi",
+          "queryType": "range"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(sum_over_time({service_name=\"portfolio-service\"} |= \"Price alerts checked\" | json | unwrap Sent [$__auto]))",
+          "legendFormat": "e-posta gitti",
+          "queryType": "range"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(sum_over_time({service_name=\"portfolio-service\"} |= \"Price alerts checked\" | json | unwrap Failed [$__auto]))",
+          "legendFormat": "e-posta gitmedi",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "title": "Bakılan alarm ve kontrol süresi",
+      "description": "Her çalışmada (5 dakikada bir) bakılan alarm sayısı ve süresi. Borsa kapalıyken BIST alarmlarına bakılmaz; bekleyen alarm yoksa satır yazılmaz.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 8,
+        "y": 43,
+        "w": 8,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "noValue": "yok",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "spanNulls": true,
+            "showPoints": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "süre"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "max(max_over_time({service_name=\"portfolio-service\"} |= \"Price alerts checked\" | json | unwrap Checked [$__auto]))",
+          "legendFormat": "bakılan alarm",
+          "queryType": "range"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "max(max_over_time({service_name=\"portfolio-service\"} |= \"Price alerts checked\" | json | unwrap ElapsedMs [$__auto]))",
+          "legendFormat": "süre",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "title": "Alarm işi",
+      "description": "Alarm işinin satırları",
+      "type": "logs",
+      "gridPos": {
+        "x": 16,
+        "y": 43,
+        "w": 8,
+        "h": 7
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{service_name=\"portfolio-service\"} | json | SourceContext=~\".*PriceAlert.*\" | line_format \"{{.message}}\"",
+          "legendFormat": "",
+          "queryType": "range"
+        }
+      ]
     }
   ]
 }

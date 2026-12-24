@@ -88,6 +88,33 @@ groups:
               expression: A
               conditions:
                 - evaluator: { type: gt, params: [0] }
+      - uid: alarm-postasi-gitmedi
+        title: Fiyat alarmı e-postası gitmedi
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Tetiklenen fiyat alarmının e-postası gönderilemedi. Servis 24 saat boyunca yeniden dener; SMTP ayarına bak."
+          __dashboardUid__: assay
+          __panelId__: "24"
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: |-
+                sum(count_over_time({service_name="portfolio-service"} | level="Warning" |= "price alert mails failed" [15m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
       - uid: tarayici-hatasi
         title: Tarayıcı hataları arttı
         condition: B

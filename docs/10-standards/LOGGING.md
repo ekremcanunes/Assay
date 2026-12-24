@@ -267,7 +267,7 @@ sunucu ve container'lar → Telegraf → Prometheus → Grafana → e-posta (Mai
 | `telegraf` | 15 saniyede bir bellek, disk, CPU, container belleği ve yeniden başlama sayısını ölçer. | `observability/telegraf/telegraf.conf` |
 | `prometheus` | Metrikleri 7 gün saklar. | `observability/prometheus/prometheus.yml` |
 | Panel | Üç sayfa, aşağıda. Grafana girişte "Genel bakış"ı açar. | `observability/grafana/provisioning/dashboards/` |
-| Alarm | Sekiz kural, dakikada bir değerlendirilir. | `observability/grafana/provisioning/alerting/` |
+| Alarm | Dokuz kural, dakikada bir değerlendirilir. | `observability/grafana/provisioning/alerting/` |
 
 Sayfalar dört sinyale göre düzenlidir: trafik, hata, süre, doluluk (Google SRE "four golden signals").
 
@@ -290,6 +290,7 @@ Paneli ve kuralları dosyada değiştir. Ekranda yapılan değişiklik kalıcı 
 | Servis hata yazdı | 5 dakikada 1 `Error` ya da `Fatal` satırı | Log |
 | 5xx cevapları arttı | 5 dakikada 5 istek | Log |
 | Senkron kaynağı okunamadı | 15 dakikada 1 senkron uyarısı | Log |
+| Fiyat alarmı e-postası gitmedi | 15 dakikada 1 uyarı | Log |
 | Tarayıcı hataları arttı | 15 dakikada 5 bildirim | Log |
 | Servis ayakta değil | `web`, `portfolio-service`, `market-service`, `kratos` ya da `redis` 2 dakika yok | Metrik |
 | Container kendiliğinden yeniden başladı | 10 dakikada 1 | Metrik |
