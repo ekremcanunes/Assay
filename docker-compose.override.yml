@@ -47,6 +47,7 @@ services:
   mailpit:
     # Dev e-posta kutusu: Kratos mailleri buraya duser. Arayuz: http://localhost:8025
     image: axllent/mailpit:latest
+    restart: unless-stopped
     ports:
       - "8025:8025"
 
