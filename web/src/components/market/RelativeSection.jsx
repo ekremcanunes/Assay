@@ -36,8 +36,8 @@ export default function RelativeSection() {
         <p className="text-ui text-muted-foreground">{t('chart.noData')}</p>
       ) : (
         <>
-          <p className="tabular text-ui text-muted-foreground">{hover ? day(hover.time) : t('compare.since').replace('{date}', day(start))}</p>
-          <ul className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-3">
+          <p className="tabular text-ui text-muted-foreground">{hover ? day(hover.time) : t('compare.since').replace('{date}', day(start)).replace('{amount}', '100')}</p>
+          <ul className="mt-3 max-w-md space-y-2">
             {series.map((s) => {
               const value = hover?.values[s.key] ?? s.points.at(-1)?.value
               return (

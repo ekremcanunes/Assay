@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -7,8 +7,9 @@ import InstrumentPicker from '@/components/InstrumentPicker'
 import LineChart from '@/components/LineChart'
 import { Section } from '@/components/Section'
 import { Segment } from '@/components/Segment'
+import { MoneyInput } from '@/components/ui/money-input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { QUICK_WITH_INDEX, keyOf, labelOf, parseKey } from '@/lib/instrument'
+import { QUICK_WITH_INDEX, currencyOf, currencySign, keyOf, labelOf, parseKey } from '@/lib/instrument'
 import { rebase } from '@/lib/compare'
 import { cn } from '@/lib/utils'
 import RelativeSection from './RelativeSection'
@@ -19,14 +20,17 @@ import { num, pct, pctCls } from './marketFormat'
 const COLORS = ['--cat-stock', '--cat-gold', '--cat-cash', '--cat-index']
 const DEFAULT = 'BIST:XU100,:XAU,:USD'
 const RANGES = ['1mo', '3mo', '1y', '5y']
-const format = (v) => num(v, 0)
+const DEFAULT_AMOUNT = 100
 
-// Piyasa · Karşılaştır: 2–4 varlık aynı günden 100 ile başlar. Seçim adreste (?s=BIST:THYAO,:XAU).
+// Piyasa · Karşılaştır: 2–4 varlık aynı gün aynı tutarla başlar (varsayılan 100). Seçim adreste (?s=BIST:THYAO,:XAU).
+// Hepsi aynı para birimindeyse tutar para olarak yazılır (₺ ya da $); lira ve dolar karışıksa "birim" yazılır.
 export default function ComparePanel() {
   const { t, lang } = useLanguage()
   const [params, setParams] = useSearchParams()
   const [range, setRange] = useState('1y')
   const [hover, setHover] = useState(null)
+  const [amountText, setAmountText] = useState(String(DEFAULT_AMOUNT))
+  const amount = Number(amountText) > 0 ? Number(amountText) : DEFAULT_AMOUNT
 
   const raw = params.get('s') ?? DEFAULT
   const slots = useMemo(() => {
@@ -47,9 +51,17 @@ export default function ComparePanel() {
   const { histories, loading } = useCompareHistories(picked, range)
   const series = useMemo(() => {
     const points = rebase(histories.map((h) => ({ candles: h?.candles ?? [] })))
-    return picked.map((p, i) => ({ key: p.key, color: COLORS[p.slot], points: points[i] ?? [] }))
-  }, [histories, picked])
+    return picked.map((p, i) => ({ key: p.key, color: COLORS[p.slot], points: (points[i] ?? []).map((pt) => ({ time: pt.time, value: (pt.value * amount) / 100 })) }))
+  }, [histories, picked, amount])
   const start = series.find((s) => s.points.length)?.points[0].time
+  const currencies = new Set(picked.map(currencyOf))
+  const mixed = currencies.size > 1
+  const currency = mixed ? null : [...currencies][0] ?? 'TRY'
+  const money = (v, d) => (currency ? `${num(v, d)} ${currencySign(currency)}` : num(v, d))
+  const amountLabel = money(amount, Number.isInteger(amount) ? 0 : 2)
+  const title = t('compare.title').replace('{amount}', mixed ? t('compare.units').replace('{n}', amountLabel) : amountLabel)
+  const axisDigits = amount < DEFAULT_AMOUNT ? 2 : 0
+  const format = useCallback((v) => num(v, axisDigits), [axisDigits])
   const day = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' })
 
   return (
@@ -59,11 +71,19 @@ export default function ComparePanel() {
         {full && <p className="mt-2 text-ui text-muted-foreground">{t('compare.full')}</p>}
       </Section>
 
-      <Section title={t('compare.title')} bodyClassName="px-4 pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="tabular text-ui text-muted-foreground">
-            {hover ? day(hover.time) : start ? t('compare.since').replace('{date}', day(start)) : ' '}
-          </p>
+      <Section title={title} bodyClassName="px-4 pb-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="w-40">
+            <label htmlFor="compare-amount" className="label mb-2 block text-muted-foreground">{t('compare.amount')}</label>
+            <MoneyInput
+              id="compare-amount"
+              currency={currency}
+              value={amountText}
+              onChange={(v) => { setAmountText(v); setHover(null) }}
+              placeholder={String(DEFAULT_AMOUNT)}
+              maxLength={9}
+            />
+          </div>
           <Segment label={t('compare.range')} options={RANGES.map((r) => [r, t(`change.period.${r}`)])} value={range} onChange={setRange} />
         </div>
 
@@ -71,8 +91,11 @@ export default function ComparePanel() {
           <p className="py-16 text-center text-ui text-muted-foreground">{t('compare.empty')}</p>
         ) : (
           <>
-            {/* Lejant: ad, imlecin altındaki (yoksa son) değer ve değişim */}
-            <ul className="mt-4 grid grid-cols-1 gap-x-6 sm:grid-cols-2 2xl:grid-cols-4">
+            <p className="tabular mt-4 text-ui text-muted-foreground">
+              {hover ? day(hover.time) : start ? t('compare.since').replace('{date}', day(start)).replace('{amount}', amountLabel) : ' '}
+            </p>
+            {/* Lejant alt alta: ad, imlecin altındaki (yoksa son) değer ve değişim. Dar tutulur ki değer adından uzaklaşmasın */}
+            <ul className="mt-1 max-w-md">
               {picked.map((p, i) => {
                 const last = hover?.values[p.key] ?? series[i].points.at(-1)?.value
                 return (
@@ -81,8 +104,8 @@ export default function ComparePanel() {
                     <span className="min-w-0 flex-1 truncate text-ui font-semibold text-foreground">{labelOf(p, t)}</span>
                     {last != null ? (
                       <>
-                        <span className="tabular text-ui text-foreground">{num(last, 1)}</span>
-                        <span className={cn('tabular text-ui font-semibold', pctCls(last - 100))}>{pct(last - 100)}</span>
+                        <span className="tabular text-ui text-foreground">{money(last)}</span>
+                        <span className={cn('tabular w-20 text-right text-ui font-semibold', pctCls(last - amount))}>{pct((last / amount - 1) * 100)}</span>
                       </>
                     ) : !loading && <span className="text-micro text-muted-foreground">{t('chart.noData')}</span>}
                     <button
@@ -98,9 +121,9 @@ export default function ComparePanel() {
               })}
             </ul>
             <div className="mt-3">
-              {loading ? <Skeleton className="h-80 w-full" /> : <LineChart series={series} format={format} onHover={setHover} label={t('compare.title')} />}
+              {loading ? <Skeleton className="h-80 w-full" /> : <LineChart series={series} format={format} onHover={setHover} label={title} />}
             </div>
-            <p className="mt-3 text-micro text-muted-foreground">{t('compare.note')}</p>
+            <p className="mt-3 text-micro text-muted-foreground">{t('compare.note')}{mixed && ` ${t('compare.noteMixed')}`}</p>
           </>
         )}
       </Section>

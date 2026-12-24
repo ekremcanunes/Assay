@@ -24,3 +24,17 @@ export function labelOf(i, t) {
 }
 
 export const currencySign = (c) => (c === 'USD' ? '$' : '₺')
+
+// Fiyat serisinin para birimi: ABD hissesi dolar, gerisi (BIST, altın, döviz) lira
+export const currencyOf = (i) => (i.market === 'US' ? 'USD' : 'TRY')
+
+// Aramada hazır varlıklar da bulunsun: "altın", "dolar", "bist". Kelime başından eşleşir, Türkçe harf fark etmez.
+const ALIASES = {
+  XU100: 'bist 100 xu100 endeks borsa index',
+  XAU: 'gram altin gold xau',
+  USD: 'usd/try dolar dollar',
+  EUR: 'eur/try euro avro',
+  GBP: 'gbp/try sterlin pound',
+}
+const fold = (s) => s.toLocaleLowerCase('tr').replaceAll('ı', 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+export const matchQuick = (list, query) => list.filter((i) => ` ${ALIASES[i.symbol]}`.includes(` ${fold(query)}`))
