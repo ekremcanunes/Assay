@@ -56,11 +56,11 @@ function yearlyReturn(purchases, amount, value, end) {
 }
 
 // Her ay sonunda `amount` tutarında alım; bugünkü değer son fiyatla hesaplanır.
-// Geçmiş istenen süreden kısaysa eldeki aylar kullanılır (purchases.length bunu söyler).
+// count: alım sayısı (ay). Geçmiş istenen süreden kısaysa eldeki aylar kullanılır (purchases.length bunu söyler).
 // purchases: her alımın fiyatı, alınan miktarı ve o ana kadarki toplam miktar.
 // lump: aynı toplam para ilk alım gününde tek seferde konsaydı.
-export function simulate(months, amount, years) {
-  const done = months.slice(0, -1).filter((m) => m.close > 0).slice(-years * 12)
+export function simulate(months, amount, count) {
+  const done = months.slice(0, -1).filter((m) => m.close > 0).slice(-count)
   const now = months[months.length - 1]
   if (!done.length || !(now?.close > 0) || !(amount > 0)) return null
   let units = 0
