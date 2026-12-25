@@ -1,0 +1,48 @@
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using Serilog;
+using StackExchange.Redis;
+using trading_service.Clients;
+using trading_service.Common;
+using trading_service.Data;
+using trading_service.Messaging;
+using trading_service.Middleware;
+using trading_service.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.AddTelemetry();
+builder.WebHost.UseUrls(builder.Configuration["ASPNETCORE_URLS"] ?? "http://0.0.0.0:5004");
+
+builder.Services.AddControllers().AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddDbContext<TradingDbContext>(o => o.UseNpgsql(builder.Configuration.GetConnectionString("TradingDb")));
+// AbortOnConnectFail kapalı: Redis geç açılırsa servis düşmez, bağlanınca devam eder.
+builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
+{
+    var options = ConfigurationOptions.Parse(builder.Configuration.GetConnectionString("Redis")!);
+    options.AbortOnConnectFail = false;
+    return ConnectionMultiplexer.Connect(options);
+});
+
+builder.Services.AddHttpClient("Kratos", c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddHttpClient<MarketClient>(c =>
+{
+    c.BaseAddress = new Uri(builder.Configuration["ServiceUrls:MarketService"]!);
+    c.Timeout = TimeSpan.FromSeconds(15);
+});
+
+builder.Services.AddSingleton<OutboxSignal>();
+builder.Services.AddSingleton<TradingRules>();
+builder.Services.AddScoped<OrderService>();
+builder.Services.AddScoped<EventHandlers>();
+builder.Services.AddHostedService<OutboxPublisher>();
+builder.Services.AddHostedService<EventConsumer>();
+builder.Services.AddHostedService<MatchingWorker>();
+
+var app = builder.Build();
+using (var scope = app.Services.CreateScope())
+    scope.ServiceProvider.GetRequiredService<TradingDbContext>().Database.Migrate();
+
+app.UseSerilogRequestLogging();
+app.UseMiddleware<KratosMiddleware>();
+app.MapControllers();
+app.Run();
