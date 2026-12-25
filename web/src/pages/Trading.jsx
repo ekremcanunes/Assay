@@ -45,7 +45,7 @@ export default function Trading() {
 
   return (
     <Page title={t('nav.trading')} meta={t('trade.meta')} actions={<AlertsButton symbol={draft.symbol} />}>
-      <div className="max-w-screen-2xl space-y-4">
+      <div className="space-y-4">
         <AccountSummary
           label={t('trade.total')}
           loading={isLoading || positions.isLoading}

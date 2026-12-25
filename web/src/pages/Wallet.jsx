@@ -20,7 +20,7 @@ export default function Wallet() {
 
   return (
     <Page title={t('nav.wallet')} meta={t('wallet.meta')}>
-      <div className="max-w-screen-2xl space-y-4">
+      <div className="space-y-4">
         <AccountSummary
           label={t('wallet.total')}
           loading={isLoading}
