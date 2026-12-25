@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sahte Banka</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f7f7f5; --card:#fff; --fg:#16202e; --mut:#5c6675; --line:#dfe2e7; --acc:#1f4fd1; --up:#0f7a4f; --down:#b3352b }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d1422; --card:#162138; --fg:#e8ecf4; --mut:#9aa6b8; --line:#2a3855; --acc:#7ea2ff; --up:#4cc38a; --down:#f0857a } }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,sans-serif }
+  main { max-width:1200px; margin:0 auto; padding:24px 16px; display:grid; gap:16px }
+  h1 { font-size:24px; margin:0 } h2 { font-size:15px; margin:0 0 12px }
+  p { margin:0; color:var(--mut) }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; min-width:0 }
+  .scenarios { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:8px }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px }
+  button { font:inherit; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:10px; min-height:40px; padding:6px 12px; cursor:pointer }
+  button:hover { border-color:var(--acc) } button.main { background:var(--acc); border-color:var(--acc); color:var(--card); font-weight:600 }
+  .scenarios button { text-align:left } .scenarios button[aria-pressed=true] { border-color:var(--acc); box-shadow:inset 0 0 0 1px var(--acc) }
+  .scenarios small { display:block; color:var(--mut); font-size:12px }
+  label { display:grid; gap:4px; font-size:13px; color:var(--mut) }
+  label.check { display:flex; align-items:center; gap:8px } 
+  input,select { font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:10px; min-height:40px; padding:6px 10px; width:100% }
+  input[type=checkbox] { width:20px; min-height:20px }
+  .row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:16px }
+  .wrap { overflow-x:auto } table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums }
+  th,td { text-align:left; padding:8px 12px 8px 0; border-top:1px solid var(--line); white-space:nowrap } th { border:0; color:var(--mut) }
+  .Approved { color:var(--up) } .Declined { color:var(--down) }
+  td button { min-height:32px; padding:2px 10px; margin-right:4px }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Sahte Banka</h1><p>Buradaki her ayar hemen geçerlidir. Gerçek para ve gerçek kart yoktur.</p></header>
+
+  <section><h2>Hazır senaryolar</h2><div class="scenarios" id="scenarios"></div></section>
+
+  <section>
+    <h2>Ayarlar</h2>
+    <form id="form">
+      <div class="grid">
+        <label>En az gecikme (sn)<input name="delayMinSeconds" type="number" min="0" max="86400" required></label>
+        <label>En çok gecikme (sn)<input name="delayMaxSeconds" type="number" min="0" max="86400" required></label>
+        <label>Onay yüzdesi<input name="approvePercent" type="number" min="0" max="100" required></label>
+        <label>Cevapsız yüzdesi<input name="silentPercent" type="number" min="0" max="100" required></label>
+        <label>Ret nedeni<select name="declineReason">
+          <option value="Random">Rastgele</option><option value="InsufficientFunds">Yetersiz bakiye</option>
+          <option value="LimitExceeded">Limit aşımı</option><option value="SuspectedFraud">Şüpheli işlem</option></select></label>
+        <label>Teknik sorun<select name="apiFault">
+          <option value="None">Yok</option><option value="Error500">500 hatası</option>
+          <option value="Maintenance503">Bakım (503)</option><option value="Timeout">Alıyor ama cevap vermiyor</option></select></label>
+        <label>Teknik sorun yüzdesi<input name="apiFaultPercent" type="number" min="0" max="100" required></label>
+        <label>Webhook<select name="webhookMode">
+          <option value="Normal">Normal</option><option value="Delayed">Geç</option><option value="Duplicate">İki kez</option>
+          <option value="Never">Hiç gitmez</option><option value="BadSignature">Bozuk imza</option></select></label>
+        <label>Webhook gecikmesi (sn)<input name="webhookDelaySeconds" type="number" min="0" max="86400" required></label>
+        <label>Kesim saati<input name="cutoffTime" type="time" required></label>
+        <label class="check"><input name="cutoffEnabled" type="checkbox"> Kesim saatini uygula</label>
+      </div>
+      <div class="row"><button class="main">Ayarları kaydet</button><span id="message" role="status"></span></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Son işlemler</h2>
+    <div class="wrap"><table>
+      <thead><tr><th>Geldi</th><th>Tutar</th><th>Durum</th><th>Sonuç zamanı</th><th>İşlem</th><th>Elle</th></tr></thead>
+      <tbody id="charges"></tbody>
+    </table></div>
+    <p id="empty">Henüz işlem yok. Uygulamada Cüzdan sayfasından para yükle.</p>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id)
+const form = $('form')
+const STATUS = { Received: 'Bekliyor', Approved: 'Onaylandı', Declined: 'Reddedildi' }
+const CODES = { 51: 'yetersiz bakiye', 61: 'limit aşımı', 59: 'şüpheli işlem' }
+let scenarios = []
+
+async function call(url, method = 'GET', body) {
+  const res = await fetch(url, { method, headers: body && { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
+  const data = await res.json().catch(() => null)
+  if (!res.ok) throw new Error(data?.error ?? `Hata ${res.status}`)
+  return data
+}
+const say = (text) => { $('message').textContent = text }
+const run = (work) => work().catch((e) => say(e.message))
+const time = (iso) => iso ? new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'
+
+function show(settings) {
+  for (const [key, value] of Object.entries(settings)) {
+    const field = form.elements[key]
+    if (field.type === 'checkbox') field.checked = value
+    else field.value = value
+  }
+  for (const button of $('scenarios').children) {
+    const s = scenarios.find((x) => x.id === button.dataset.id)
+    button.setAttribute('aria-pressed', Object.entries(settings).every(([k, v]) => s.settings[k] === v))
+  }
+}
+async function save(settings, text) { show(await call('/admin/settings', 'PUT', settings)); say(text) }
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault()
+  const settings = {}
+  for (const f of form.elements) if (f.name) settings[f.name] = f.type === 'checkbox' ? f.checked : f.type === 'number' ? Number(f.value) : f.value
+  run(() => save(settings, 'Kaydedildi.'))
+})
+
+function button(text, url) {
+  const b = document.createElement('button')
+  b.textContent = text
+  b.onclick = () => run(async () => { await call(url, 'POST'); await refresh() })
+  return b
+}
+async function refresh() {
+  const charges = await call('/admin/charges')
+  $('empty').hidden = charges.length > 0
+  $('charges').replaceChildren(...charges.map((c) => {
+    const row = document.createElement('tr')
+    const amount = (c.amountMinor / 100).toLocaleString('tr-TR', { style: 'currency', currency: c.currency })
+    const reason = CODES[c.code] ? ` (${CODES[c.code]})` : ''
+    const due = c.completedAt ? time(c.completedAt) : c.dueAt ? `${time(c.dueAt)} beklenir` : 'cevap vermeyecek'
+    for (const text of [time(c.receivedAt), amount, STATUS[c.status] + reason, due, c.chargeId]) row.insertCell().textContent = text
+    row.cells[2].className = c.status
+    const base = `/admin/charges/${encodeURIComponent(c.merchantReference)}`
+    row.insertCell().append(...(c.status === 'Received'
+      ? [button('Onayla', `${base}/approve`), button('Reddet', `${base}/decline`)]
+      : [button('Webhook yolla', `${base}/webhook`)]))
+    return row
+  }))
+}
+
+run(async () => {
+  scenarios = await call('/admin/scenarios')
+  $('scenarios').replaceChildren(...scenarios.map((s) => {
+    const b = document.createElement('button')
+    b.dataset.id = s.id
+    const small = document.createElement('small')
+    small.textContent = s.description
+    b.append(s.name, small)
+    b.onclick = () => run(() => save(s.settings, `Senaryo: ${s.name}`))
+    return b
+  }))
+  show(await call('/admin/settings'))
+  await refresh()
+  setInterval(() => refresh().catch(() => say('Bankaya ulaşılamıyor.')), 2000)
+})
+</script>
+</body>
+</html>

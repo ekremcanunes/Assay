@@ -16,6 +16,9 @@ certs/
 # Lokal BIST endeks dosyasi klasoru (docker-compose.override.yml, BIST_DATA_DIR varsayilani)
 .bist/
 
+# Sahte bankanin yerel ayar dosyasi
+mock-provider/data/
+
 # Node
 node_modules/
 dist/
