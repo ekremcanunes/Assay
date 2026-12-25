@@ -75,7 +75,7 @@ export default function Market() {
         <>
           <Ticker label="BIST 100" quote={bist100} />
           <Ticker label="USD/TRY" quote={usd} />
-          <AlertsButton />
+          <AlertsButton symbol={wide && tab === 'stocks' ? selected?.symbol : null} />
         </>
       }
       tabs={

@@ -15,8 +15,8 @@ import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 // Sayfa başlığındaki zil: bekleyen alarm sayısı; basınca alarm listesi, oradan yeni alarm.
-// İzleme listesi, Piyasa ve Sanal borsa ortak kullanır.
-export default function AlertsButton() {
+// İzleme listesi, Piyasa ve Sanal borsa ortak kullanır. symbol: sayfada seçili BIST hissesi, yeni alarmda seçili gelir.
+export default function AlertsButton({ symbol }) {
   const { t } = useLanguage()
   const { data: alerts = [] } = useAlerts()
   const [view, setView] = useState(null) // null | 'list' | 'new'
@@ -29,7 +29,7 @@ export default function AlertsButton() {
         {waiting > 0 && <span className="tabular font-semibold text-foreground">{waiting}</span>}
       </GhostAction>
       {view === 'list' && <AlertsModal waiting={waiting} onClose={() => setView(null)} onNew={() => setView('new')} />}
-      {view === 'new' && <AlertModal onClose={() => setView('list')} />}
+      {view === 'new' && <AlertModal initial={symbol ? { assetType: 'Stock', market: 'BIST', symbol } : null} onClose={() => setView('list')} />}
     </>
   )
 }

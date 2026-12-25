@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
 
 const STEPS = [-10, -5, 5, 10]
 
-// Alarm kur düğmesi. instrument verilirse o varlığa kurulur; verilmezse pencerede seçilir (İzleme listesi).
+// Varlık sayfasındaki alarm düğmesi. Listeli sayfalarda alarmın yeri başlıktaki AlertsButton'dır (BL-31).
 export default function AlertButton({ instrument, iconOnly = false, className }) {
   const { t } = useLanguage()
   const [open, setOpen] = useState(false)
@@ -38,9 +38,10 @@ export default function AlertButton({ instrument, iconOnly = false, className })
   )
 }
 
-export function AlertModal({ instrument, onClose }) {
+// instrument: yalnız o varlığa kurulur. initial: seçici açık kalır, bu varlık seçili gelir.
+export function AlertModal({ instrument, initial, onClose }) {
   const { t } = useLanguage()
-  const [picked, setPicked] = useState(instrument ?? null)
+  const [picked, setPicked] = useState(instrument ?? initial ?? null)
   const [target, setTarget] = useState('')
   const [error, setError] = useState(null)
   const { data: quote, isLoading } = useQuote(picked?.market, picked?.symbol)

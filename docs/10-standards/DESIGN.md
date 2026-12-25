@@ -269,6 +269,7 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 - `BL-29` Hesap, tema ve dil ayarları yalnız Ayarlar sayfasında ([`Account`](../../web/src/pages/Account.jsx), `/account`). Kenar çubuğu ve mobil Menü yalnız "Ayarlar" satırını gösterir; e-posta orada yazılmaz.
 - `BL-30` Kesilen (`truncate`) metnin tamamını göstermek için [`ui/tooltip`](../../web/src/components/ui/tooltip.jsx) kullan. Bunun için `title` özniteliği kullanma. Görünüm: `bg-popover`, `border-border`, `shadow-float`, `rounded-lg`, `text-ui`; 300ms gecikme. İpucuna eylem veya bağlantı koyma.
   - Bir rakamın neye göre hesaplandığını açıklamak için de `ui/tooltip` kullanılabilir (ör. değişim çipinde taban kapanış). Koşul: rakamın yanında görünür bir etiket olur ("Bugün", "1 ay"). Neden: dokunmatik ekranda ipucu açılmaz; anlam yalnız ipucunda kalmamalı. Tetikleyici `tabIndex={0}` ve `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring` alır; klavyeyle de açılır ve odak görünür.
+- `BL-31` Bir sayfada aynı işi yapan tek düğme olsun. Alarmın yeri sayfa başlığıdır: listeli sayfada (İzleme listesi, Piyasa, Sanal borsa) [`AlertsButton`](../../web/src/components/AlertsButton.jsx), varlık sayfasında [`AlertButton`](../../web/src/components/AlertButton.jsx) (mobilde alt çubukta). Karta veya panele ikinci alarm düğmesi koyma; seçili varlığı `AlertsButton`'a `symbol` ile ver. Liste satırındaki eylem (ör. izleme yıldızı, Al/Sat) tekrar sayılmaz.
 
 ### Yardımcı sınıflar — [`index.css`](../../web/src/index.css)
 

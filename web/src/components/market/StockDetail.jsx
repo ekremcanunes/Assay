@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { usePriceHistory } from '@/hooks/queries'
-import AlertButton from '@/components/AlertButton'
 import PriceChart from '@/components/PriceChart'
 import { catOf } from '@/lib/assetColors'
 import { buyPath } from '@/lib/portfolioCategories'
@@ -77,7 +76,6 @@ export default function StockDetail({ stock: s, volumeRank, indexLabel }) {
       <StockStats s={s} candles={history?.candles} volumeRank={volumeRank} rankIndex={indexLabel} />
 
       <div className="mt-4 flex gap-2">
-        <AlertButton instrument={{ assetType: 'Stock', market: 'BIST', symbol: s.symbol }} iconOnly />
         <button
           type="button"
           onClick={() => navigate(buyPath({ type: 'Stock', symbol: s.symbol, market: 'BIST', name: s.name }))}
