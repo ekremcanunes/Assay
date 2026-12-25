@@ -11,6 +11,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      '/api/payments': { target: 'http://localhost:5003', changeOrigin: true },
+      '/api/trading': { target: 'http://localhost:5004', changeOrigin: true },
       '/api': {
         target: 'http://localhost:5001',
         changeOrigin: true,

@@ -1,6 +1,12 @@
 # Dev ortami farklari: kaynaktan build + port yayinlama. Compose bu dosyayi OTOMATIK okur.
 # Repo prod EC2'de de klonlu durur -> prod'da MUTLAKA "docker compose -f docker-compose.yml"
 # ile calistirilir; aksi halde portlar acilir ve ECR imaji yerine yerel build yapilir.
+x-dev-logging: &dev-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   market-service:
     build: ./market-service
@@ -19,6 +25,8 @@ services:
       # Izler Alloy'a gider (LOGGING.md §12). Bu satirlar yoksa servis iz uretmez.
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
       - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      # Cuzdan ve sanal borsa menusu: servisleri yalniz bu dosyada oldugu icin yalniz dev'de acik
+      - Features__VirtualMoney=true
     ports:
       - "5001:5001"
   web:
@@ -28,6 +36,10 @@ services:
       - "80:80"
     volumes: !override []
   redis:
+    # Event'ler (Redis Streams) yeniden baslatmada kaybolmasin: her yazma diske de eklenir (AOF).
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
     ports:
       - "6379:6379"
   kratos:
@@ -50,6 +62,89 @@ services:
     restart: unless-stopped
     ports:
       - "8025:8025"
+
+  # --- Odeme ve sanal borsa (yalniz dev; bkz. docs/20-modules/PAYMENT-MODULE.md) ---
+  payment-service:
+    build: ./payment-service
+    logging: *dev-logging
+    restart: unless-stopped
+    ports:
+      - "5003:5003"
+    environment:
+      - ASPNETCORE_URLS=http://0.0.0.0:5003
+      - ASPNETCORE_ENVIRONMENT=Production
+      - Serilog__MinimumLevel__Default=${LOG_LEVEL:-Information}
+      - APP_VERSION=${IMAGE_TAG:-dev}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - Kratos__BaseUrl=http://kratos:4433
+      - Auth__RequiredAal=${AUTH_REQUIRED_AAL:-highest_available}
+      - ConnectionStrings__Redis=redis:6379
+      - ServiceUrls__MarketService=http://market-service:5002
+      - ServiceUrls__PaymentGateway=http://payment-gateway:5005
+      - ConnectionStrings__PaymentDb=${PAYMENT_DB_CONNECTION_STRING}
+    depends_on:
+      - redis
+      - market-service
+      - kratos
+  trading-service:
+    build: ./trading-service
+    logging: *dev-logging
+    restart: unless-stopped
+    ports:
+      - "5004:5004"
+    environment:
+      - ASPNETCORE_URLS=http://0.0.0.0:5004
+      - ASPNETCORE_ENVIRONMENT=Production
+      - Serilog__MinimumLevel__Default=${LOG_LEVEL:-Information}
+      - APP_VERSION=${IMAGE_TAG:-dev}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - Kratos__BaseUrl=http://kratos:4433
+      - Auth__RequiredAal=${AUTH_REQUIRED_AAL:-highest_available}
+      - ConnectionStrings__Redis=redis:6379
+      - ServiceUrls__MarketService=http://market-service:5002
+      - ConnectionStrings__TradingDb=${TRADING_DB_CONNECTION_STRING}
+      - Trading__PriceDelayMinutes=${TRADING_PRICE_DELAY_MINUTES:-15}
+    depends_on:
+      - redis
+      - market-service
+      - kratos
+  payment-gateway:
+    build: ./payment-gateway
+    logging: *dev-logging
+    restart: unless-stopped
+    ports:
+      - "5005:5005"
+    environment:
+      - ASPNETCORE_URLS=http://0.0.0.0:5005
+      - ASPNETCORE_ENVIRONMENT=Production
+      - Serilog__MinimumLevel__Default=${LOG_LEVEL:-Information}
+      - APP_VERSION=${IMAGE_TAG:-dev}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - ServiceUrls__PaymentService=http://payment-service:5003
+      - ServiceUrls__MockProvider=http://mock-provider:5010
+      - MockProvider__WebhookSecret=${MOCK_WEBHOOK_SECRET:-dev-mock-secret}
+  mock-provider:
+    build: ./mock-provider
+    logging: *dev-logging
+    restart: unless-stopped
+    ports:
+      - "5010:5010"
+    environment:
+      - ASPNETCORE_URLS=http://0.0.0.0:5010
+      - ASPNETCORE_ENVIRONMENT=Production
+      - Serilog__MinimumLevel__Default=${LOG_LEVEL:-Information}
+      - APP_VERSION=${IMAGE_TAG:-dev}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      - Webhook__Url=http://payment-gateway:5005/webhooks/mock
+      - Webhook__Secret=${MOCK_WEBHOOK_SECRET:-dev-mock-secret}
+      - SettingsPath=/data/settings.json
+    # Banka ayarlari kalici; islemler bilerek bellekte
+    volumes:
+      - mock-provider-data:/data
 
   # --- Gozlem (yalniz dev): log, metrik, iz, panel ve alarm. Bkz. LOGGING.md §10-§12 ---
   loki:
@@ -177,6 +272,8 @@ services:
     restart: unless-stopped
 
 volumes:
+  redis-data:
+  mock-provider-data:
   loki-data:
   grafana-data:
   alloy-data:

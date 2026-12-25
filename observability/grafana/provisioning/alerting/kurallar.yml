@@ -25,7 +25,7 @@ groups:
               refId: A
               queryType: instant
               expr: |-
-                sum by (service_name) (count_over_time({service_name=~"portfolio-service|market-service|kratos"} | level=~"Error|Fatal" [5m]))
+                sum by (service_name) (count_over_time({service_name=~"portfolio-service|market-service|payment-service|trading-service|payment-gateway|kratos"} | level=~"Error|Fatal" [5m]))
           - refId: B
             datasourceUid: __expr__
             model:

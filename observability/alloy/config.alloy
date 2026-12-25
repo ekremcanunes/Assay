@@ -41,7 +41,7 @@ loki.process "json" {
   // .NET servisleri ve nginx aynı alan adlarını yazar.
   // nginx hata logu düz metindir: JSON açılmaz, satır alansız geçer.
   stage.match {
-    selector = "{service_name=~\"portfolio-service|market-service|web\"}"
+    selector = "{service_name=~\"portfolio-service|market-service|payment-service|trading-service|payment-gateway|mock-provider|web\"}"
 
     stage.json {
       expressions = { ts = "timestamp", level = "", trace_id = "" }

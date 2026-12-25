@@ -37,7 +37,8 @@ public class SystemController(AppDbContext db, IConfiguration configuration, ILo
             Version: string.IsNullOrWhiteSpace(version) ? "dev" : version[..Math.Min(7, version.Length)],
             DatabaseProvider: ProviderOf(db.Database.GetConnectionString()),
             DatabaseOk: dbOk,
-            DatabaseMs: dbOk ? (int)sw.ElapsedMilliseconds : null));
+            DatabaseMs: dbOk ? (int)sw.ElapsedMilliseconds : null,
+            VirtualMoney: configuration.GetValue("Features:VirtualMoney", false)));
     }
 
     // Yalnız sağlayıcı adı: Neon host'ları "*.neon.tech" ile biter
@@ -55,4 +56,6 @@ public record SystemStatusResponse(
     string Version,
     string DatabaseProvider,
     bool DatabaseOk,
-    int? DatabaseMs);
+    int? DatabaseMs,
+    // Cüzdan ve sanal borsa servisleri bu ortamda kurulu mu? Web menüyü buna göre gösterir.
+    bool VirtualMoney);
