@@ -5,6 +5,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useOrderPreview, usePlaceOrder, usePositions, useWallet } from '@/hooks/queries'
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey'
 import InstrumentPicker from '@/components/InstrumentPicker'
+import StockBrowser from '@/components/trading/StockBrowser'
 import { Section } from '@/components/Section'
 import { Segment } from '@/components/Segment'
 import { Button } from '@/components/ui/button'
@@ -17,6 +18,7 @@ import { cn } from '@/lib/utils'
 
 const SHARES = [25, 50, 75, 100]
 const MAX = 1_000_000
+const SAMPLE = 1000
 
 function Row({ label, children, strong }) {
   return (
@@ -31,36 +33,49 @@ function Row({ label, children, strong }) {
 // Yön ve hisse sayfada tutulur: grafik aynı hisseyi izler, hisse listesindeki Al/Sat formu doldurur.
 export default function OrderForm({ side, symbol, onChange }) {
   const { t } = useLanguage()
-  const [quantity, setQuantity] = useState('')
-  const [asked, setAsked] = useState(1)
+  const [mode, setMode] = useState('count') // count: adet yazılır | amount: tutar yazılır, adet hesaplanır
+  const [value, setValue] = useState('')
+  const [asked, setAsked] = useState(0)
   const [error, setError] = useState(null)
   const { keyFor, reset } = useIdempotencyKey()
   const { data: positions = [] } = usePositions()
   const { data: wallet } = useWallet()
   const place = usePlaceOrder()
 
-  const count = Number(quantity)
-  // Her tuşta istek gitmesin. Adet boşken 1 adet sorulur: son fiyat ve alınabilecek adet yine görünür.
+  const buying = side === 'Buy'
+  // 1000 adetlik örnek: bir adedin komisyonu ve ayrılacak payı kuruş yuvarlaması karışmadan bulunur
+  const sample = useOrderPreview(symbol, SAMPLE)
+  const fee = sample.data ? sample.data.commission / SAMPLE : 0
+  // Bir adet için cüzdandan çıkan (alış) ya da cüzdana giren (satış) para, komisyon dahil
+  const unit = sample.data ? sample.data.price + (buying ? fee : -fee) : null
+  const amountOf = (n) => (Math.ceil(n * unit * 100) / 100).toFixed(2)
+  const count = mode === 'count' ? Number(value) : unit ? Math.min(MAX, Math.floor(Number(value) / unit + 1e-9)) : 0
+
+  // Her tuşta istek gitmesin
   useEffect(() => {
-    const id = setTimeout(() => setAsked(count || 1), 300)
+    const id = setTimeout(() => setAsked(count), 300)
     return () => clearTimeout(id)
   }, [count])
   const preview = useOrderPreview(symbol, asked)
 
-  const buying = side === 'Buy'
   const position = positions.find((p) => p.symbol === symbol)
   const sellable = position ? position.quantity - position.lockedQuantity : 0
   const available = wallet?.find((b) => b.currency === 'TRY')?.available ?? 0
-  // Ayrılacak tutar adetle doğru orantılıdır; kuruş yuvarlaması için son kontrol sunucudan gelen tutarla yapılır
-  const affordable = preview.data ? Math.min(MAX, Math.floor(available / (preview.data.reservedAmount / asked))) : 0
+  // Son kontrol sunucudan gelen tutarla yapılır
+  const affordable = sample.data ? Math.min(MAX, Math.floor(available / (sample.data.reservedAmount / SAMPLE))) : 0
   const limit = buying ? affordable : sellable
   const estimate = count > 0 && asked === count ? preview.data : null
   const gross = estimate && estimate.price * count
   const noMoney = buying && !!estimate && estimate.reservedAmount > available
   const noShares = !buying && !!symbol && count > sellable
 
-  const setCount = (value) => { setQuantity(value); setError(null) }
-  const step = (by) => setCount(String(Math.min(MAX, Math.max(1, count + by))))
+  const change = (next) => { setValue(next); setError(null) }
+  const setCount = (n) => change(mode === 'count' ? String(n) : amountOf(n))
+  const step = (by) => setCount(Math.min(MAX, Math.max(1, count + by)))
+  const switchMode = (next) => {
+    setMode(next)
+    change(count > 0 ? (next === 'count' ? String(count) : amountOf(count)) : '')
+  }
 
   const submit = (e) => {
     e.preventDefault()
@@ -68,7 +83,7 @@ export default function OrderForm({ side, symbol, onChange }) {
     setError(null)
     const data = { symbol, side, quantity: count }
     place.mutate({ data, key: keyFor(data) }, {
-      onSuccess: () => { reset(); setQuantity(''); toast.info(t('trade.sent').replace('{name}', symbol)) },
+      onSuccess: () => { reset(); change(''); toast.info(t('trade.sent').replace('{name}', symbol)) },
       onError: (err) => setError(apiErrorMessage(err, t)),
     })
   }
@@ -82,13 +97,16 @@ export default function OrderForm({ side, symbol, onChange }) {
           onChange={(v) => {
             // Satışta yalnız eldeki hisse seçili kalabilir
             onChange({ side: v, symbol: v === 'Sell' && !position ? null : symbol })
-            setCount('')
+            change('')
           }}
           options={[['Buy', t('trade.buy')], ['Sell', t('trade.sell')]]}
         />
         <div className="mt-4">
           {buying ? (
-            <InstrumentPicker quick={[]} markets={['BIST']} selected={symbol ? [`BIST:${symbol}`] : []} onPick={(i) => { onChange({ side, symbol: i.symbol }); setCount('') }} />
+            <>
+              <InstrumentPicker quick={[]} markets={['BIST']} selected={symbol ? [`BIST:${symbol}`] : []} onPick={(i) => { onChange({ side, symbol: i.symbol }); change('') }} />
+              <StockBrowser onPick={(s) => { onChange({ side, symbol: s }); change('') }} />
+            </>
           ) : positions.length === 0 ? (
             <p className="text-ui text-muted-foreground">{t('trade.nothingToSell')}</p>
           ) : (
@@ -98,7 +116,7 @@ export default function OrderForm({ side, symbol, onChange }) {
                   key={p.symbol}
                   type="button"
                   aria-pressed={p.symbol === symbol}
-                  onClick={() => { onChange({ side, symbol: p.symbol }); setCount('') }}
+                  onClick={() => { onChange({ side, symbol: p.symbol }); change('') }}
                   className={cn('press h-11 rounded-full border px-4 text-ui md:h-9',
                     p.symbol === symbol ? 'border-primary/30 bg-primary/10 font-semibold text-primary' : 'border-border bg-card text-foreground hover:bg-secondary')}
                 >
@@ -111,14 +129,25 @@ export default function OrderForm({ side, symbol, onChange }) {
 
         {symbol && (
           <>
-            <div className="mb-2 mt-4 flex items-baseline justify-between gap-3">
-              <label htmlFor="order-quantity" className="label text-muted-foreground">{t('trade.quantity')}</label>
-              <span className="tabular text-micro text-muted-foreground">{t(buying ? 'trade.canBuy' : 'trade.canSell').replace('{n}', num(limit, 0))}</span>
-            </div>
+            <Segment
+              className="mt-4"
+              label={t('trade.inputMode')}
+              value={mode}
+              onChange={switchMode}
+              options={[['count', t('trade.quantity')], ['amount', t('common.amount')]]}
+            />
+            <p id="order-limit" className="tabular mb-2 mt-3 text-micro text-muted-foreground">
+              {t(buying ? 'trade.canBuy' : 'trade.canSell').replace('{n}', num(limit, 0))}
+              {mode === 'amount' && unit && limit > 0 && ` · ${formatMoney(limit * unit)}`}
+            </p>
             <div className="grid grid-cols-[3rem_minmax(0,1fr)_3rem] gap-2">
               <Button type="button" variant="outline" className="h-12 w-full px-0" disabled={count <= 1} onClick={() => step(-1)} aria-label={t('trade.less')}><Minus className="h-4 w-4" aria-hidden="true" /></Button>
-              <MoneyInput id="order-quantity" allowDecimals={false} inputMode="numeric" value={quantity} onChange={setCount} maxLength={7} placeholder="0" className="px-3 text-center font-semibold" />
-              <Button type="button" variant="outline" className="h-12 w-full px-0" onClick={() => step(1)} aria-label={t('trade.more')}><Plus className="h-4 w-4" aria-hidden="true" /></Button>
+              {mode === 'count' ? (
+                <MoneyInput key="count" aria-label={t('trade.quantity')} aria-describedby="order-limit" allowDecimals={false} inputMode="numeric" value={value} onChange={change} maxLength={7} placeholder="0" className="px-3 text-center font-semibold" />
+              ) : (
+                <MoneyInput key="amount" aria-label={t('common.amount')} aria-describedby="order-limit" currency="TRY" value={value} onChange={change} maxLength={12} placeholder="0" disabled={!unit} className="font-semibold" />
+              )}
+              <Button type="button" variant="outline" className="h-12 w-full px-0" disabled={!unit} onClick={() => step(1)} aria-label={t('trade.more')}><Plus className="h-4 w-4" aria-hidden="true" /></Button>
             </div>
             <div className="mt-2 grid grid-cols-4 gap-1.5">
               {SHARES.map((share) => {
@@ -128,7 +157,7 @@ export default function OrderForm({ side, symbol, onChange }) {
                     key={share}
                     type="button"
                     disabled={n < 1}
-                    onClick={() => setCount(String(n))}
+                    onClick={() => setCount(n)}
                     className="press tabular h-11 rounded-full border border-border bg-card text-micro text-foreground hover:bg-secondary disabled:opacity-50 md:h-9"
                   >
                     {share === 100 ? t('wallet.all') : `%${share}`}
@@ -139,6 +168,14 @@ export default function OrderForm({ side, symbol, onChange }) {
           </>
         )}
 
+        {symbol && mode === 'amount' && unit && Number(value) > 0 && (
+          <p className="tabular mt-3 text-ui text-foreground">
+            {count > 0
+              ? t(buying ? 'trade.amountBuys' : 'trade.amountSells').replace('{n}', num(count, 0))
+              : t('trade.amountTooSmall').replace('{price}', formatMoney(unit))}
+          </p>
+        )}
+        {symbol && sample.isError && !(count > 0) && <p className="mt-3 text-ui text-muted-foreground">{apiErrorMessage(sample.error, t)}</p>}
         {symbol && count > 0 && !estimate && (
           <p className="mt-4 text-ui text-muted-foreground">{preview.isError ? apiErrorMessage(preview.error, t) : t('common.loading')}</p>
         )}

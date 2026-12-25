@@ -1,22 +1,12 @@
 import { useMemo, useState } from 'react'
-import { ArrowDownRight, ArrowUpRight, ChartColumn } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Section } from '@/components/Section'
 import { Segment } from '@/components/Segment'
 import { cn } from '@/lib/utils'
-import { compact, num, pct, pctCls } from './marketFormat'
+import { LISTS, rowsOf } from './highlightLists'
+import { num, pctCls } from './marketFormat'
 
 const COUNT = 5
-
-const LISTS = [
-  { key: 'up', label: 'market.gainers', short: 'market.rising', Icon: ArrowUpRight, tone: 'text-up', bar: 'bg-up',
-    of: (s) => s.changePercent, keep: (v) => v > 0, sort: (a, b) => b - a, show: pct },
-  { key: 'down', label: 'market.losers', short: 'market.falling', Icon: ArrowDownRight, tone: 'text-down', bar: 'bg-down',
-    of: (s) => s.changePercent, keep: (v) => v < 0, sort: (a, b) => a - b, show: pct },
-  // Hacim TL tutarıyla sıralanır: adet, ucuz hisseyi olduğundan büyük gösterir.
-  { key: 'volume', label: 'hl.turnover', short: 'market.volume', Icon: ChartColumn, tone: 'text-muted-foreground', bar: 'bg-muted-foreground/50',
-    of: (s) => (s.volume != null ? s.volume * s.price : null), keep: (v) => v > 0, sort: (a, b) => b - a, show: (v) => `${compact(v)} ₺` },
-]
 
 // Öne çıkanlar: seçili endeksin ilk 5'leri. Çubuk, listenin birincisine göre uzunluktur.
 // xl+ üç sütun; daha darda segmentle tek liste.
@@ -25,8 +15,7 @@ export default function Highlights({ stocks, indexLabel, isSelected, onOpen }) {
   const [active, setActive] = useState('up')
   const lists = useMemo(() => LISTS.map((l) => ({
     ...l,
-    rows: stocks.map((s) => ({ s, v: l.of(s) })).filter((r) => r.v != null && l.keep(r.v))
-      .sort((a, b) => l.sort(a.v, b.v)).slice(0, COUNT),
+    rows: rowsOf(l, stocks, COUNT),
   })), [stocks])
 
   return (
