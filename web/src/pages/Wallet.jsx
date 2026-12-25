@@ -35,8 +35,8 @@ export default function Wallet() {
           <Link to="/trading" className="inline-flex min-h-11 items-center text-ui font-semibold text-primary hover:underline">{t('wallet.goTrade')} →</Link>
         </AccountSummary>
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-          <div className="min-w-0 space-y-4 lg:order-last">
+        <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
+          <div className="min-w-0 space-y-4">
             <DepositForm />
             <FxForm />
           </div>

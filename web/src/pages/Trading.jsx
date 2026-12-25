@@ -66,8 +66,8 @@ export default function Trading() {
           </dl>
         </AccountSummary>
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-          <div ref={formRef} className="min-w-0 lg:sticky lg:top-28 lg:order-last">
+        <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
+          <div ref={formRef} className="min-w-0 lg:sticky lg:top-28">
             <OrderForm {...draft} onChange={setDraft} />
           </div>
           <div className="min-w-0 space-y-4">
