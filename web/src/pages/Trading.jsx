@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { usePositions, useTradeSummary, useWallet } from '@/hooks/queries'
 import { Page } from '@/components/Page'
+import AlertsButton from '@/components/AlertsButton'
 import ChartCard from '@/components/trading/ChartCard'
 import OrderForm from '@/components/trading/OrderForm'
 import OrderList from '@/components/trading/OrderList'
@@ -43,7 +44,7 @@ export default function Trading() {
   }
 
   return (
-    <Page title={t('nav.trading')} meta={t('trade.meta')}>
+    <Page title={t('nav.trading')} meta={t('trade.meta')} actions={<AlertsButton />}>
       <div className="max-w-screen-2xl space-y-4">
         <AccountSummary
           label={t('trade.total')}

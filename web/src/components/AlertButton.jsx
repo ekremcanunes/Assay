@@ -38,7 +38,7 @@ export default function AlertButton({ instrument, iconOnly = false, className })
   )
 }
 
-function AlertModal({ instrument, onClose }) {
+export function AlertModal({ instrument, onClose }) {
   const { t } = useLanguage()
   const [picked, setPicked] = useState(instrument ?? null)
   const [target, setTarget] = useState('')

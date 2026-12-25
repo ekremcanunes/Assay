@@ -5,6 +5,7 @@ import { useMarketOverview, useIndexStocks } from '@/hooks/queries'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Page, PageTab } from '@/components/Page'
+import AlertsButton from '@/components/AlertsButton'
 import StockPanel from '@/components/market/StockPanel'
 import StockDetail from '@/components/market/StockDetail'
 import GoldFxPanel from '@/components/market/GoldFxPanel'
@@ -74,6 +75,7 @@ export default function Market() {
         <>
           <Ticker label="BIST 100" quote={bist100} />
           <Ticker label="USD/TRY" quote={usd} />
+          <AlertsButton />
         </>
       }
       tabs={

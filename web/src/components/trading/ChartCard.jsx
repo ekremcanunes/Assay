@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useInstrument, useMarketOverview, usePriceHistory, useQuote } from '@/hooks/queries'
+import AlertButton from '@/components/AlertButton'
 import PriceChart from '@/components/PriceChart'
 import { Section } from '@/components/Section'
 import { num, pct } from '@/components/market/marketFormat'
@@ -22,7 +23,9 @@ export default function ChartCard({ symbol }) {
   const change = rangeChange(range, price, symbol ? quote?.previousClose : index?.previousClose, history?.previousClose)
 
   return (
-    <Section title={symbol ?? 'BIST 100'} bodyClassName="px-4 pb-4">
+    <Section title={symbol ?? 'BIST 100'} bodyClassName="px-4 pb-4"
+      action={symbol && <AlertButton instrument={{ assetType: 'Stock', market: 'BIST', symbol }} className="h-11 md:h-9" />}
+    >
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <p className="min-w-0 text-ui text-foreground">{symbol ? info?.name : t('trade.chartHint')}</p>
         {price != null && (
