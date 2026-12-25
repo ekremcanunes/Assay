@@ -31,4 +31,16 @@ public class TradingRules(IConfiguration configuration)
     // Emir yalnız kendisinden sonraki piyasa fiyatıyla gerçekleşir; önceki fiyatı bilen avantaj sağlayamaz.
     public bool CanFill(DateTime orderCreatedAt, DateTime fetchedAtUtc) =>
         fetchedAtUtc - PriceDelay >= orderCreatedAt && SessionOpenAt(fetchedAtUtc);
+
+    // CanFill'in ilk kez sağlanabileceği an; seans kapalıyken sonraki açılış + PriceDelay. Resmi tatili bilmez.
+    public DateTime EarliestFillAt(DateTime orderCreatedAt)
+    {
+        var fetchedAt = orderCreatedAt + PriceDelay;
+        if (SessionOpenAt(fetchedAt)) return fetchedAt;
+
+        var market = orderCreatedAt + IstanbulOffset;
+        var opening = market.Date + Opens;
+        while (opening < market || opening.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) opening = opening.AddDays(1);
+        return opening - IstanbulOffset + PriceDelay;
+    }
 }

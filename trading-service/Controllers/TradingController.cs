@@ -125,5 +125,5 @@ public class TradingController(TradingDbContext db, OrderService orders, MarketC
 
     private OrderDto ToDto(Order o) => new(o.Id, o.Symbol, o.Side, o.Quantity, o.Status, o.Reason,
         o.ReservedAmount, o.Price, o.Commission, o.RealizedProfit, o.CreatedAt, o.CompletedAt,
-        o.CreatedAt + rules.PriceDelay);
+        rules.EarliestFillAt(o.CreatedAt));
 }

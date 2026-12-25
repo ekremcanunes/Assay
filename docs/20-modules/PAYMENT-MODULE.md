@@ -103,7 +103,7 @@ Yalnız BIST hissesi ve piyasa emri vardır.
 
 **Satış:** adet emir anında kilitlenir. Emir gerçekleşince `SaleSettled` gider ve para cüzdana girer.
 
-**Fiyat kuralı:** Emir, verildiği andan sonraki fiyatla gerçekleşir. Kaynak fiyat gecikmeli olduğu için emir `Trading:PriceDelayMinutes` (varsayılan 15) dakika bekler. Neden: beklemezse gerçek fiyatı bilen kişi hep kazanır. Seans kapalıyken verilen emir sonraki seansı bekler.
+**Fiyat kuralı:** Emir, verildiği andan sonraki fiyatla gerçekleşir. Kaynak fiyat gecikmeli olduğu için emir `Trading:PriceDelayMinutes` (varsayılan 15) dakika bekler. Neden: beklemezse gerçek fiyatı bilen kişi hep kazanır. Seans kapalıyken verilen emir sonraki seansı bekler; ekrandaki "en erken" zamanı açılış saatine göre hesaplanır.
 
 ## Event'ler
 
