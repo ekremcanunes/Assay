@@ -64,6 +64,7 @@ export const walletApi = {
 export const tradingApi = {
   positions: () => api.get('/api/trading/positions'),
   orders: () => api.get('/api/trading/orders'),
+  summary: () => api.get('/api/trading/summary'),
   preview: (symbol, quantity) => api.get('/api/trading/preview', { params: { symbol, quantity } }),
   place: (data, key) => api.post('/api/trading/orders', data, { headers: { 'Idempotency-Key': key } }),
   cancel: (id) => api.post(`/api/trading/orders/${id}/cancel`),

@@ -14,6 +14,7 @@ export const queryKeys = {
   deposits: ['deposits'],
   positions: ['trade-positions'],
   orders: ['trade-orders'],
+  tradeSummary: ['trade-summary'],
 }
 
 // Sunucu, cevaptaki verinin Redis'teki kalan ömrünü X-Cache-Expires-In header'ında gönderir.
@@ -268,7 +269,7 @@ export const useDeleteAsset = () => useAssetMutation((id) => assetApi.delete(id)
 // --- Sanal cüzdan ve sanal borsa ---
 // Sonuçlar arka planda oluşur (banka, emir eşleştirme); açık iş varken liste kendini tazeler.
 const WALLET_KEYS = [queryKeys.wallet, queryKeys.movements]
-const TRADE_KEYS = [...WALLET_KEYS, queryKeys.positions]
+const TRADE_KEYS = [...WALLET_KEYS, queryKeys.positions, queryKeys.tradeSummary]
 const OPEN_DEPOSITS = ['Pending', 'Processing', 'Review']
 
 // signature değişince (bir işin durumu değişti) verilen sorguları yeniler. Para diğer servise event ile
@@ -290,6 +291,12 @@ const signatureOf = (rows) => rows?.map((r) => `${r.id}:${r.status}`).join()
 
 export function useWallet() {
   return useQuery({ queryKey: queryKeys.wallet, queryFn: () => walletApi.get().then((r) => r.data) })
+}
+
+// Piyasa özetindeki USD/TRY; Piyasa sayfasıyla aynı sorgu, ek istek gitmez.
+export function useUsdRate() {
+  const { data } = useMarketOverview()
+  return data?.strip?.find((q) => q.symbol === 'USD')?.price ?? null
 }
 
 export function useMovements() {
@@ -330,6 +337,11 @@ export function usePositions() {
     queryFn: () => tradingApi.positions().then((r) => r.data),
     refetchInterval: 60_000,
   })
+}
+
+// Gerçekleşen kâr/zarar ve ödenen komisyon toplamı
+export function useTradeSummary() {
+  return useQuery({ queryKey: queryKeys.tradeSummary, queryFn: () => tradingApi.summary().then((r) => r.data) })
 }
 
 export function useOrders() {

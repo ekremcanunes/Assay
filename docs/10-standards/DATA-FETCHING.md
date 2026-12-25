@@ -82,7 +82,7 @@ Sonuç:
 | [`Analytics.jsx`](src/pages/Analytics.jsx) | `useHoldings()` | `['holdings']` | Tür dağılımı pie chart (aynı cache'ten, ekstra istek yok) |
 | [`AddAsset.jsx`](src/pages/AddAsset.jsx) | `useBuyAsset()` + `usePriceOnDate()` | — (mutation) · `['price-on-date', symbol, assetType, date]` (query) | Varlık alımı; sonrası otomatik tazeleme · Tarihe göre fiyat otomatik doldurma |
 | [`Wallet.jsx`](src/pages/Wallet.jsx) | `useWallet` · `useMovements` · `useDeposits` | `['wallet']` · `['wallet-movements']` · `['deposits']` | Bekleyen yükleme varken `deposits` 2 sn'de bir tazelenir; durum değişince cüzdan yenilenir |
-| [`Trading.jsx`](src/pages/Trading.jsx) | `usePositions` · `useOrders` · `useOrderPreview` | `['trade-positions']` · `['trade-orders']` · `['trade-preview', symbol, quantity]` | `orders`: para ayrılırken 2 sn, fiyat beklerken 30 sn; açık emir yoksa tazelenmez |
+| [`Trading.jsx`](src/pages/Trading.jsx) | `usePositions` · `useOrders` · `useTradeSummary` · `useOrderPreview` | `['trade-positions']` · `['trade-orders']` · `['trade-summary']` · `['trade-preview', symbol, quantity]` | `orders`: para ayrılırken 2 sn, fiyat beklerken 30 sn; açık emir yoksa tazelenmez |
 
 **Önemli:** `Assets` ve `Analytics` aynı `['holdings']` key'ini paylaşır → **tek istek**, ikisi de cache'ten beslenir (dedup).
 
