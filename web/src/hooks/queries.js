@@ -364,6 +364,7 @@ export function useOrderPreview(symbol, quantity) {
     queryKey: ['trade-preview', symbol, quantity],
     queryFn: () => tradingApi.preview(symbol, quantity).then((r) => r.data),
     enabled: !!symbol && quantity > 0,
+    refetchInterval: 60_000, // form açıkken fiyat eskimesin
     retry: false,
   })
 }

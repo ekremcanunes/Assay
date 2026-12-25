@@ -119,7 +119,8 @@ export default function FxForm() {
             </div>
           )}
         </div>
-        {tooMuch && <p className="mt-3 text-ui text-destructive">{t('wallet.notEnough')}</p>}
+        {/* Yeri baştan ayrılır: yazarken form oynamaz */}
+        <p className="mt-3 min-h-5 text-ui text-destructive" aria-live="polite">{tooMuch && t('wallet.notEnough')}</p>
         {error && <p role="alert" className="mt-3 text-ui text-destructive">{error}</p>}
 
         {active ? (
