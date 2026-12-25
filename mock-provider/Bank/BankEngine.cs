@@ -22,7 +22,7 @@ public class BankEngine(SettingsStore settings)
                 _charges.Remove(_charges.Values.MinBy(c => c.ReceivedAt)!.Request.MerchantReference);
 
             var s = settings.Current;
-            var code = PlanCode(request.CardToken, s);
+            var code = PlanCode(s);
             var charge = new Charge
             {
                 ChargeId = $"ch_{Guid.NewGuid():N}"[..19],
@@ -74,16 +74,9 @@ public class BankEngine(SettingsStore settings)
         charge.CompletedAt = DateTime.UtcNow;
     }
 
-    // Kart sonucu zorlayabilir; "auto" kartında yüzdeler karar verir. Null: cevapsız.
-    private static string? PlanCode(string card, BankSettings s)
+    // Sonuca ayarlardaki yüzdeler karar verir. Null: cevapsız.
+    private static string? PlanCode(BankSettings s)
     {
-        switch (card)
-        {
-            case "approved": return Approved;
-            case "insufficient_funds": return "51";
-            case "limit_exceeded": return "61";
-            case "silent": return null;
-        }
         var roll = Random.Shared.Next(100);
         if (roll < s.ApprovePercent) return Approved;
         return roll < s.ApprovePercent + s.SilentPercent ? null : DeclineCode(s.DeclineReason);

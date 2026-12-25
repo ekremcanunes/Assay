@@ -12,7 +12,6 @@ public class Payment
     public required string IdempotencyKey { get; set; }
     public decimal Amount { get; set; }
     public required string Currency { get; set; }
-    public required string Card { get; set; }
     public PaymentStatus Status { get; set; }
     public string? ProviderReference { get; set; }
     public string? FailureReason { get; set; }

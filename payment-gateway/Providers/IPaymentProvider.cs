@@ -3,7 +3,7 @@ namespace payment_gateway.Providers;
 // payment-service'in konuştuğu dil. Sağlayıcının kodları ve alan adları bu sınırdan içeri girmez.
 public enum PaymentStatus { Processing, Succeeded, Failed, NotFound }
 
-public record PaymentRequest(Guid PaymentId, decimal Amount, string Currency, string Card);
+public record PaymentRequest(Guid PaymentId, decimal Amount, string Currency);
 
 public record PaymentResult(Guid PaymentId, PaymentStatus Status, string? ProviderReference = null,
     string? FailureReason = null, DateTime? ExpectedAt = null);

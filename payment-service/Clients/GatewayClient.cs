@@ -16,7 +16,7 @@ public class GatewayClient(HttpClient http)
     public async Task<GatewayResult> SubmitAsync(Payment p, CancellationToken ct)
     {
         using var response = await http.PostAsJsonAsync("/internal/payments",
-            new { paymentId = p.Id, amount = p.Amount, currency = p.Currency, card = p.Card }, Json, ct);
+            new { paymentId = p.Id, amount = p.Amount, currency = p.Currency }, Json, ct);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<GatewayResult>(Json, ct))!;
     }

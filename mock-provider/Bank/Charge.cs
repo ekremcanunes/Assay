@@ -2,7 +2,7 @@ namespace mock_provider.Bank;
 
 public enum ChargeStatus { Received, Approved, Declined }
 
-public record ChargeRequest(string MerchantReference, long AmountMinor, string Currency, string CardToken);
+public record ChargeRequest(string MerchantReference, long AmountMinor, string Currency);
 
 // Code: bankacılıkta kullanılan cevap kodları (ISO 8583). 00 onay, 51 yetersiz bakiye, 61 limit, 59 şüpheli işlem.
 public record ChargeView(string ChargeId, string MerchantReference, long AmountMinor, string Currency,

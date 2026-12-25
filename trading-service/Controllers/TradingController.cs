@@ -9,9 +9,12 @@ namespace trading_service.Controllers;
 
 public record OrderRequest(string Symbol, OrderSide Side, int Quantity);
 public record OrderDto(Guid Id, string Symbol, OrderSide Side, int Quantity, OrderStatus Status, string? Reason,
-    decimal ReservedAmount, decimal? Price, decimal? Commission, decimal? RealizedProfit, DateTime CreatedAt, DateTime? CompletedAt);
+    decimal ReservedAmount, decimal? Price, decimal? Commission, decimal? RealizedProfit, DateTime CreatedAt, DateTime? CompletedAt,
+    // Emrin gerçekleşebileceği en erken an; borsa o sırada kapalıysa sonraki seansı bekler.
+    DateTime EarliestFillAt);
 // Price null: fiyat şu an alınamadı.
-public record PositionDto(string Symbol, int Quantity, int LockedQuantity, decimal AverageCost, decimal? Price);
+public record PositionDto(string Symbol, int Quantity, int LockedQuantity, decimal AverageCost, decimal? Price, decimal? PreviousClose);
+public record SummaryDto(decimal RealizedProfit, decimal Commission);
 public record PreviewDto(string Symbol, decimal Price, decimal Commission, decimal ReservedAmount, int PriceDelayMinutes, bool SessionOpen);
 
 [ApiController]
@@ -30,7 +33,15 @@ public class TradingController(TradingDbContext db, OrderService orders, MarketC
         var positions = await db.Positions.AsNoTracking().Where(p => p.UserId == UserId).OrderBy(p => p.Symbol).ToListAsync(ct);
         var prices = await PricesAsync(positions.Select(p => p.Symbol), ct);
         return positions.Select(p => new PositionDto(p.Symbol, p.Quantity, p.LockedQuantity, p.AverageCost,
-            prices.GetValueOrDefault(p.Symbol)?.PriceInTry)).ToList();
+            prices.GetValueOrDefault(p.Symbol)?.PriceInTry, prices.GetValueOrDefault(p.Symbol)?.PreviousClose)).ToList();
+    }
+
+    // Gerçekleşen bütün emirlerin toplamı (emir listesi yalnız son 100 emri döner)
+    [HttpGet("summary")]
+    public async Task<SummaryDto> Summary(CancellationToken ct)
+    {
+        var filled = db.Orders.Where(o => o.UserId == UserId && o.Status == OrderStatus.Filled);
+        return new SummaryDto(await filled.SumAsync(o => o.RealizedProfit ?? 0, ct), await filled.SumAsync(o => o.Commission ?? 0, ct));
     }
 
     [HttpGet("orders")]
@@ -112,6 +123,7 @@ public class TradingController(TradingDbContext db, OrderService orders, MarketC
     private Task<Order?> FindAsync(string key, CancellationToken ct) =>
         db.Orders.AsNoTracking().SingleOrDefaultAsync(o => o.UserId == UserId && o.IdempotencyKey == key, ct);
 
-    private static OrderDto ToDto(Order o) => new(o.Id, o.Symbol, o.Side, o.Quantity, o.Status, o.Reason,
-        o.ReservedAmount, o.Price, o.Commission, o.RealizedProfit, o.CreatedAt, o.CompletedAt);
+    private OrderDto ToDto(Order o) => new(o.Id, o.Symbol, o.Side, o.Quantity, o.Status, o.Reason,
+        o.ReservedAmount, o.Price, o.Commission, o.RealizedProfit, o.CreatedAt, o.CompletedAt,
+        o.CreatedAt + rules.PriceDelay);
 }

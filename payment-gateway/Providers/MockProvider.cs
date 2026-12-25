@@ -21,7 +21,6 @@ public class MockProvider(HttpClient http, IConfiguration configuration) : IPaym
             merchantReference = request.PaymentId.ToString(),
             amountMinor = (long)(request.Amount * 100),
             currency = request.Currency,
-            cardToken = request.Card,
         }, ct), ct);
         return ToResult((await response.Content.ReadFromJsonAsync<Charge>(Json, ct))!);
     }

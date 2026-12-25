@@ -6,8 +6,8 @@ using payment_service.Services;
 
 namespace payment_service.Controllers;
 
-public record DepositRequest(decimal Amount, string Card);
-public record DepositDto(Guid Id, decimal Amount, string Currency, PaymentStatus Status, string? FailureReason,
+public record DepositRequest(decimal Amount);
+public record DepositDto(Guid Id, decimal Amount, string Currency, PaymentStatus Status, string? FailureReason, string? Reference,
     DateTime CreatedAt, DateTime? ExpectedAt, DateTime? CompletedAt);
 
 // Para yükleme. İstek yalnız kaydedilir; sağlayıcıyla PaymentWorker konuşur.
@@ -18,8 +18,6 @@ public class DepositsController(PaymentDbContext db, PaymentSignal signal) : Con
     private const decimal MinAmount = 10;
     private const decimal MaxAmount = 100_000;
     private const int MaxOpen = 5;
-    // Sahte bankanın test kartları. Gerçek kart numarası hiçbir yerde istenmez.
-    private static readonly string[] Cards = ["auto", "approved", "insufficient_funds", "limit_exceeded", "silent"];
 
     private string UserId => HttpContext.Items["UserId"]?.ToString()!;
 
@@ -37,8 +35,6 @@ public class DepositsController(PaymentDbContext db, PaymentSignal signal) : Con
         if (request.Amount is < MinAmount or > MaxAmount || decimal.Round(request.Amount, 2) != request.Amount)
             return BadRequest(ApiErrors.Of("DEPOSIT_AMOUNT", "Amount is out of range",
                 new { min = MinAmount.ToString("0"), max = MaxAmount.ToString("0") }));
-        if (!Cards.Contains(request.Card))
-            return BadRequest(ApiErrors.Of("VALIDATION_ERROR", "Unknown test card"));
 
         if (await FindAsync(key, ct) is { } existing) return Ok(ToDto(existing));
         if (await db.Payments.CountAsync(p => p.UserId == UserId && Payment.Open.Contains(p.Status), ct) >= MaxOpen)
@@ -47,7 +43,7 @@ public class DepositsController(PaymentDbContext db, PaymentSignal signal) : Con
         var payment = new Payment
         {
             Id = Guid.NewGuid(), UserId = UserId, IdempotencyKey = key,
-            Amount = request.Amount, Currency = Ledger.Try, Card = request.Card,
+            Amount = request.Amount, Currency = Ledger.Try,
         };
         db.Payments.Add(payment);
         try
@@ -69,5 +65,5 @@ public class DepositsController(PaymentDbContext db, PaymentSignal signal) : Con
         db.Payments.AsNoTracking().SingleOrDefaultAsync(p => p.UserId == UserId && p.IdempotencyKey == key, ct);
 
     private static DepositDto ToDto(Payment p) =>
-        new(p.Id, p.Amount, p.Currency, p.Status, p.FailureReason, p.CreatedAt, p.ExpectedAt, p.CompletedAt);
+        new(p.Id, p.Amount, p.Currency, p.Status, p.FailureReason, p.ProviderReference, p.CreatedAt, p.ExpectedAt, p.CompletedAt);
 }

@@ -1,6 +1,6 @@
 namespace trading_service.Clients;
 
-public record StockPrice(string Symbol, string Market, decimal PriceInTry, DateTime UpdatedAt);
+public record StockPrice(string Symbol, string Market, decimal PriceInTry, decimal? PreviousClose, DateTime UpdatedAt);
 
 // BIST fiyatları: market-service'in servisler için açtığı uç (oturum istemez).
 public class MarketClient(HttpClient http)
