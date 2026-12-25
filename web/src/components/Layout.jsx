@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
-import { LayoutDashboard, CandlestickChart, Wallet, Menu, PiggyBank, Settings, Star, X } from 'lucide-react'
+import { ArrowLeftRight, CreditCard, LayoutDashboard, CandlestickChart, Wallet, Menu, PiggyBank, Settings, Star, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { APP_NAME } from '@/lib/app'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { AssayMark } from '@/components/AssayMark'
 import { StatusBar } from '@/components/StatusBar'
+import { useSystemStatus } from '@/hooks/queries'
 
 // Canlı sistem tarih/saati (durum şeridi)
 function useClock() {
@@ -94,6 +95,11 @@ export default function Layout() {
   ]
   // Alt çubuk 4 sekmede kalır (MB-03): izleme listesi ve simülatör masaüstünde kenar çubuğunda, mobilde Menü'de.
   const watchItem = { to: '/watchlist', label: t('nav.watchlist'), icon: Star }
+  // Sanal para servisleri her ortamda kurulu değil (PAYMENT-MODULE.md "Sınırlar")
+  const { data: system } = useSystemStatus()
+  const virtualNav = system?.virtualMoney
+    ? [{ to: '/wallet', label: t('nav.wallet'), icon: CreditCard }, { to: '/trading', label: t('nav.trading'), icon: ArrowLeftRight }]
+    : []
   const simItem = { to: '/simulator', label: t('nav.simulator'), icon: PiggyBank }
 
   // Hesap, tema ve dil Ayarlar sayfasında (/account). Kenar çubuğunda yalnız baş harfli tek satır:
@@ -137,6 +143,11 @@ export default function Layout() {
           ))}
           <NavItem {...watchItem} />
           <NavItem {...simItem} />
+
+          {virtualNav.length > 0 && <div className={sectionCls}>{t('nav.sectionVirtual')}</div>}
+          {virtualNav.map((item) => (
+            <NavItem key={item.to} {...item} />
+          ))}
         </nav>
 
         {/* Alt blok: Ayarlar (hesap, tema, dil) */}
@@ -187,6 +198,9 @@ export default function Layout() {
             <div className="flex flex-col gap-0.5" onClick={() => setMenuOpen(false)}>
               <NavItem {...watchItem} className="h-11" />
               <NavItem {...simItem} className="h-11" />
+              {virtualNav.map((item) => (
+                <NavItem key={item.to} {...item} className="h-11" />
+              ))}
               {settingsItem}
             </div>
           </div>

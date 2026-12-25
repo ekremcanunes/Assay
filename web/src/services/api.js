@@ -50,6 +50,25 @@ export const alertApi = {
   remove: (id) => api.delete(`/api/alerts/${id}`),
 }
 
+// Sanal cüzdan (payment-service). key: aynı isteğin iki kez işlenmesini önler (lib/idempotency.js)
+export const walletApi = {
+  get: () => api.get('/api/payments/wallet'),
+  movements: () => api.get('/api/payments/wallet/movements'),
+  deposits: () => api.get('/api/payments/deposits'),
+  deposit: (data, key) => api.post('/api/payments/deposits', data, { headers: { 'Idempotency-Key': key } }),
+  quote: (data) => api.post('/api/payments/fx/quotes', data),
+  acceptQuote: (id) => api.post(`/api/payments/fx/quotes/${id}/accept`),
+}
+
+// Sanal borsa (trading-service)
+export const tradingApi = {
+  positions: () => api.get('/api/trading/positions'),
+  orders: () => api.get('/api/trading/orders'),
+  preview: (symbol, quantity) => api.get('/api/trading/preview', { params: { symbol, quantity } }),
+  place: (data, key) => api.post('/api/trading/orders', data, { headers: { 'Idempotency-Key': key } }),
+  cancel: (id) => api.post(`/api/trading/orders/${id}/cancel`),
+}
+
 export const marketApi = {
   search: (q) => api.get('/api/market/search', { params: { q } }),
   overview: () => api.get('/api/market/overview'),

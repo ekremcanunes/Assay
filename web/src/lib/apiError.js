@@ -9,6 +9,14 @@ const ERROR_KEYS = {
   PRICE_UNAVAILABLE: 'alert.priceUnavailable',
   ALERT_LIMIT: 'alert.limit',
   ALERT_TARGET_REACHED: 'alert.targetReached',
+  DEPOSIT_AMOUNT: 'wallet.errAmount',
+  DEPOSIT_LIMIT: 'wallet.errLimit',
+  RATE_UNAVAILABLE: 'wallet.errRate',
+  QUOTE_EXPIRED: 'wallet.fxExpired',
+  INSUFFICIENT_FUNDS: 'wallet.notEnough',
+  INSUFFICIENT_SHARES: 'trade.notEnoughShares',
+  ORDER_LIMIT: 'trade.errLimit',
+  ORDER_NOT_CANCELLABLE: 'trade.errCancel',
 }
 
 export function apiErrorMessage(err, t) {

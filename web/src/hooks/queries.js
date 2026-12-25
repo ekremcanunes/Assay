@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react'
 import { useQueries, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { alertApi, assetApi, dashboardApi, transactionApi, marketApi, systemApi, watchlistApi } from '@/services/api'
+import { alertApi, assetApi, dashboardApi, transactionApi, marketApi, systemApi, tradingApi, walletApi, watchlistApi } from '@/services/api'
 
 export const queryKeys = {
   holdings: ['holdings'],
@@ -8,6 +9,11 @@ export const queryKeys = {
   dashboard: ['dashboard'],
   transactions: ['transactions'],
   marketOverview: ['market-overview'],
+  wallet: ['wallet'],
+  movements: ['wallet-movements'],
+  deposits: ['deposits'],
+  positions: ['trade-positions'],
+  orders: ['trade-orders'],
 }
 
 // Sunucu, cevaptaki verinin Redis'teki kalan ömrünü X-Cache-Expires-In header'ında gönderir.
@@ -258,3 +264,101 @@ export const useBuyAsset = () => useAssetMutation((data) => assetApi.buy(data))
 export const useSellAsset = () => useAssetMutation(({ id, data }) => assetApi.sell(id, data))
 export const useUpdateAsset = () => useAssetMutation(({ id, data }) => assetApi.update(id, data))
 export const useDeleteAsset = () => useAssetMutation((id) => assetApi.delete(id))
+
+// --- Sanal cüzdan ve sanal borsa ---
+// Sonuçlar arka planda oluşur (banka, emir eşleştirme); açık iş varken liste kendini tazeler.
+const WALLET_KEYS = [queryKeys.wallet, queryKeys.movements]
+const TRADE_KEYS = [...WALLET_KEYS, queryKeys.positions]
+const OPEN_DEPOSITS = ['Pending', 'Processing', 'Review']
+
+// signature değişince (bir işin durumu değişti) verilen sorguları yeniler. Para diğer servise event ile
+// bir iki saniye sonra ulaşır; bu yüzden kısa süre sonra bir kez daha yenilenir.
+function useRefreshOnChange(signature, keys) {
+  const qc = useQueryClient()
+  const previous = useRef(signature)
+  useEffect(() => {
+    const changed = previous.current !== undefined && previous.current !== signature
+    previous.current = signature
+    if (!changed) return
+    const refresh = () => keys.forEach((queryKey) => qc.invalidateQueries({ queryKey }))
+    refresh()
+    const id = setTimeout(refresh, 3000)
+    return () => clearTimeout(id)
+  }, [signature, keys, qc])
+}
+const signatureOf = (rows) => rows?.map((r) => `${r.id}:${r.status}`).join()
+
+export function useWallet() {
+  return useQuery({ queryKey: queryKeys.wallet, queryFn: () => walletApi.get().then((r) => r.data) })
+}
+
+export function useMovements() {
+  return useQuery({ queryKey: queryKeys.movements, queryFn: () => walletApi.movements().then((r) => r.data) })
+}
+
+export function useDeposits() {
+  const query = useQuery({
+    queryKey: queryKeys.deposits,
+    queryFn: () => walletApi.deposits().then((r) => r.data),
+    refetchInterval: (q) => (q.state.data?.some((d) => OPEN_DEPOSITS.includes(d.status)) ? 2000 : false),
+  })
+  useRefreshOnChange(signatureOf(query.data), WALLET_KEYS)
+  return query
+}
+
+export function useCreateDeposit() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ data, key }) => walletApi.deposit(data, key),
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.deposits }),
+  })
+}
+
+export const useCreateQuote = () => useMutation({ mutationFn: (data) => walletApi.quote(data).then((r) => r.data) })
+
+export function useAcceptQuote() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id) => walletApi.acceptQuote(id),
+    onSuccess: () => WALLET_KEYS.forEach((queryKey) => qc.invalidateQueries({ queryKey })),
+  })
+}
+
+export function usePositions() {
+  return useQuery({
+    queryKey: queryKeys.positions,
+    queryFn: () => tradingApi.positions().then((r) => r.data),
+    refetchInterval: 60_000,
+  })
+}
+
+export function useOrders() {
+  const query = useQuery({
+    queryKey: queryKeys.orders,
+    queryFn: () => tradingApi.orders().then((r) => r.data),
+    // Para ayırma saniyeler sürer; fiyat bekleyen emre sunucu 30 saniyede bir bakar.
+    refetchInterval: (q) => {
+      const has = (status) => q.state.data?.some((o) => o.status === status)
+      return has('AwaitingFunds') ? 2000 : has('Open') ? 30_000 : false
+    },
+  })
+  useRefreshOnChange(signatureOf(query.data), TRADE_KEYS)
+  return query
+}
+
+// Emir ekranındaki tahmin (son fiyat, komisyon, ayrılacak para)
+export function useOrderPreview(symbol, quantity) {
+  return useQuery({
+    queryKey: ['trade-preview', symbol, quantity],
+    queryFn: () => tradingApi.preview(symbol, quantity).then((r) => r.data),
+    enabled: !!symbol && quantity > 0,
+    retry: false,
+  })
+}
+
+function useOrderMutation(mutationFn) {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn, onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.orders }) })
+}
+export const usePlaceOrder = () => useOrderMutation(({ data, key }) => tradingApi.place(data, key))
+export const useCancelOrder = () => useOrderMutation((id) => tradingApi.cancel(id))

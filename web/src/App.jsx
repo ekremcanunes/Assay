@@ -12,6 +12,8 @@ import Market from './pages/Market'
 import AssetDetail from './pages/AssetDetail'
 import Watchlist from './pages/Watchlist'
 import Simulator from './pages/Simulator'
+import Wallet from './pages/Wallet'
+import Trading from './pages/Trading'
 import Account from './pages/Account'
 import Toaster from './components/Toaster'
 import Assets from './pages/Assets'
@@ -72,6 +74,8 @@ export default function App() {
               <Route path="/market/:market/:symbol" element={<AssetDetail />} />
               <Route path="/watchlist" element={<Watchlist />} />
               <Route path="/simulator" element={<Simulator />} />
+              <Route path="/wallet" element={<Wallet />} />
+              <Route path="/trading" element={<Trading />} />
               <Route path="/account" element={<Account />} />
               <Route path="/assets" element={<Assets />} />
               <Route path="/assets/buy" element={<AddAsset />} />
