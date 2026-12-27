@@ -22,7 +22,7 @@ Sonraya bırakılan işler. Her madde: sorun, neden önemli, seçenekler, öneri
 
 **Durum.** `/api/system/status` ortamı ve bölgeyi `DEPLOY_ENV` / `DEPLOY_REGION` env'lerinden okur (`docker-compose.yml`, portfolio-service). Local'de `local` ve boş gelir. Sürüm `APP_VERSION=${IMAGE_TAG}` — prod'da zaten commit SHA, ek iş yok.
 
-**Yapılacak.** `deploy/scripts/deploy.sh` compose'u çalıştırmadan önce `DEPLOY_ENV=prod` ve `DEPLOY_REGION=$AWS_REGION` export etsin. Yapılmazsa prod şeridi "local" der (yanlış ama zararsız). Pipeline işi olduğu için `PIPELINE-SECURITY.md` okunarak, öğrenme modunda adım adım.
+**Yapılacak.** `deploy/scripts/deploy.sh` compose'u çalıştırmadan önce `DEPLOY_ENV=prod` ve `DEPLOY_REGION=$AWS_REGION` export etsin. Yapılmazsa Ayarlar'daki sistem kartı prod'da "local" der (yanlış ama zararsız). Pipeline işi olduğu için `PIPELINE-SECURITY.md` okunarak, öğrenme modunda adım adım.
 
 **Not — seans tatilleri.** BIST açık/kapalı Yahoo'nun `currentTradingPeriod` alanından türetiliyor; hafta sonunu doğru yakaladığı görüldü (2026-10-31). Resmî tatil gününde nasıl davrandığı henüz doğrulanmadı — ilk tatilde kontrol edilmeli, yanlışsa tatil takvimi eklenir.
 
@@ -108,7 +108,7 @@ Sonraya bırakılan işler. Her madde: sorun, neden önemli, seçenekler, öneri
 
 *Eklendi: 2026-10-17 · Bağlam: mobil dönüşüm Faz 1*
 
-**Sorun.** Analiz sayfası menülerden kaldırıldı; `/analytics` adresi Özet'e yönleniyor. `Analytics.jsx` kodda duruyor.
+**Sorun.** Analiz sayfası menülerden kaldırıldı; `/analytics` adresi Özet'e yönleniyor. Eski sayfa kodu silindi (git geçmişinde duruyor).
 
 **Öneri.** Mobil önce, kart diliyle yeniden tasarlanır; hazır olunca yönlendirme kalkar ve menüye döner.
 
@@ -121,23 +121,6 @@ Sonraya bırakılan işler. Her madde: sorun, neden önemli, seçenekler, öneri
 **Sorun.** Playwright'ın Windows WebKit'i değişken fontun kalınlık eksenini uygulamıyor (Arial/Georgia kalın, değişken font 700 ince). Kod doğru: `@fontsource-variable/ibm-plex-sans`, `font-weight: 100 700`. Gözlem Inter zamanında yapıldı; Plex de değişken font olduğu için aynı soru geçerli.
 
 **Öneri.** AWS deploy'undan sonra gerçek iPhone Safari'de başlıkların kalın göründüğü kontrol edilir. İnce görünürse statik ağırlık dosyaları (`@fontsource/ibm-plex-sans` 400/600/700) yedek olarak eklenir.
-
----
-
-## Grafik segment düğmeleri 44px dokunma alanının altında
-
-*Eklendi: 2026-12-13 · Bağlam: varlık sayfası grafik türü anahtarı (design-saver denetimi, `MB-05`)*
-
-**Sorun.** [`PriceChart`](../../web/src/components/PriceChart.jsx)'teki aralık düğmeleri (1G…5Y) ve alan/mum anahtarı yaklaşık 30×22px. `MB-05` en az 44px ister. Aralık düğmeleri bu boyutta önceden vardı; anahtar onlarla aynı yapıldı.
-
-**Neden önemli.** Mobilde parmakla yanlış dilime basılır; özellikle 1G/1H yan yana.
-
-**Seçenekler.**
-
-- Mobilde (`md` altı) iki segmentte de dilime `min-h-11` ver; masaüstü aynı kalır. Grafik üstü satır yükselir.
-- `MB-05`'e "segment dilimi" istisnası yaz. Sorun çözülmez, yalnız kayda geçer.
-
-**Öneri.** İlk seçenek. Dar Piyasa panelinde iki segment tek satıra sığmazsa anahtar alt satıra kayar; bu kabul edilebilir.
 
 ---
 
@@ -156,17 +139,6 @@ Sonraya bırakılan işler. Her madde: sorun, neden önemli, seçenekler, öneri
 *Eklendi: 2026-10-17 · Bağlam: mobil dönüşüm Faz 1*
 
 - **Sahip olunan varlıkta "Al":** portföydeki bir varlığın panelinde yalnız "Sat" var. "Al" (daha fazla al) eklenirse o varlık seçili Al sayfası açılır (`buyPath` hazır).
-- **Yüzde biçimi tek tip değil:** büyük kartlarda "−%2,89" (`formatPct`), Borsa listesinde ve endeks satırında "−2.86%". Öneri: hepsi `formatPct`.
-
----
-
-## Kullanılmayan çeviri anahtarları
-
-*Eklendi: 2026-10-17 · Bağlam: mobil dönüşüm Faz 1–2*
-
-**Sorun.** Silinen/yeniden yazılan sayfalardan (`GoldFx`, eski `Market`, eski takvim, eski landing menüsü) `LanguageContext.jsx`'te kullanılmayan anahtarlar kaldı.
-
-**Öneri.** Anahtarlar `t('…')` kullanımlarıyla karşılaştırılıp liste çıkarılır; silmeden önce kullanıcıya gösterilir.
 
 ---
 

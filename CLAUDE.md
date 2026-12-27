@@ -13,7 +13,7 @@
 - `docs/20-modules/` — modül tasarımları (`GOLD-MODULE.md` — altın modülü; `PAYMENT-MODULE.md` — ödeme, cüzdan ve sanal borsa; `SCREENS.md` — ekran içeriği ve davranışı, taslak).
 - `docs/30-operations/` — operasyon (`COMMANDS.md` — Docker, Redis, Kratos, psql, EF Core, hata ayıklama sırası).
 - `docs/40-learning/` — öğrenme notları (bağlayıcı değil).
-- `docs/50-planning/` — planlama (`BACKLOG.md` — sonraya bırakılan işler ve seçenekleri; `PLATFORM-ROADMAP.md` — vizyon, ilkeler ve aşama sırası, **yeni iş seçmeden önce oku**).
+- `docs/50-planning/` — planlama (`BACKLOG.md` — sonraya bırakılan işler ve seçenekleri; `PLATFORM-ROADMAP.md` — vizyon, ilkeler ve aşama sırası, **yeni iş seçmeden önce oku**; `UI-REVIEW.md` — ön yüz inceleme bulguları ve uygulama durumu).
 - `docs/60-design/` — tasarım girdileri, tek klasör (ad öneki `mobil-` / `web-`): kullanıcının verdiği mockup ve UI aracı çıktıları. Bağlayıcı standart yine `DESIGN.md`.
 - `docs/superpowers/` — geçmiş plan/spec/verification arşivi (tarihsel kayıt; içindeki eski dosya yolları güncel olmayabilir).
 - Yeni doküman → `docs/` altında kategorisine uygun klasöre; `docs/README.md` indeksi de güncellenir. Kök dizine veya servis klasörlerine doküman konmaz.

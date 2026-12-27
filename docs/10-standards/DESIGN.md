@@ -23,6 +23,8 @@ Bir değişikliği denetlerken tüm dosyayı okuma. Diff'teki işarete göre yal
 | `HR` | Hareket | §9 | `transition`, `animate-`, `@keyframes`, `viewTransition` |
 | `MB` | Mobil | §10 | `md:`, `fixed`, `createPortal`, `h-*`, `min-h-*`, `px-*` |
 | `VR` | Veri dürüstlüğü | §11 | yeni veri alanı, grafik, demo veya canlandırma |
+| `SB` | Sayı, tarih ve ad biçimi | §12 | `Intl.`, `toFixed`, `toLocale*`, `₺`, `%`, `lib/format`, `lib/date`, `LanguageContext` |
+| `DZ` | Düzen ve boşluk | §13 | `p-*`, `gap-*`, `space-y-*`, `grid-cols-*`, `max-w-*` |
 
 "Açık konular" bölümünü her denetimde oku. Oradaki konular ihlal sayılmaz.
 
@@ -70,7 +72,8 @@ Bir değişikliği denetlerken tüm dosyayı okuma. Diff'teki işarete göre yal
 | `popover` | `#FFFFFF` | `#162138` | açılır katman, detay paneli |
 | `secondary` / `muted` / `accent` | `#F1F4F8` | `#1A2236` | segment oluğu, hover, ikincil yüzey |
 | `border` | `#ECEEF2` | `#232B3D` | hairline |
-| `input` | `#CBD5E1` | `#2E3850` | hover kenarı, sheet tutamağı |
+| `input` | `#CBD5E1` | `#2E3850` | kart hover kenarı, sheet tutamağı |
+| `field` | `#7E8EA5` | `#5E6E8D` | form alanı kenarı (hairline alanda 1.2:1 kalır, WCAG 3:1 ister) |
 | `foreground` | `#0F172A` | `#E2E8F0` | birincil metin |
 | `muted-foreground` | `#475569` | `#94A3B8` | ikincil metin, etiket |
 | `veil` | slate `%40` | siyah `%40` | perde |
@@ -118,7 +121,7 @@ Erişim: [`lib/assetColors.js`](../../web/src/lib/assetColors.js) → `catOf(typ
 - `RN-10` Fiyat grafiğinde mum gövdesini `0.85` opaklıkla çiz. Fitil ve kenar tam renk. Hacim çubuğunu `muted-foreground` ile `0.25` opaklıkla çiz. Neden: hacim yön bildirmez, fiyat serisiyle yarışmamalı. Bkz. [`PriceChart`](../../web/src/components/PriceChart.jsx).
 - `RN-11` Giriş görselindeki ([`AuthVisualScene`](../../web/src/components/AuthVisualScene.jsx)) mumlar veri değildir. Açık temada yükselen `primary`, düşen `input` ile çiz. Koyu temada `up` / `down` kullan.
 - `RN-12` Giriş görselinin önüne kart veya katman koyma.
-- `RN-13` Fiyat grafiğinde alan serisini varlığın kategori rengiyle çiz (`RN-08`). Çizgi tam renk, dolgu `0.22` opaklık. Neden: alan serisi yön bildirmez, varlık türünü gösterir.
+- `RN-13` Fiyat grafiğinde ve mini grafikte alan serisini varlığın kategori rengiyle çiz (`RN-08`). BIST 100 ve diğer endeksler `cat-index` alır. İstisna: Hisse kategori kartı ve sayfası kendi kategori rengini kullanır. Çizgi tam renk, dolgu `0.22` opaklık. Neden: alan serisi yön bildirmez, varlık türünü gösterir.
 
 ---
 
@@ -179,7 +182,7 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 | Öğe | Sınıf | px |
 |-----|-------|----|
 | delta rozeti, küçük etiket | `rounded-sm` | 6 |
-| checkbox | `rounded-md` | 8 |
+| checkbox, takvim günü | `rounded-md` | 8 |
 | buton, form alanı, segment oluğu | `rounded-[10px]` | 10 |
 | segment dilimi, ikon kutusu, küçük buton (`size="sm"`) | `rounded-lg` | 12 |
 | kart, panel, liste kutusu | `rounded-xl` | 12 |
@@ -228,22 +231,22 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 
 - `BL-01` Onay modalındaki son silme adımında dolu `bg-destructive` kullan.
 - `BL-02` Form ana eyleminde 48px yükseklik (`h-12`) kullan.
-- `BL-03` Sayfa başlığındaki eylemde `PrimaryAction` / `GhostAction` kullan ([`Page`](../../web/src/components/Page.jsx), 36px).
+- `BL-03` Sayfa başlığındaki eylemde `PrimaryAction` / `GhostAction` kullan ([`Page`](../../web/src/components/Page.jsx); mobilde 44px, md+ 36px).
 
 ### Alan
 
-- `BL-04` Alanda `bg-card border border-border rounded-[10px] h-12 text-body` kullan.
-- `BL-05` Hover'da `border-input`, odakta `border-primary` kullan. Alanda odak halkası veya dış parlama kullanma.
-- `BL-06` Etiketi alanın üstüne `.label` ile koy.
+- `BL-04` Alanda `bg-card border border-field rounded-[10px] h-12 text-body` kullan. İstisna: tablo üstündeki arama `h-11 md:h-10 text-ui`.
+- `BL-05` Hover'da `border-muted-foreground`, odakta `border-primary` kullan. Alanda odak halkası veya dış parlama kullanma.
+- `BL-06` Etiketi alanın üstüne `.label` ile koy. Etiket ile alan arası 8px (`mb-2` veya `space-y-2`).
 - `BL-07` Her alana `autoComplete` ve `inputMode` ver.
 - `BL-08` Auth alanlarında [`lib/authStyles.js`](../../web/src/lib/authStyles.js) kullan (mobilde 52px).
 - `BL-09` Checkbox: 20px, `rounded-md`, seçiliyken dolu `bg-primary`.
 
 ### Segment ve hap
 
-- `BL-10` Segment oluğu: `bg-secondary p-1 rounded-[10px]`.
+- `BL-10` Segment için yalnız [`Segment`](../../web/src/components/Segment.jsx) kullan; elle yazma. Dilim mobilde 44px, md+ 32px. Oluk: `bg-secondary p-1 rounded-[10px]`.
 - `BL-11` Aktif dilim: `border-border bg-card shadow-card font-bold`. Pasif dilim: `border-transparent text-muted-foreground`.
-- `BL-12` Hap: `rounded-full border`. Seçili hap: `AK-02`.
+- `BL-12` Hap için yalnız [`Pill`](../../web/src/components/ui/pill.jsx) kullan. `sm`: hazır tutar ve oran. `md`: varlık, döviz, para birimi. Seçili hap: `AK-02`.
 - `BL-24` Kart seçici (az seçenek, açıklama gerekiyorsa; ör. Alım türü): `rounded-xl border p-3`, kategori tonunda ikon kutusu + ad + `text-micro` ipucu. Seçili kart: `border-primary/30 bg-primary/10`, ad `text-primary`. Kategori rengi yalnız ikonda.
 
 ### Kart ve liste
@@ -251,13 +254,16 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 - `BL-13` Kart: `rounded-xl border border-border bg-card shadow-card`. Başlıklı blokta [`Section`](../../web/src/components/Section.jsx) kullan.
 - `BL-14` Kartın içine kart koyma.
 - `BL-15` KPI sırası: `.label` → değer (`text-title` veya `text-figure`, `.tabular`, `font-bold`) → rozet.
-- `BL-16` Liste satırı en az 44px olsun. Solda `rounded-lg` monogram kutusu (`catOf().tint` + `catOf().text`) koy.
+- `BL-16` Liste satırı en az 44px olsun. Solda sembol kutusu koy (`BL-33`).
+- `BL-32` Değişim rozeti için yalnız [`DeltaChip`](../../web/src/components/DeltaChip.jsx) kullan. `sm`: liste satırı ve küçük kart. `md`: büyük fiyatın yanı.
+- `BL-33` Sembol kutusu için yalnız [`SymbolBadge`](../../web/src/components/SymbolBadge.jsx) kullan. `sm` (32px): tablo ve açılır liste. `md` (40px): liste, başlık, pencere.
+- `BL-34` Tabloda [`lib/tableStyles.js`](../../web/src/lib/tableStyles.js) sınıflarını kullan (`headRowCls`, `thCls`, `tdCls`). Tablo kartın kenarına kadar uzanır; ilk ve son hücre kart başlığıyla hizalıdır. Kaydırılan dar tablo kendi hücre boşluğunu yazar.
 - `BL-17` Dağılım çubuğu: 6px yükseklik, `rounded-full`, dilim rengi `catOf().dot`, altında lejant.
 
 ### Sayfa ve katman
 
 - `BL-18` Her panel sayfasını [`Page`](../../web/src/components/Page.jsx) ile yaz. Ayrı `<h1>` yazma.
-- `BL-19` Modal için [`ui/modal`](../../web/src/components/ui/modal.jsx) kullan. `window.confirm` kullanma.
+- `BL-19` Modal için [`ui/modal`](../../web/src/components/ui/modal.jsx) kullan. `window.confirm` kullanma. Silme penceresinin başlığı varlığın adını yazar ("GARAN silinsin mi?").
 - `BL-20` Liste içinden hızlı bakış için [`AssetDrawer`](../../web/src/components/AssetDrawer.jsx) kullan. Varlığın tam sayfası [`AssetDetail`](../../web/src/pages/AssetDetail.jsx) (`/market/:market/:symbol`); drawer ve panel ona bağlantı verir.
 - `BL-21` Tam ekran yükleme için [`PageLoader`](../../web/src/components/PageLoader.jsx) kullan. Metni yalnız `sr-only` yaz.
 - `BL-22` Kenar çubuğunda aktif öğe: `.nav-active text-primary`. Koyu temada `.nav-active` yazıyı `foreground`, ikonu `primary` yapar (`index.css`). Neden: kobalt yazı `secondary` zeminde 4.3:1 kalır.
@@ -266,7 +272,7 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 - `BL-26` Hata mesajını `apiErrorMessage(err, t)` ile üret. Form içi hata alanda kalır; formsuz eylemin (ör. izleme yıldızı) hatası `toast.error` ile gösterilir.
 - `BL-27` İstek süren düğmede ikonun yerine `Loader2` + `animate-spin motion-reduce:animate-none` göster ve düğmeyi `disabled` yap.
 - `BL-28` Sayfa içinde kendi kaydırması olan sabit panel/drawer `.scroll-quiet` alır: çubuk yalnız imleç üstündeyken görünür. Genel kaydırma çubuğu `index.css`'te ince ve `--input` renginde.
-- `BL-29` Hesap, tema ve dil ayarları yalnız Ayarlar sayfasında ([`Account`](../../web/src/pages/Account.jsx), `/account`). Kenar çubuğu ve mobil Menü yalnız "Ayarlar" satırını gösterir; e-posta orada yazılmaz.
+- `BL-29` Hesap, tema, dil ve sistem bilgisi (ortam, sürüm, API süresi) yalnız Ayarlar sayfasında ([`Account`](../../web/src/pages/Account.jsx), `/account`). Kenar çubuğu ve mobil Menü yalnız "Ayarlar" satırını gösterir; e-posta orada yazılmaz.
 - `BL-30` Kesilen (`truncate`) metnin tamamını göstermek için [`ui/tooltip`](../../web/src/components/ui/tooltip.jsx) kullan. Bunun için `title` özniteliği kullanma. Görünüm: `bg-popover`, `border-border`, `shadow-float`, `rounded-lg`, `text-ui`; 300ms gecikme. İpucuna eylem veya bağlantı koyma.
   - Bir rakamın neye göre hesaplandığını açıklamak için de `ui/tooltip` kullanılabilir (ör. değişim çipinde taban kapanış). Koşul: rakamın yanında görünür bir etiket olur ("Bugün", "1 ay"). Neden: dokunmatik ekranda ipucu açılmaz; anlam yalnız ipucunda kalmamalı. Tetikleyici `tabIndex={0}` ve `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring` alır; klavyeyle de açılır ve odak görünür.
 - `BL-31` Bir sayfada aynı işi yapan tek düğme olsun. Alarmın yeri sayfa başlığıdır: listeli sayfada (İzleme listesi, Piyasa, Sanal borsa) [`AlertsButton`](../../web/src/components/AlertsButton.jsx), varlık sayfasında [`AlertButton`](../../web/src/components/AlertButton.jsx) (mobilde alt çubukta). Karta veya panele ikinci alarm düğmesi koyma; seçili varlığı `AlertsButton`'a `symbol` ile ver. Liste satırındaki eylem (ör. izleme yıldızı, Al/Sat) tekrar sayılmaz.
@@ -295,10 +301,10 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 
 - `MB-01` Önce mobil yaz. Sınır `md`: altı telefon, üstü masaüstü.
 - `MB-02` İki ayrı düzen gerekirse `md:hidden` / `hidden md:block` kullan.
-- `MB-03` Alt gezinme çubuğu: `min-h-16` (64px), 4 sekme (Özet, Portföy, Piyasa, Menü), `env(safe-area-inset-bottom)` payı.
+- `MB-03` Alt gezinme çubuğu: `min-h-16` (64px), 4 sekme (Genel bakış, Portföy, Piyasalar, Menü). Sekmesi olmayan sayfada Menü seçili görünür;, `env(safe-area-inset-bottom)` payı.
 - `MB-04` Sayfa kenar boşluğu: mobilde `px-4` (16px), md+ `px-8` (32px).
 - `MB-05` Dokunma alanı en az 44px olsun.
-- `MB-06` Ana eylemi (Alımı kaydet, Giriş yap, Hesap oluştur) altta sabit tut. Buton yaptığı işi fiille söyler ("Alımı kaydet", "Portföyüme ekle"); adet/birim sayısı butona değil özet karta yazılır.
+- `MB-06` Ana eylemi (Alımı kaydet, Giriş yap, Hesap oluştur) altta sabit tut. Buton yaptığı işi fiille söyler ("Alımı kaydet", "Satışı kaydet"); adet/birim sayısı butona değil özet karta yazılır.
 - `MB-07` Açılır katmanı `createPortal` ile sayfa köküne çiz. Neden: `transform` taşıyan ata `fixed` öğeyi yanlış konumlar.
 - `MB-08` Açılır katman açıkken arka sayfayı kaydırma. Odağı katmana taşı.
 - `MB-09` Sheet tutamağı: 36×4px, `bg-input`.
@@ -316,14 +322,73 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 
 ---
 
+## §12 Sayı, tarih ve ad
+
+Sayı biçimi arayüz dilinden bağımsızdır: İngilizcede de Türkçe biçim yazılır. Neden: sayı alanları da Türkçe biçimle çalışır.
+
+- `SB-01` Ekrandaki sayıyı yalnız [`lib/format.js`](../../web/src/lib/format.js) ile yaz. Bileşende `Intl.NumberFormat` veya `toFixed` ile metin üretme.
+
+| İş | Fonksiyon | Örnek |
+|----|-----------|-------|
+| tutar | `formatMoney` | `₺138,80`, `$121,60` |
+| kâr/zarar, fark | `formatSignedMoney` | `+₺12,00`, `−₺3,50` |
+| fiyat aralığı | `formatMoneyRange` | `₺137,20 – 141,90` |
+| dar yerde tutar | `compactMoney` | `₺1,2 Mn` |
+| değişim | `formatPct` | `+%27,99`, `−%0,82` |
+| pay, oran | `formatShare` | `%62` |
+| adet, gram | `formatQuantity` | `1,0451` |
+| endeks, sade sayı | `num` | `11.073,51` |
+| adet hacmi | `compact` | `74,1 Mn` |
+| işlem hacmi | `compactAmount` | `₺10,1 Mr` |
+
+- `SB-02` Para ve yüzde simgesini sayının önüne yaz.
+- `SB-03` Değer yoksa `—` yaz. Sıfır yazma.
+- `SB-04` Portföy değerini TL yaz. Varlık dolarla alındıysa dolar karşılığını altına küçük yaz. Neden: satırlar toplamı tutmalı. İstisna: Genel bakış tablosu yalnız TL yazar; Düzenle ve Sat penceresi alış para biriminde hesaplar, etiket bunu söyler ("Güncel değer (USD)").
+- `SB-05` Aynı dönemin değişimini tek yerden hesapla: [`rangeChange`](../../web/src/components/market/rangeChange.js).
+- `SB-06` Tarihi yalnız [`lib/date.js`](../../web/src/lib/date.js) → `formatDate(değer, dil, stil)` ile yaz.
+
+| Stil | Örnek | Yer |
+|------|-------|-----|
+| `short` | 25 Ara | dar liste |
+| `medium` | 25 Ara 2026 | tablo, liste |
+| `long` | 25 Aralık 2026 | form, takvim, cümle |
+| `month` | Aralık 2026 | aylık veri |
+| `monthShort` | Ara | aylık tablo başlığı |
+| `weekday` | 25 Aralık Cuma | güne göre gruplu liste |
+| `time` | 14:05 | gün başlığı altındaki satır |
+| `dateTime` | 25 Ara 14:05 | olay zamanı |
+
+- `SB-07` Başlık, düğme ve etikette yalnız ilk harfi büyük yaz ("Güncel değer"). Özel ad ve `.label` hariç.
+- `SB-08` Bir kavrama tek ad ver:
+
+| Kavram | Ad |
+|--------|----|
+| portföye kayıt | "Alım ekle"; formun gönder düğmesi "Alımı kaydet" |
+| sanal emir | "Al", "Sat" |
+| kazanç veya kayıp | "Kâr/zarar" |
+| takip listesi | "İzleme listesi" |
+| piyasa sayfası | "Piyasalar" |
+| elde tutulan miktar | hissede "Adet", altında "Gram", dövizde ve karışık listede "Miktar" |
+
+---
+
+## §13 Düzen ve boşluk
+
+- `DZ-01` Kart iç boşluğu 16px (`p-4`, `px-4`). md+ ekranda büyütme. Landing ve giriş ekranları hariç.
+- `DZ-02` Kartlar, sütunlar ve bloklar arası 16px (`gap-4`, `space-y-4`).
+- `DZ-03` Yan sütun 360px. İstisna: alım formu 448px.
+- `DZ-04` Sayfa genişliğini [`Page`](../../web/src/components/Page.jsx) verir (en çok 1536px). Sayfada ayrı `max-w-*` yazma. İstisna: metin ve tek kutulu hata ekranı.
+- `DZ-05` Her sayfaya `meta` satırı ver. Neden: başlık yüksekliği sayfadan sayfaya değişmez.
+
+---
+
 ## Açık konular
 
 Kod tek bir değere bağlı değil. Karar verilince kurala dönüşür.
 
-- Kart iç boşluğu: kodda `p-4`, `p-5`, `p-4 md:p-5` karışık.
 - Ağırlık role bağlı değil. §4 tablosu izinli değerleri verir, hangi rolde hangisi yazmaz.
 - `rounded-[10px]` için token yok; her yerde elle yazılıyor.
 - `font-mono` ve `font-display` Plus Jakarta Sans'a bağlı. Ad yanıltıcı; [`authStyles.js`](../../web/src/lib/authStyles.js) alanda `font-mono` kullanıyor.
 - `rounded-lg` (12px) ile `rounded-xl` (12px) aynı değeri veriyor.
 - [`index.css`](../../web/src/index.css) `--radius` yorumu "8 — buton, alan" diyor; butonlar 10px.
-- İkon düğmeleri etiketi `title` ile gösteriyor (HoldingsList, AssetDrawer, ThemeSwitch, WatchButton, WatchlistPanel). `ui/tooltip`'e geçip geçmeyecekleri karar verilmedi.
+- İkon düğmeleri etiketi `title` ile gösteriyor (HoldingsList, AssetDrawer, `Segment` `iconOnly`, WatchButton, WatchlistPanel). `ui/tooltip`'e geçip geçmeyecekleri karar verilmedi.
