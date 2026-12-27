@@ -1,4 +1,5 @@
 import { toDateString } from './date.js'
+import { num } from './format.js'
 
 // Ay içi göreli 5 kademe: o ayın en ucuzu 0, en pahalısı 4.
 export function heatTier(value, monthValues) {
@@ -13,13 +14,12 @@ export function heatTier(value, monthValues) {
 // ki günler arası fark okunsun (gram altın "6.398"); üstü bin/milyon kısaltılır.
 export function shortPrice(v) {
   if (v == null) return ''
-  const fmt = (n, d) => n.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d })
-  if (v >= 1_000_000) return fmt(v / 1_000_000, 1) + 'M'
-  if (v >= 100_000) return fmt(v / 1000, 0) + 'B'
-  if (v >= 10_000) return fmt(v / 1000, 1) + 'B'
-  if (v >= 100) return fmt(v, 0)
-  if (v >= 10) return fmt(v, 1)
-  return fmt(v, 2)
+  if (v >= 1_000_000) return num(v / 1_000_000, 1) + 'M'
+  if (v >= 100_000) return num(v / 1000, 0) + 'B'
+  if (v >= 10_000) return num(v / 1000, 1) + 'B'
+  if (v >= 100) return num(v, 0)
+  if (v >= 10) return num(v, 1)
+  return num(v, 2)
 }
 
 // Günlük mumlar → yerel gün anahtarı. Mum zamanı Unix saniye (borsa açılışı);

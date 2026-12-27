@@ -9,6 +9,9 @@ import { TECH, DEFAULT_TECH } from '../lib/stack'
 import { useAuth } from '../contexts/AuthContext'
 import { TechBrief, TechPlace } from '../components/landing/TechBrief'
 import { catOf } from '../lib/assetColors'
+import { formatPct } from '../lib/format'
+import { DeltaChip } from '../components/DeltaChip'
+import { SymbolBadge } from '../components/SymbolBadge'
 import { cn } from '../lib/utils'
 import { AssayMark } from '../components/AssayMark'
 import { ThemeSwitch } from '../components/ThemeSwitch'
@@ -113,15 +116,13 @@ function Feature({ id, title, body, rows, chips, visual, flip }) {
 
 /* ---------- örnek görseller ---------- */
 
-const pctText = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2).replace('.', ',')}%`
-
 function PortfolioSample({ className }) {
   const parts = [['Stock', 'Hisse', 62], ['Gold', 'Altın', 25], ['Cash', 'Nakit', 13]]
   return (
     <Sample className={className}>
       <Eyebrow>Toplam değer</Eyebrow>
-      <div className="tabular mt-1 text-title font-bold text-foreground">248.350 ₺</div>
-      <span className="chip-up tabular mt-2 inline-block rounded-sm px-1.5 text-micro font-semibold">+1,24% bugün</span>
+      <div className="tabular mt-1 text-title font-bold text-foreground">₺248.350</div>
+      <DeltaChip value={1.24} className="mt-2">{formatPct(1.24)} bugün</DeltaChip>
       <div className="mt-6 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-secondary">
         {parts.map(([k, , p]) => <div key={k} className={catOf(k).dot} style={{ width: `${p}%` }} />)}
       </div>
@@ -201,23 +202,23 @@ function HeroAssemble() {
 
 function HoldingsSample() {
   const rows = [
-    ['Stock', 'TH', 'THYAO', '120 adet · ort. 284,10 ₺', '38.430 ₺', 12.72],
-    ['Gold', 'AU', 'Gram altın', '15 gr · ort. 5.910 ₺', '93.640 ₺', 5.63],
-    ['Cash', 'US', 'Dolar', '1.000 $ · ort. 41,20 ₺', '50.300 ₺', 22.09],
+    ['Stock', 'THYAO', 'THYAO', '120 adet · ort. ₺284,10', '₺38.430', 12.72],
+    ['Gold', 'XAU', 'Gram altın', '15 gram · ort. ₺5.910', '₺93.640', 5.63],
+    ['Cash', 'USD', 'Dolar', '$1.000 · ort. ₺41,20', '₺50.300', 22.09],
   ]
   return (
     <Sample>
       <ul className="divide-y divide-border">
-        {rows.map(([type, mono, name, sub, value, pl]) => (
+        {rows.map(([type, symbol, name, sub, value, pl]) => (
           <li key={name} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-            <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg text-micro font-bold', catOf(type).tint, catOf(type).text)}>{mono}</span>
+            <SymbolBadge symbol={symbol} assetType={type} />
             <span className="min-w-0 flex-1">
               <span className="block text-ui font-semibold text-foreground">{name}</span>
               <span className="tabular block truncate text-micro text-muted-foreground">{sub}</span>
             </span>
             <span className="text-right">
               <span className="tabular block text-ui font-semibold text-foreground">{value}</span>
-              <span className={cn('tabular text-micro font-semibold', pl >= 0 ? 'text-up' : 'text-down')}>{pctText(pl)}</span>
+              <span className={cn('tabular text-micro font-semibold', pl >= 0 ? 'text-up' : 'text-down')}>{formatPct(pl)}</span>
             </span>
           </li>
         ))}
@@ -237,14 +238,14 @@ function MarketSample() {
       <ul className="mt-3 divide-y divide-border">
         {rows.map(([s, n, p, c]) => (
           <li key={s} className="flex items-center gap-3 py-3">
-            <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg text-micro font-bold', catOf('Stock').tint, catOf('Stock').text)}>{s.slice(0, 2)}</span>
+            <SymbolBadge symbol={s} />
             <span className="min-w-0 flex-1">
               <span className="block text-ui font-semibold text-foreground">{s}</span>
               <span className="block truncate text-micro text-foreground">{n}</span>
             </span>
             <span className="text-right">
-              <span className="tabular block text-ui font-semibold text-foreground">{p} ₺</span>
-              <span className={cn('tabular inline-block rounded-sm px-1.5 text-micro font-semibold', c >= 0 ? 'chip-up' : 'chip-down')}>{pctText(c)}</span>
+              <span className="tabular block text-ui font-semibold text-foreground">₺{p}</span>
+              <DeltaChip value={c} className="mt-0.5" />
             </span>
           </li>
         ))}
@@ -254,7 +255,7 @@ function MarketSample() {
 }
 
 function WatchSample() {
-  const rows = [['FROTO', '73,15', '73,75', 0.82], ['SAHOL', '87,30', '85,20', -2.41], ['ISCTR', '13,29', '13,55', 1.96]]
+  const rows = [['FROTO', '₺73,15', '₺73,75', 0.82], ['SAHOL', '₺87,30', '₺85,20', -2.41], ['ISCTR', '₺13,29', '₺13,55', 1.96]]
   return (
     <Sample>
       <div className="grid grid-cols-[1fr_auto_auto] gap-x-6 border-b border-border pb-2">
@@ -268,7 +269,7 @@ function WatchSample() {
             <Star className="h-3.5 w-3.5 fill-current text-primary" aria-hidden="true" />{s}
           </span>
           <span className="tabular text-right text-ui text-muted-foreground">{a} → <span className="text-foreground">{n}</span></span>
-          <span className={cn('tabular w-16 text-right text-ui font-semibold', c >= 0 ? 'text-up' : 'text-down')}>{pctText(c)}</span>
+          <span className={cn('tabular w-16 text-right text-ui font-semibold', c >= 0 ? 'text-up' : 'text-down')}>{formatPct(c)}</span>
         </div>
       ))}
     </Sample>

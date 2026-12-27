@@ -4,17 +4,17 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useSellAsset, useUpdateAsset } from '@/hooks/queries'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
+import { Pill } from '@/components/ui/pill'
+import { SymbolBadge } from '@/components/SymbolBadge'
 import { MoneyInput } from '@/components/ui/money-input'
-import { pct, pctCls } from '@/components/market/marketFormat'
+import { formatMoney, formatPct, formatQuantity, formatSignedMoney, pctCls } from '@/lib/format'
 import { apiErrorMessage } from '@/lib/apiError'
-import { catOf } from '@/lib/assetColors'
-import { formatMoney } from '@/lib/format'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 const SHARES = [0.25, 0.5, 0.75, 1]
-const amountOf = (v) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 8 }).format(v)
-const pill = 'press tabular h-11 rounded-full border border-border bg-card px-3 text-micro text-foreground hover:bg-secondary disabled:opacity-50 md:h-9'
+// Düzeltme ve satışta tam miktar gerekir: kısaltılmaz
+const amountOf = (v) => formatQuantity(v, 8)
 
 // Varlık kaydını düzelt (mode: edit) ya da sat (mode: sell). Alanlar değiştikçe sonuç altta hesaplanır.
 // Düzeltme işlem geçmişine satır eklemez; satış ekler.
@@ -29,7 +29,6 @@ export default function HoldingModal({ holding: h, mode, onClose }) {
   const [priceText, setPriceText] = useState(isSell || h.avgCostBasis == null ? '' : String(h.avgCostBasis))
   const [error, setError] = useState(null)
 
-  const cat = catOf(h.assetType)
   const money = (v) => formatMoney(v, h.currency)
   const now = h.priceAvailable ? (h.currency === 'USD' ? h.priceInUsd : h.priceInTry) : null
   const quantity = Number(quantityText)
@@ -60,7 +59,7 @@ export default function HoldingModal({ holding: h, mode, onClose }) {
     <Modal open onClose={onClose} title={`${h.symbol} · ${t(isSell ? 'assets.sell' : 'assets.edit')}`}>
       <form onSubmit={submit}>
         <div className="flex items-center gap-3">
-          <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ui font-bold', cat.tint, cat.text)}>{h.symbol.slice(0, 2)}</span>
+          <SymbolBadge symbol={h.symbol} assetType={h.assetType} />
           <div className="min-w-0 flex-1">
             <div className="tabular text-body font-semibold text-foreground">{amountOf(h.quantity)} {quantityLabel.toLocaleLowerCase('tr')}</div>
             <div className="tabular text-micro text-muted-foreground">{t('assets.avgCost')} {money(h.avgCostBasis)}</div>
@@ -87,12 +86,12 @@ export default function HoldingModal({ holding: h, mode, onClose }) {
         {isSell && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {SHARES.map((s) => (
-              <button key={s} type="button" disabled={shareOf(s) <= 0} onClick={() => setQuantityText(String(shareOf(s)))} className={pill}>
+              <Pill key={s} size="sm" disabled={shareOf(s) <= 0} onClick={() => setQuantityText(String(shareOf(s)))}>
                 {s === 1 ? t('holding.all') : `%${s * 100}`}
-              </button>
+              </Pill>
             ))}
             {now != null && (
-              <button type="button" onClick={() => setPriceText(now.toFixed(2))} className={cn(pill, 'ml-auto')}>{t('holding.useNow')}</button>
+              <Pill size="sm" className="ml-auto" onClick={() => setPriceText(now.toFixed(2))}>{t('holding.useNow')}</Pill>
             )}
           </div>
         )}
@@ -127,7 +126,7 @@ function SellResult({ h, quantity, price, valid, money, t }) {
       <Row label={t('holding.proceeds')} value={valid ? money(price * quantity) : '—'} />
       <Row
         label={t('assets.realizedPL')}
-        value={profit == null ? '—' : `${money(profit)}${h.avgCostBasis > 0 ? ` (${pct((price / h.avgCostBasis - 1) * 100)})` : ''}`}
+        value={profit == null ? '—' : `${formatSignedMoney(profit, h.currency)}${h.avgCostBasis > 0 ? ` (${formatPct((price / h.avgCostBasis - 1) * 100)})` : ''}`}
         tone={profit == null ? 'text-foreground' : pctCls(profit)}
       />
       <Row label={t('holding.left')} value={left < 0 ? '—' : left === 0 ? t('holding.leftNone') : amountOf(left)} />
@@ -144,12 +143,15 @@ function EditResult({ h, quantity, price, now, changed, money, t }) {
   })
   const before = figures(h.quantity, h.avgCostBasis)
   const after = figures(quantity, price)
-  const old = (key) => (changed && before[key] !== after[key] ? money(before[key]) : null)
+  const old = (key, write = money) => (changed && before[key] !== after[key] ? write(before[key]) : null)
+  const signed = (v) => formatSignedMoney(v, h.currency)
+  // Hesap alış para birimindedir; dolarda etiket bunu söyler (Portföy'deki ana değer TL'dir)
+  const unit = h.currency === 'TRY' ? '' : ` (${h.currency})`
   return (
     <>
       <Row label={t('holding.totalCost')} old={old('cost')} value={money(after.cost)} />
-      <Row label={t('assets.currentValue')} old={old('value')} value={money(after.value)} />
-      <Row label={t('assets.profitLoss')} old={old('profit')} value={money(after.profit)} tone={pctCls(after.profit)} />
+      <Row label={`${t('assets.currentValue')}${unit}`} old={old('value')} value={money(after.value)} />
+      <Row label={t('assets.profitLoss')} old={old('profit', signed)} value={signed(after.profit)} tone={pctCls(after.profit)} />
     </>
   )
 }

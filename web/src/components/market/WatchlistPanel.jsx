@@ -5,31 +5,31 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useRemoveWatch, useWatchlist } from '@/hooks/queries'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { catOf } from '@/lib/assetColors'
 import { assetPath } from '@/lib/assetPath'
 import { apiErrorMessage } from '@/lib/apiError'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { num, pct, pctCls } from './marketFormat'
+import { formatMoney, formatPct, pctCls } from '@/lib/format'
+import { formatDate } from '@/lib/date'
+import { headRowCls } from '@/lib/tableStyles'
+import { DeltaChip } from '@/components/DeltaChip'
+import { SymbolBadge } from '@/components/SymbolBadge'
 
 const PAGE_SIZE = 10
 
-const curOf = (c) => (c === 'USD' ? '$' : '₺')
-
-// Piyasa · İzlediklerim: almadan takip edilen varlıklar. Hisse satırı varlık sayfasına, altın/döviz Altın & Döviz sekmesine gider.
+// Piyasa · İzleme listesi: almadan takip edilen varlıklar. Hisse satırı varlık sayfasına, altın/döviz Altın & Döviz sekmesine gider.
 // showSummary: özet KPI'ları listenin üstünde; aç/kapa düğmesi sayfa başlığında (Watchlist).
 export default function WatchlistPanel({ showSummary = false }) {
   const { t, lang } = useLanguage()
   const { data: items = [], isLoading, isError } = useWatchlist()
   const remove = useRemoveWatch()
   const [page, setPage] = useState(0)
-  const locale = lang === 'tr' ? 'tr-TR' : 'en-US'
 
-  if (isLoading) return <Skeleton className="h-64 w-full max-w-3xl" />
+  if (isLoading) return <Skeleton className="h-64 w-full" />
   if (isError) return <p className="text-ui text-muted-foreground">{t('watch.error')}</p>
   if (items.length === 0) {
     return (
-      <div className="max-w-3xl rounded-xl border border-dashed border-border p-6 text-ui text-muted-foreground">
+      <div className="rounded-xl border border-dashed border-border p-4 text-ui text-muted-foreground">
         {t('watch.empty')}{' '}
         <Link to="/market" className="font-semibold text-primary hover:underline">{t('market.tileStocks')} →</Link>
       </div>
@@ -44,53 +44,51 @@ export default function WatchlistPanel({ showSummary = false }) {
   const visible = items.slice(from, from + PAGE_SIZE)
 
   return (
-    <div className="max-w-3xl space-y-3">
+    <div className="space-y-4">
       {showSummary && <Summary items={items} titleOf={titleOf} t={t} />}
 
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
-        <div className="hidden items-center gap-3 border-b border-border py-2 pl-4 pr-2 lg:flex" aria-hidden="true">
-          <span className="label flex-1 text-muted-foreground">{t('watch.colAsset')}</span>
-          <span className="label w-28 text-right text-muted-foreground">{t('watch.colAdded')}</span>
-          <span className="label w-32 text-right text-muted-foreground">{t('watch.colPrice')}</span>
-          <span className="label w-32 whitespace-nowrap text-right text-muted-foreground">{t('watch.colSince')}</span>
+        <div className={cn(headRowCls, 'hidden items-center gap-3 border-t-0 py-2.5 pl-4 pr-2 lg:flex')} aria-hidden="true">
+          <span className="flex-1">{t('watch.colAsset')}</span>
+          <span className="w-28 text-right">{t('watch.colAdded')}</span>
+          <span className="w-32 text-right">{t('watch.colPrice')}</span>
+          <span className="w-40 whitespace-nowrap text-right">{t('watch.colSince')}</span>
           <span className="w-11" />
         </div>
 
         <ul className="divide-y divide-border">
           {visible.map((w) => {
-            const cat = catOf(w.assetType)
-            const cur = curOf(w.currency)
             const title = titleOf(w)
             const sub = w.assetType === 'Stock' ? w.name : w.assetType === 'Currency' ? `${w.symbol}/TRY` : t('watch.goldUnit')
             const to = w.assetType === 'Stock' ? assetPath(w.market, w.symbol) : '/market?tab=goldfx'
-            const addedOn = new Date(w.createdAt).toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' })
-            const up = (w.changePercent ?? 0) >= 0
             return (
               <li key={w.id} className="flex items-center gap-2 pr-2">
                 <Link to={to} className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:bg-secondary">
-                  <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ui font-bold', cat.tint, cat.text)}>
-                    {(w.assetType === 'Gold' ? 'AU' : w.symbol).slice(0, 2)}
-                  </span>
+                  <SymbolBadge symbol={w.symbol} assetType={w.assetType} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body font-semibold text-foreground">{title}</span>
                     <span className="block truncate text-micro text-muted-foreground">{sub}</span>
                   </span>
                   <span className="hidden w-28 shrink-0 text-right lg:block">
-                    <span className="tabular block text-ui font-semibold text-foreground">{w.priceAtAdd != null ? `${num(w.priceAtAdd)} ${cur}` : '—'}</span>
-                    <span className="tabular block text-micro text-muted-foreground">{addedOn}</span>
+                    <span className="tabular block text-ui font-semibold text-foreground">{formatMoney(w.priceAtAdd, w.currency)}</span>
+                    <span className="tabular block text-micro text-muted-foreground">{formatDate(w.createdAt, lang)}</span>
                   </span>
                   <span className="shrink-0 text-right lg:w-32">
-                    <span className="tabular block text-body font-semibold text-foreground">{w.price != null ? `${num(w.price)} ${cur}` : '—'}</span>
+                    <span className="tabular block text-body font-semibold text-foreground">{formatMoney(w.price, w.currency)}</span>
+                    {/* Telefonda sütun başlığı yok: iki yüzde de kendi etiketiyle yazılır */}
                     {w.changePercent != null && (
-                      <span className={cn('tabular mt-0.5 inline-block rounded-sm px-1.5 text-micro font-semibold', up ? 'chip-up' : 'chip-down')}>{pct(w.changePercent)}</span>
+                      <span className="mt-0.5 block text-micro text-muted-foreground">
+                        <span className="lg:hidden">{t('watch.todayShort')} </span><DeltaChip value={w.changePercent} />
+                      </span>
                     )}
-                    {/* Telefonda ayrı sütun yok: eklendiğinden beri değişim fiyatın altında */}
                     {w.sinceAddedPercent != null && (
-                      <span className={cn('tabular block text-micro font-semibold lg:hidden', pctCls(w.sinceAddedPercent))}>{pct(w.sinceAddedPercent)}</span>
+                      <span className="mt-0.5 block text-micro text-muted-foreground lg:hidden">
+                        {t('watch.sinceShort')} <span className={cn('tabular font-semibold', pctCls(w.sinceAddedPercent))}>{formatPct(w.sinceAddedPercent)}</span>
+                      </span>
                     )}
                   </span>
-                  <span className={cn('tabular hidden w-32 shrink-0 text-right text-ui font-semibold lg:block', pctCls(w.sinceAddedPercent))}>
-                    {pct(w.sinceAddedPercent)}
+                  <span className={cn('tabular hidden w-40 shrink-0 text-right text-ui font-semibold lg:block', pctCls(w.sinceAddedPercent))}>
+                    {formatPct(w.sinceAddedPercent)}
                   </span>
                 </Link>
                 <button
@@ -147,19 +145,19 @@ function Summary({ items, titleOf, t }) {
   const downToday = items.filter((w) => w.changePercent != null && w.changePercent < 0).length
 
   return (
-    <div id="watch-summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div id="watch-summary" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <Kpi label={t('watch.sumAvg')} note={t('watch.sumAvgNote')}>
-        <span className={pctCls(avg)}>{pct(avg)}</span>
+        <span className={pctCls(avg)}>{formatPct(avg)}</span>
       </Kpi>
       <Kpi label={t('watch.sumToday')} note={t('watch.sumCount').replace('{n}', items.length)}>
         <span className="text-up">{upToday}↑</span>{' '}
         <span className="text-down">{downToday}↓</span>
       </Kpi>
       <Kpi label={t('watch.sumBest')} note={best ? titleOf(best) : null}>
-        <span className={pctCls(best?.sinceAddedPercent)}>{pct(best?.sinceAddedPercent)}</span>
+        <span className={pctCls(best?.sinceAddedPercent)}>{formatPct(best?.sinceAddedPercent)}</span>
       </Kpi>
       <Kpi label={t('watch.sumWorst')} note={worst ? titleOf(worst) : null}>
-        <span className={pctCls(worst?.sinceAddedPercent)}>{pct(worst?.sinceAddedPercent)}</span>
+        <span className={pctCls(worst?.sinceAddedPercent)}>{formatPct(worst?.sinceAddedPercent)}</span>
       </Kpi>
     </div>
   )

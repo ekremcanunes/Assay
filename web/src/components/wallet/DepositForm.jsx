@@ -6,6 +6,7 @@ import { useIdempotencyKey } from '@/hooks/useIdempotencyKey'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { MoneyInput } from '@/components/ui/money-input'
+import { Pill } from '@/components/ui/pill'
 import { compactMoney } from '@/lib/format'
 import { apiErrorMessage } from '@/lib/apiError'
 import { toast } from '@/lib/toast'
@@ -40,14 +41,7 @@ export default function DepositForm() {
         <MoneyInput id="deposit-amount" currency="TRY" value={amount} onChange={change} maxLength={9} placeholder="0" aria-describedby="deposit-limits" />
         <div className="mt-2 grid grid-cols-4 gap-1.5">
           {QUICK.map((q) => (
-            <button
-              key={q}
-              type="button"
-              onClick={() => change(q)}
-              className="press tabular h-11 rounded-full border border-border bg-card text-micro text-foreground hover:bg-secondary md:h-9"
-            >
-              {compactMoney(Number(q))}
-            </button>
+            <Pill key={q} size="sm" className="px-1" onClick={() => change(q)}>{compactMoney(Number(q))}</Pill>
           ))}
         </div>
         <p id="deposit-limits" className="tabular mt-3 text-micro text-muted-foreground">{t('wallet.depositLimits')}</p>

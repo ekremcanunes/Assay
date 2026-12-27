@@ -3,9 +3,9 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useInstrument, useMarketOverview, usePriceHistory, useQuote } from '@/hooks/queries'
 import PriceChart from '@/components/PriceChart'
 import { Section } from '@/components/Section'
-import { num, pct } from '@/components/market/marketFormat'
+import { DeltaChip } from '@/components/DeltaChip'
+import { formatMoney, num } from '@/lib/format'
 import { rangeChange, rangeLabel } from '@/components/market/rangeChange'
-import { cn } from '@/lib/utils'
 
 // Emir formunda seçili hissenin grafiği; seçim yokken BIST 100.
 export default function ChartCard({ symbol }) {
@@ -27,10 +27,10 @@ export default function ChartCard({ symbol }) {
         <p className="min-w-0 text-ui text-foreground">{symbol ? info?.name : t('trade.chartHint')}</p>
         {price != null && (
           <div className="flex items-center gap-3">
-            <span className="tabular text-title font-bold text-foreground">{num(price)}{symbol && ' ₺'}</span>
+            <span className="tabular text-title font-bold text-foreground">{symbol ? formatMoney(price) : num(price)}</span>
             {change && (
               <span className="flex items-center gap-2">
-                <span className={cn('tabular rounded-sm px-2 py-0.5 text-ui font-semibold', change.change >= 0 ? 'chip-up' : 'chip-down')}>{pct(change.changePct)}</span>
+                <DeltaChip value={change.changePct} size="md" />
                 <span className="text-micro text-muted-foreground">{rangeLabel(t, change)}</span>
               </span>
             )}

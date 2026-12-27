@@ -6,8 +6,9 @@ import { Section } from '@/components/Section'
 import { Skeleton } from '@/components/ui/skeleton'
 import { QUICK_WITH_INDEX } from '@/lib/instrument'
 import { inUnitOf } from '@/lib/relative'
+import { formatDate } from '@/lib/date'
 import { cn } from '@/lib/utils'
-import { num, pct, pctCls } from './marketFormat'
+import { formatPct, num, pctCls } from '@/lib/format'
 
 // QUICK_WITH_INDEX sırası: BIST 100, gram altın, USD
 const [INDEX, GOLD, USD] = QUICK_WITH_INDEX
@@ -28,7 +29,7 @@ export default function RelativeSection() {
     ]
   }, [histories])
   const start = series[0].points[0]?.time
-  const day = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' })
+  const day = (iso) => formatDate(iso, lang, 'long')
 
   return (
     <Section title={t('rel.title')} meta="BIST 100" bodyClassName="px-4 pb-4">
@@ -44,7 +45,7 @@ export default function RelativeSection() {
                 <li key={s.key} className="flex items-center gap-2 text-ui">
                   <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: `hsl(var(${s.color}))` }} aria-hidden="true" />
                   <span className="min-w-0 flex-1 font-semibold text-foreground">{t(`rel.${s.key}`)}</span>
-                  {value != null && <span className={cn('tabular font-semibold', pctCls(value - 100))}>{pct(value - 100)}</span>}
+                  {value != null && <span className={cn('tabular font-semibold', pctCls(value - 100))}>{formatPct(value - 100)}</span>}
                 </li>
               )
             })}

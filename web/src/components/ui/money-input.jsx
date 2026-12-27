@@ -60,8 +60,8 @@ export const MoneyInput = React.forwardRef(
           value={shown}
           onChange={handleChange}
           className={cn(
-            "flex h-12 w-full rounded-[10px] border border-border bg-card py-1 pr-3.5 text-right text-body tabular-nums transition-colors",
-            "placeholder:text-muted-foreground hover:border-input",
+            "flex h-12 w-full rounded-[10px] border border-field bg-card py-1 pr-3.5 text-right text-body tabular-nums transition-colors",
+            "placeholder:text-muted-foreground hover:border-muted-foreground",
             "focus-visible:border-primary focus-visible:outline-none",
             "disabled:cursor-not-allowed disabled:opacity-50",
             symbol ? "pl-8" : "pl-3",

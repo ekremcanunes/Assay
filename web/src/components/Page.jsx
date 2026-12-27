@@ -3,18 +3,19 @@ import { cn } from '@/lib/utils'
 
 // Her sayfanın iskeleti: tuvale yapışık başlık çubuğu + padding'li gövde.
 // Layout main'e padding vermez; onu buradan yönetiyoruz ki başlık kenara yapışabilsin.
-// back: { label, onClick } — başlığın solunda geri oku
-export function Page({ title, meta, actions, tabs, band, back, children }) {
+// back: { label, onClick } — başlığın solunda geri oku. İçerik 1536px'te durur; geniş ekranda ortalanır.
+export function Page({ title, meta, actions, tabs, back, children }) {
   return (
     <>
       <header className="sticky top-0 z-20 border-b border-border bg-background/90 px-4 pt-4 backdrop-blur md:px-8 md:pt-5">
-        <div className="flex items-end gap-3 pb-3 md:flex-wrap md:pb-4">
+        <div className={cn('mx-auto flex max-w-screen-2xl items-end gap-3 md:flex-wrap md:pb-4', tabs ? 'pb-1' : 'pb-3')}>
           {back && (
             <button
               type="button"
               onClick={back.onClick}
               aria-label={back.label}
-              className="press -ml-2 grid h-11 w-11 shrink-0 place-items-center self-center rounded-lg text-foreground hover:bg-secondary"
+              // Düğme 44px, başlık satırı 30px (md+ 37px): eksi pay düğmenin satırı uzatmasını önler, ok başlıkla ortalanır
+              className="press -my-[7px] -ml-2 grid h-11 w-11 shrink-0 place-items-center self-start rounded-lg text-foreground hover:bg-secondary md:-my-1"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
@@ -25,12 +26,10 @@ export function Page({ title, meta, actions, tabs, band, back, children }) {
           </div>
           {actions && <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>}
         </div>
-        {/* Başlığa yapışık ek şerit (ör. Portföy toplamı) — başlıkla birlikte kaydırmada üstte kalır */}
-        {band && <div className="pb-3 md:pb-4">{band}</div>}
         {/* Sekmeler dar ekranda taşarsa yatay kaydırılır — sayfa gövdesi kaymaz. "!": index.css'teki genel çubuk kuralını ezer */}
-        {tabs && <div className="flex gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden">{tabs}</div>}
+        {tabs && <div className="mx-auto flex max-w-screen-2xl gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden">{tabs}</div>}
       </header>
-      <div className="px-4 py-4 md:px-8 md:py-6">{children}</div>
+      <div className="px-4 py-4 md:px-8 md:py-6"><div className="mx-auto max-w-screen-2xl">{children}</div></div>
     </>
   )
 }
@@ -41,7 +40,7 @@ export function PageTab({ active, children, ...props }) {
     <button
       type="button"
       className={cn(
-        '-mb-px shrink-0 whitespace-nowrap border-b-2 pb-2.5 text-ui',
+        '-mb-px inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 text-ui md:min-h-0 md:pb-2.5',
         active
           ? 'border-primary font-semibold text-foreground'
           : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -59,7 +58,7 @@ export function PrimaryAction({ className, children, ...props }) {
     <button
       type="button"
       className={cn(
-        'press inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-ui font-semibold text-primary-foreground hover:opacity-90',
+        'press inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-primary px-3.5 md:h-9 text-ui font-semibold text-primary-foreground hover:opacity-90',
         className
       )}
       {...props}
@@ -75,7 +74,7 @@ export function GhostAction({ className, children, ...props }) {
     <button
       type="button"
       className={cn(
-        'press inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-border bg-card px-3 text-ui font-medium text-foreground hover:bg-secondary',
+        'press inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-border bg-card px-3 text-ui font-semibold md:h-9 text-foreground hover:bg-secondary',
         className
       )}
       {...props}

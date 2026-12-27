@@ -4,11 +4,11 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useMarketOverview, useWatchlist } from '@/hooks/queries'
 import { Segment } from '@/components/Segment'
 import { LISTS, rowsOf } from '@/components/market/highlightLists'
-import { num, pct, pctCls } from '@/components/market/marketFormat'
+import { formatMoney, formatPct, pctCls } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { Skeleton } from '@/components/ui/skeleton'
-import { catOf } from '@/lib/assetColors'
+import { SymbolBadge } from '@/components/SymbolBadge'
 import { cn } from '@/lib/utils'
 
 const COUNT = 10
@@ -34,7 +34,6 @@ function BrowserModal({ onClose, onPick }) {
   const watch = useWatchlist()
   const market = useMarketOverview()
   const [tab, setTab] = useState('watch')
-  const cat = catOf('Stock')
 
   const list = LISTS.find((l) => l.key === tab)
   const source = list ? market : watch
@@ -62,15 +61,15 @@ function BrowserModal({ onClose, onPick }) {
             {rows.map((s) => (
               <li key={s.symbol}>
                 <button type="button" onClick={() => onPick(s.symbol)} className="press flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-secondary">
-                  <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ui font-bold', cat.tint, cat.text)}>{s.symbol.slice(0, 2)}</span>
+                  <SymbolBadge symbol={s.symbol} />
                   <span className="min-w-0 flex-1">
                     <span className="block text-body font-semibold text-foreground">{s.symbol}</span>
                     <span className="block truncate text-micro text-foreground">{s.name}</span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className="tabular block text-body font-semibold text-foreground">{s.price != null ? `${num(s.price)} ₺` : '—'}</span>
+                    <span className="tabular block text-body font-semibold text-foreground">{formatMoney(s.price)}</span>
                     <span className="tabular block text-micro text-muted-foreground">
-                      {s.note && `${s.note} · `}<span className={cn('font-semibold', pctCls(s.changePercent))}>{pct(s.changePercent)}</span>
+                      {s.note && `${s.note} · `}<span className={cn('font-semibold', pctCls(s.changePercent))}>{formatPct(s.changePercent)}</span>
                     </span>
                   </span>
                 </button>

@@ -10,9 +10,9 @@ import { Section } from '@/components/Section'
 import { Segment } from '@/components/Segment'
 import { Button } from '@/components/ui/button'
 import { MoneyInput } from '@/components/ui/money-input'
-import { num } from '@/components/market/marketFormat'
+import { Pill } from '@/components/ui/pill'
+import { formatMoney, num } from '@/lib/format'
 import { apiErrorMessage } from '@/lib/apiError'
-import { formatMoney } from '@/lib/format'
 import { MAX_QUANTITY, orderEstimator } from '@/lib/orderEstimate'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -100,16 +100,7 @@ export default function OrderForm({ side, symbol, onChange }) {
           ) : (
             <div className="flex flex-wrap gap-2">
               {positions.map((p) => (
-                <button
-                  key={p.symbol}
-                  type="button"
-                  aria-pressed={p.symbol === symbol}
-                  onClick={() => { onChange({ side, symbol: p.symbol }); change('') }}
-                  className={cn('press h-11 rounded-full border px-4 text-ui md:h-9',
-                    p.symbol === symbol ? 'border-primary/30 bg-primary/10 font-semibold text-primary' : 'border-border bg-card text-foreground hover:bg-secondary')}
-                >
-                  {p.symbol}
-                </button>
+                <Pill key={p.symbol} selected={p.symbol === symbol} onClick={() => { onChange({ side, symbol: p.symbol }); change('') }}>{p.symbol}</Pill>
               ))}
             </div>
           )}
@@ -141,15 +132,9 @@ export default function OrderForm({ side, symbol, onChange }) {
               {SHARES.map((share) => {
                 const n = Math.floor((limit * share) / 100)
                 return (
-                  <button
-                    key={share}
-                    type="button"
-                    disabled={n < 1}
-                    onClick={() => setCount(n)}
-                    className="press tabular h-11 rounded-full border border-border bg-card text-micro text-foreground hover:bg-secondary disabled:opacity-50 md:h-9"
-                  >
+                  <Pill key={share} size="sm" disabled={!(n >= 1)} onClick={() => setCount(n)}>
                     {share === 100 ? t('wallet.all') : `%${share}`}
-                  </button>
+                  </Pill>
                 )
               })}
             </div>
@@ -166,7 +151,7 @@ export default function OrderForm({ side, symbol, onChange }) {
         )}
         {symbol && (
           <>
-            <dl className="mt-4 space-y-2 rounded-xl bg-secondary p-3 text-ui">
+            <dl className="mt-4 space-y-2 rounded-xl bg-secondary p-4 text-ui">
               <Row label={`${num(count, 0)} × ${formatMoney(preview.data?.price)}`}>{formatMoney(estimate?.gross)}</Row>
               <Row label={t('trade.commission')}>{estimate?.commission > 0 && (buying ? '+' : '−')}{formatMoney(estimate?.commission)}</Row>
               <div className="border-t border-border pt-2">

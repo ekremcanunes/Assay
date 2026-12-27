@@ -11,7 +11,9 @@ import PriceChart from '@/components/PriceChart'
 import WatchButton from '@/components/WatchButton'
 import MonthlyReturns from '@/components/market/MonthlyReturns'
 import { StockStats } from '@/components/market/StockStats'
-import { num, pct } from '@/components/market/marketFormat'
+import { formatMoney, formatPct, formatQuantity, formatSignedMoney, pctCls } from '@/lib/format'
+import { DeltaChip } from '@/components/DeltaChip'
+import { Button } from '@/components/ui/button'
 import { rangeChange, rangeHint, rangeLabel } from '@/components/market/rangeChange'
 import { Tooltip } from '@/components/ui/tooltip'
 import { buyPath } from '@/lib/portfolioCategories'
@@ -20,7 +22,6 @@ import { cn } from '@/lib/utils'
 // Varlık sayfası (/market/:market/:symbol) — şimdilik hisse (BIST, US).
 // Yalnız elimizdeki veri: Yahoo quote + 1 yıllık seri + kullanıcının kendi pozisyonu (VR-01).
 const MARKETS = ['BIST', 'US']
-const curOf = (c) => (c === 'USD' ? '$' : '₺')
 
 export default function AssetDetail() {
   const { market: rawMarket, symbol: rawSymbol } = useParams()
@@ -33,7 +34,6 @@ export default function AssetDetail() {
 
   const quote = useQuote(supported ? market : null, supported ? symbol : null)
   const instrument = useInstrument(supported ? market : null, supported ? symbol : null)
-  const { data: history } = usePriceHistory(market, supported ? symbol : null, 'Stock', '1y')
   // Grafik aralığı burada tutulur: başlıktaki değişim aynı aralığa göre hesaplanır.
   // Sorgu anahtarı PriceChart'ınkiyle aynı, ek istek gitmez.
   const [range, setRange] = useState('1mo')
@@ -46,10 +46,8 @@ export default function AssetDetail() {
   const q = quote.data
   const info = instrument.data
   const currency = q?.nativeCurrency || info?.currency || 'TRY'
-  const cur = curOf(currency)
   const price = q ? (q.nativeCurrency === 'USD' ? q.priceInUsd : q.priceInTry) : null
   const rc = rangeChange(range, price, q?.previousClose, rangeHistory?.previousClose)
-  const up = (rc?.change ?? 0) >= 0
   const exchange = info?.exchange || q?.exchange || market
   const holding = holdings.find((h) => h.assetType === 'Stock' && h.market === market && h.symbol === symbol)
   const buy = () => navigate(buyPath({ type: 'Stock', symbol, market, name: info?.name }))
@@ -80,7 +78,7 @@ export default function AssetDetail() {
         <div className="flex items-center gap-2">
           <WatchButton assetType="Stock" market={market} symbol={symbol} />
           <AlertButton instrument={{ assetType: 'Stock', market, symbol }} />
-          <PrimaryAction onClick={buy}><Plus className="h-4 w-4" />{t('market.addToPortfolio')}</PrimaryAction>
+          <PrimaryAction onClick={buy}><Plus className="h-4 w-4" />{t('assets.buy')}</PrimaryAction>
         </div>
       )}
     >
@@ -88,38 +86,34 @@ export default function AssetDetail() {
       <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
         <WatchButton assetType="Stock" market={market} symbol={symbol} iconOnly />
         <AlertButton instrument={{ assetType: 'Stock', market, symbol }} iconOnly />
-        <button
-          type="button"
-          onClick={buy}
-          className="press flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-[10px] bg-primary text-body font-semibold text-primary-foreground hover:opacity-90"
-        >
-          <Plus className="h-4 w-4" />
-          {t('market.addToPortfolio')}
-        </button>
+        <Button size="lg" className="min-w-0 flex-1" onClick={buy}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          {t('assets.buy')}
+        </Button>
       </div>
       {/* Sağ sütun yalnız pozisyon kartı için; pozisyon yoksa grafik tam genişlik */}
       <div className={cn('grid gap-4 pb-24 md:pb-0', holding && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
         <div className="min-w-0 space-y-4">
-          <section className="rounded-xl border border-border bg-card p-4 shadow-card md:p-5">
+          <section className="rounded-xl border border-border bg-card p-4 shadow-card">
             {price != null ? (
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <div className="tabular text-title font-bold text-foreground">{num(price)} {cur}</div>
+                  <div className="tabular text-title font-bold text-foreground">{formatMoney(price, currency)}</div>
                   {q.previousClose != null && (
                     <div className="text-micro text-muted-foreground">
-                      {t('market.prevClose')} <span className="tabular font-semibold text-foreground">{num(q.previousClose)} {cur}</span>
+                      {t('market.prevClose')} <span className="tabular font-semibold text-foreground">{formatMoney(q.previousClose, currency)}</span>
                     </div>
                   )}
                 </div>
                 {rc && (
                   // Etiket görünür (dokunmatikte ipucu açılmaz); ipucu tabanı söyler.
-                  <Tooltip content={rangeHint(t, rc, cur)}>
+                  <Tooltip content={rangeHint(t, rc, currency)}>
                     <div tabIndex={0} className="flex items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                       <span className="text-micro text-muted-foreground">{rangeLabel(t, rc)}</span>
-                      <span className={cn('tabular text-ui font-semibold', up ? 'text-up' : 'text-down')}>
-                        {up ? '+' : ''}{num(rc.change)} {cur}
+                      <span className={cn('tabular text-ui font-semibold', pctCls(rc.change))}>
+                        {formatSignedMoney(rc.change, currency)}
                       </span>
-                      <span className={cn('tabular rounded-sm px-2 py-0.5 text-ui font-semibold', up ? 'chip-up' : 'chip-down')}>{pct(rc.changePct)}</span>
+                      <DeltaChip value={rc.changePct} size="md" />
                     </div>
                   </Tooltip>
                 )}
@@ -130,24 +124,24 @@ export default function AssetDetail() {
             <div className="mt-4">
               <PriceChart key={`${market}:${symbol}`} market={market} symbol={symbol} assetType="Stock" exchange={market} height={320} range={range} onRangeChange={setRange} />
             </div>
-            {price != null && <StockStats s={{ ...q, price }} candles={history?.candles} cur={cur} />}
+            {price != null && <StockStats market={market} symbol={symbol} s={{ ...q, price }} currency={currency} />}
           </section>
           <MonthlyReturns market={market} symbol={symbol} assetType="Stock" />
         </div>
 
         {holding && (
           <aside className="min-w-0 space-y-4">
-            <section className="rounded-xl border border-border bg-card p-4 shadow-card md:p-5">
+            <section className="rounded-xl border border-border bg-card p-4 shadow-card">
               <div className="label text-muted-foreground">{t('asset.inPortfolio')}</div>
-              <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3">
-                <Stat label={t('assets.quantity')} value={num(holding.quantity, 4).replace(/,?0+$/, '')} />
-                <Stat label={t('assets.avgCost')} value={holding.avgCostBasis != null ? `${num(holding.avgCostBasis)} ${curOf(holding.currency)}` : '—'} />
-                <Stat label={t('assets.value')} value={`${num(holding.valueInTry)} ₺`} />
+              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+                <Stat label={t('assets.quantity')} value={formatQuantity(holding.quantity)} />
+                <Stat label={t('assets.avgCost')} value={formatMoney(holding.avgCostBasis, holding.currency)} />
+                <Stat label={t('assets.currentValue')} value={formatMoney(holding.priceAvailable ? holding.valueInTry : null)} sub={holding.priceAvailable && holding.currency === 'USD' ? formatMoney(holding.quantity * holding.priceInUsd, 'USD') : null} />
                 <Stat
-                  label={t('asset.pl')}
-                  value={holding.unrealizedProfitLoss != null ? `${holding.unrealizedProfitLoss >= 0 ? '+' : ''}${num(holding.unrealizedProfitLoss)} ${curOf(holding.currency)}` : '—'}
-                  sub={holding.unrealizedProfitLossPercent != null ? pct(holding.unrealizedProfitLossPercent) : null}
-                  tone={holding.unrealizedProfitLoss == null ? null : holding.unrealizedProfitLoss >= 0 ? 'text-up' : 'text-down'}
+                  label={t('assets.profitLoss')}
+                  value={formatSignedMoney(holding.unrealizedProfitLoss, holding.currency)}
+                  sub={holding.unrealizedProfitLossPercent != null ? formatPct(holding.unrealizedProfitLossPercent) : null}
+                  tone={pctCls(holding.unrealizedProfitLoss)}
                 />
               </div>
               <Link to="/assets" className="mt-4 inline-flex min-h-11 items-center text-ui font-semibold text-primary hover:underline">
@@ -166,7 +160,7 @@ function Stat({ label, value, sub, tone }) {
     <div className="min-w-0">
       <div className="text-micro text-muted-foreground">{label}</div>
       <div className={cn('tabular truncate text-body font-semibold text-foreground', tone)}>{value}</div>
-      {sub && <div className={cn('tabular text-micro font-semibold', tone)}>{sub}</div>}
+      {sub && <div className={cn('tabular text-micro', tone ? `font-semibold ${tone}` : 'text-muted-foreground')}>{sub}</div>}
     </div>
   )
 }
@@ -178,7 +172,7 @@ function Tag({ children }) {
 function NotFound({ t }) {
   return (
     <Page title={t('asset.notFound')}>
-      <div className="max-w-md rounded-xl border border-border bg-card p-5 shadow-card">
+      <div className="max-w-md rounded-xl border border-border bg-card p-4 shadow-card">
         <p className="text-body text-foreground">{t('asset.notFoundText')}</p>
         <Link to="/market" className="mt-4 inline-flex min-h-11 items-center text-ui font-semibold text-primary hover:underline">
           ← {t('nav.market')}

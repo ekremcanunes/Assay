@@ -5,7 +5,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Skeleton } from '@/components/ui/skeleton'
 import { niceScale, placeLabels } from '@/lib/riskMap'
 import { cn } from '@/lib/utils'
-import { num, pct, pctCls } from './marketFormat'
+import { formatPct, formatShare, num, pctCls } from '@/lib/format'
 
 // Risk haritası (BIST 30): yatay eksen yıllık oynaklık, dikey eksen 1 yıllık getiri. Noktaya tıklamak hisseyi açar.
 // Çakışan etiket yazılmaz; ad imleçle, odakla ya da seçimle üstteki satırda görünür.
@@ -40,7 +40,7 @@ export default function RiskMap({ stocks, isSelected, onOpen }) {
       <p className="tabular min-h-10 text-ui text-foreground md:min-h-5">
         {shown ? (
           <>
-            <b className="font-bold">{shown.symbol}</b> · {t('risk.return')} <span className={cn('font-semibold', pctCls(shown.returnPercent))}>{pct(shown.returnPercent)}</span> · {t('risk.volatility')} <span className="font-semibold">%{num(shown.volatilityPercent, 0)}</span>
+            <b className="font-bold">{shown.symbol}</b> · {t('risk.return')} <span className={cn('font-semibold', pctCls(shown.returnPercent))}>{formatPct(shown.returnPercent)}</span> · {t('risk.volatility')} <span className="font-semibold">{formatShare(shown.volatilityPercent)}</span>
           </>
         ) : <span className="text-muted-foreground">{t('risk.hint')}</span>}
       </p>
@@ -61,7 +61,7 @@ export default function RiskMap({ stocks, isSelected, onOpen }) {
             onMouseLeave={() => setActive(null)}
             onFocus={() => setActive(p.symbol)}
             onBlur={() => setActive(null)}
-            aria-label={`${p.symbol}, ${t('risk.return')} ${pct(p.returnPercent)}, ${t('risk.volatility')} %${num(p.volatilityPercent, 0)}`}
+            aria-label={`${p.symbol}, ${t('risk.return')} ${formatPct(p.returnPercent)}, ${t('risk.volatility')} ${formatShare(p.volatilityPercent)}`}
             className={cn('absolute grid h-11 w-11 md:h-8 md:w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-ring', shown?.symbol === p.symbol && 'z-10')}
             style={{ left: `${p.left}%`, top: `${p.top}%` }}
           >

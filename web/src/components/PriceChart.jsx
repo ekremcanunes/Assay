@@ -4,7 +4,9 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import { usePriceHistory } from '@/hooks/queries'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Segment } from '@/components/Segment'
 import { token } from '@/lib/chartTheme'
+import { num } from '@/lib/format'
 import { ChartArea, ChartCandlestick, ExternalLink } from 'lucide-react'
 
 const RANGES = ['1d', '1w', '1mo', '3mo', '1y', '5y']
@@ -27,7 +29,7 @@ const tradingViewUrl = (symbol, assetType, exchange) => {
 // range + onRangeChange verilirse aralık dışarıdan yönetilir (başlıktaki dönem değişimi aynı aralığı izler);
 // verilmezse bileşen kendi durumunu tutar.
 export default function PriceChart({ market = '', symbol, assetType = 'Stock', exchange, height = 320, range: rangeProp, onRangeChange }) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const { dark } = useTheme() // tema değişince grafik yeni token'larla yeniden kurulur
   const [ownRange, setOwnRange] = useState('1mo')
   const range = rangeProp ?? ownRange
@@ -51,16 +53,18 @@ export default function PriceChart({ market = '', symbol, assetType = 'Stock', e
 
     const chart = createChart(containerRef.current, {
       height,
+      autoSize: true, // kutu daralınca (ör. yandaki kart sonradan gelince) grafik de daralır
       layout: {
         background: { color: 'transparent' },
         textColor: token('--muted-foreground'),
         fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim(),
-        fontSize: 10,
+        fontSize: 11,
         // Apache-2.0 NOTICE: ya bu logo kalacak ya da uygulamada kalıcı bir
         // tradingview.com bağlantısı bulunacak. Kalıcı bağlantı Landing alt bilgisinde
         // olduğu için logo kapalı. O satır kalkarsa logoyu geri aç.
         attributionLogo: false,
       },
+      localization: { locale: lang === 'tr' ? 'tr-TR' : 'en-US', priceFormatter: (v) => num(v) },
       grid: {
         vertLines: { color: token('--border') },
         horzLines: { color: token('--border') },
@@ -82,7 +86,7 @@ export default function PriceChart({ market = '', symbol, assetType = 'Stock', e
     const down = token('--down')
 
     if (!showCandle) {
-      const cat = AREA_TOKEN[assetType] ?? '--cat-other'
+      const cat = symbol === 'XU100' ? '--cat-index' : AREA_TOKEN[assetType] ?? '--cat-other'
       const area = chart.addSeries(AreaSeries, {
         lineColor: token(cat),
         topColor: token(cat, 0.22),
@@ -110,72 +114,42 @@ export default function PriceChart({ market = '', symbol, assetType = 'Stock', e
     // Hacim — alt %20'ye sıkıştırılmış ayrı ölçek. Nötr renk: arka planda kalır, fiyatla yarışmaz
     const withVolume = candles.filter((c) => c.volume != null)
     if (withVolume.length > 0) {
-      const volume = chart.addSeries(HistogramSeries, { priceScaleId: '', priceLineVisible: false, color: token('--muted-foreground', 0.25) })
+      const volume = chart.addSeries(HistogramSeries, { priceScaleId: '', priceLineVisible: false, lastValueVisible: false, color: token('--muted-foreground', 0.25) })
       volume.setData(withVolume.map((c) => ({ time: c.time, value: c.volume })))
       volume.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } })
     }
 
     chart.timeScale().fitContent()
 
-    const resize = () => chart.applyOptions({ width: containerRef.current?.clientWidth ?? 0 })
-    resize()
-    window.addEventListener('resize', resize)
-
-    return () => {
-      window.removeEventListener('resize', resize)
-      chart.remove()
-    }
-  }, [candles, assetType, range, height, dark, showCandle])
+    return () => chart.remove()
+  }, [candles, symbol, assetType, range, height, dark, lang, showCandle])
 
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        {/* Segment oluğu: aktif dilim beyaz yüzey + hairline */}
-        <div className="inline-flex rounded-[10px] bg-secondary p-1">
-          {RANGES.map((r) => (
-            <button
-              key={r}
-              onClick={() => setRange(r)}
-              className={`tabular rounded-lg border px-2.5 py-1 text-micro ${
-                range === r
-                  ? 'border-border bg-card font-bold text-foreground shadow-card'
-                  : 'border-transparent font-medium text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {RANGE_LABEL[r]}
-            </button>
-          ))}
-        </div>
+        <Segment
+          label={t('compare.range')}
+          options={RANGES.map((r) => [r, RANGE_LABEL[r]])}
+          value={range}
+          onChange={setRange}
+          className="tabular [&>button]:px-2.5"
+        />
         {canCandle && (
-          <div className="inline-flex rounded-[10px] bg-secondary p-1">
-            {[
-              ['area', ChartArea, t('chart.area')],
-              ['candle', ChartCandlestick, t('chart.candle')],
-            ].map(([type, Icon, label]) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => chooseType(type)}
-                aria-label={label}
-                aria-pressed={chartType === type}
-                title={label}
-                className={`rounded-lg border px-2 py-1 ${
-                  chartType === type
-                    ? 'border-border bg-card text-foreground shadow-card'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-              </button>
-            ))}
-          </div>
+          <Segment
+            label={t('chart.type')}
+            options={[['area', t('chart.area'), ChartArea], ['candle', t('chart.candle'), ChartCandlestick]]}
+            value={chartType}
+            onChange={chooseType}
+            iconOnly
+            className="[&>button]:px-2.5"
+          />
         )}
         {tvUrl && (
           <a
             href={tvUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="ml-auto inline-flex items-center gap-1 text-micro text-muted-foreground hover:text-foreground"
+            className="ml-auto inline-flex min-h-11 items-center gap-1 text-micro text-muted-foreground hover:text-foreground md:min-h-0"
           >
             {t('chart.openInTradingView')}
             <ExternalLink className="h-3 w-3" />

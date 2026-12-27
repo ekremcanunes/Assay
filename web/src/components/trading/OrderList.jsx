@@ -2,16 +2,15 @@ import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useCancelOrder, useOrders } from '@/hooks/queries'
-import { useDateTime } from '@/hooks/useDateTime'
 import { Section } from '@/components/Section'
 import { Segment } from '@/components/Segment'
 import Steps from '@/components/wallet/Steps'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { num, pctCls } from '@/components/market/marketFormat'
+import { formatMoney, formatSignedMoney, num, pctCls } from '@/lib/format'
 import { apiErrorMessage } from '@/lib/apiError'
-import { catOf } from '@/lib/assetColors'
-import { formatMoney } from '@/lib/format'
+import { SymbolBadge } from '@/components/SymbolBadge'
+import { formatDate } from '@/lib/date'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
@@ -57,10 +56,9 @@ export default function OrderList() {
 
 function Name({ order: o, detail }) {
   const { t } = useLanguage()
-  const cat = catOf('Stock')
   return (
     <>
-      <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ui font-bold', cat.tint, cat.text)}>{o.symbol.slice(0, 2)}</span>
+      <SymbolBadge symbol={o.symbol} />
       <span className="min-w-0 flex-1">
         <span className="block text-body font-semibold text-foreground">
           {o.symbol} <span className="tabular font-normal">{t(o.side === 'Buy' ? 'trade.buyN' : 'trade.sellN').replace('{n}', num(o.quantity, 0))}</span>
@@ -72,8 +70,8 @@ function Name({ order: o, detail }) {
 }
 
 function ActiveOrder({ order: o }) {
-  const { t } = useLanguage()
-  const when = useDateTime()
+  const { t, lang } = useLanguage()
+  const when = (value) => formatDate(value, lang, 'dateTime')
   const cancel = useCancelOrder()
   const waiting = o.status === 'AwaitingFunds'
   const steps = [
@@ -106,8 +104,8 @@ function ActiveOrder({ order: o }) {
 }
 
 function PastOrder({ order: o }) {
-  const { t } = useLanguage()
-  const when = useDateTime()
+  const { t, lang } = useLanguage()
+  const when = (value) => formatDate(value, lang, 'dateTime')
   const filled = o.status === 'Filled'
   const detail = filled
     ? t('trade.filledLine').replace('{price}', formatMoney(o.price)).replace('{fee}', formatMoney(o.commission))
@@ -119,7 +117,7 @@ function PastOrder({ order: o }) {
         <span className="tabular block text-ui font-semibold text-foreground">{filled ? formatMoney(o.price * o.quantity) : t(`trade.status.${o.status}`)}</span>
         {o.realizedProfit != null && (
           <span className={cn('tabular block text-micro font-semibold', pctCls(o.realizedProfit))}>
-            {o.realizedProfit >= 0 ? '+' : '−'}{formatMoney(Math.abs(o.realizedProfit))}
+            {formatSignedMoney(o.realizedProfit)}
           </span>
         )}
         <span className="tabular block text-micro text-muted-foreground">{when(o.completedAt ?? o.createdAt)}</span>

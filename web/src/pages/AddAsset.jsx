@@ -3,18 +3,20 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { marketApi } from '@/services/api'
 import { useBuyAsset, usePriceOnDate } from '@/hooks/queries'
-import { todayString, toApiDate, formatDisplayDate } from '@/lib/date'
+import { todayString, toApiDate, formatDate } from '@/lib/date'
 import { Page } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { MoneyInput } from '@/components/ui/money-input'
 import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/modal'
+import { Pill } from '@/components/ui/pill'
+import { SymbolBadge } from '@/components/SymbolBadge'
 import PriceCalendar from '@/components/PriceCalendar'
 import { deviationOf } from '@/lib/priceDeviation'
 import { slugOf } from '@/lib/portfolioCategories'
 import { catOf } from '@/lib/assetColors'
-import { formatPct } from '@/lib/format'
+import { formatMoney, formatPct, num, pctCls } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { apiErrorMessage } from '@/lib/apiError'
 import { AlertTriangle, Banknote, CalendarDays, Coins, Loader2, Search, TrendingUp, X } from 'lucide-react'
@@ -25,10 +27,6 @@ const TYPE_ICONS = { Gold: Coins, Stock: TrendingUp, Currency: Banknote }
 const currencySymbols = ['USD', 'EUR', 'GBP']
 const currencies = ['TRY', 'USD']
 const stockMarkets = ['BIST', 'US']
-
-// Seçili/seçili değil hap düğmesi (döviz, para birimi) — seçili: kobalt yıkama
-const pill = (on) => cn('press h-10 shrink-0 rounded-full border px-4 text-ui',
-  on ? 'border-primary/30 bg-primary/10 font-semibold text-primary' : 'border-border bg-card text-foreground hover:bg-secondary')
 
 export default function AddAsset() {
   const navigate = useNavigate()
@@ -76,7 +74,7 @@ export default function AddAsset() {
   const thenPrice = reference?.available && pickPrice(reference) != null ? pickPrice(reference) / splitFactor : null
   const nowPrice = date === today ? thenPrice : nowRef?.available ? pickPrice(nowRef) : null
   const sinceThen = thenPrice != null && nowPrice != null && date !== today ? ((nowPrice - thenPrice) / thenPrice) * 100 : null
-  const money = (v) => new Intl.NumberFormat(currency === 'TRY' ? 'tr-TR' : 'en-US', { style: 'currency', currency }).format(v)
+  const money = (v) => formatMoney(v, currency)
 
   const refPrice = reference?.available
     ? (currency === 'USD' ? reference.priceInUsd : reference.priceInTry)
@@ -89,7 +87,7 @@ export default function AddAsset() {
   const { ratio, tier } = priceSource === 'manual'
     ? deviationOf(unitPrice, refPrice)
     : { ratio: null, tier: 'none' }
-  const pct = ratio != null ? (ratio * 100).toFixed(1) : '0'
+  const pct = `%${num((ratio ?? 0) * 100, 1)}`
 
   // Hisse araması — debounce (300ms, min 2 karakter). Seçim yapıldıysa arama durur.
   // Aramanın açık olup olmadığı render'da türetilir; kısa sorguda eski sonuç gösterilmez.
@@ -168,18 +166,19 @@ export default function AddAsset() {
   return (
     <Page
       title={t('assets.buyAsset')}
+      meta={t('buy.meta')}
       // Geri = geldiği sayfa (Piyasa, kategori…); doğrudan açıldıysa Portföy
       back={{ label: t('common.back'), onClick: () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/assets')) }}
     >
       {/* lg+: sağdaki boş alan seçili varlığın özeti olur */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
-      <form onSubmit={handleSubmit} className="max-w-md space-y-4 pb-24 md:pb-0">
+      <div className="lg:grid lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:items-start lg:gap-4">
+      <form onSubmit={handleSubmit} className="space-y-4 pb-24 md:pb-0">
         {error && (
-          <div className="rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5 text-ui text-destructive">{error}</div>
+          <div role="alert" className="rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-2.5 text-ui text-destructive">{error}</div>
         )}
 
         {/* Tür — üç kart: tek dokunuş, seçim hep görünür. Kategori rengi yalnız ikonda; seçim kobalt (AK-02). */}
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <Label>{t('common.type')}</Label>
           <div role="radiogroup" aria-label={t('common.type')} className="grid grid-cols-3 gap-2">
             {assetTypes.map((type) => {
@@ -211,27 +210,25 @@ export default function AddAsset() {
 
         {/* Varlık / sembol — tür seçilince */}
         {assetType && (
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <Label>{t(`assets.${assetType.toLowerCase()}`)}</Label>
 
             {assetType === 'Currency' && (
-              <div className="flex gap-1.5">
+              <div className="flex gap-2">
                 {currencySymbols.map((s) => (
-                  <button key={s} type="button" aria-pressed={symbol === s} onClick={() => setSymbol(s)} className={pill(symbol === s)}>{s}</button>
+                  <Pill key={s} selected={symbol === s} onClick={() => setSymbol(s)}>{s}</Pill>
                 ))}
               </div>
             )}
 
             {assetType === 'Stock' && symbol && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 shadow-card">
-                <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ui font-bold', catOf('Stock').tint, catOf('Stock').text)}>
-                  {symbol.slice(0, 2)}
-                </span>
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-card">
+                <SymbolBadge symbol={symbol} />
                 <div className="min-w-0 flex-1">
                   <div className="text-body font-semibold text-foreground">{symbol}</div>
                   <div className="truncate text-ui text-foreground">{selectedName}</div>
                 </div>
-                <Button type="button" variant="ghost" size="icon" onClick={handleClearSymbol} aria-label={t('common.clear')}>
+                <Button type="button" variant="ghost" size="icon" className="h-11 w-11 md:h-10 md:w-10" onClick={handleClearSymbol} aria-label={t('common.clear')}>
                   <X className="h-4 w-4" />
                 </Button>
               </div>
@@ -288,7 +285,7 @@ export default function AddAsset() {
         )}
 
         {/* Miktar */}
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <Label htmlFor="quantity">
             {assetType === 'Gold' ? t('assets.grams') : assetType === 'Currency' ? t('assets.amount') : t('assets.quantity')}
           </Label>
@@ -302,21 +299,21 @@ export default function AddAsset() {
         </div>
 
         {/* Alış tarihi — tam ekran fiyatlı takvimi açar */}
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <Label>{t('assets.purchaseDate')}</Label>
           <button
             type="button"
             onClick={openCal}
-            className="press flex h-12 w-full items-center justify-between rounded-[10px] border border-border bg-card px-3.5 text-body font-semibold text-foreground hover:border-input"
+            className="press flex h-12 w-full items-center justify-between rounded-[10px] border border-field bg-card px-3.5 text-body font-semibold text-foreground hover:border-muted-foreground"
           >
-            <span>{formatDisplayDate(date, lang)}{date === today && <span className="text-muted-foreground"> · {t('buy.todayTag')}</span>}</span>
+            <span>{formatDate(date, lang, 'long')}{date === today && <span className="text-muted-foreground"> · {t('buy.todayTag')}</span>}</span>
             <CalendarDays className="h-4 w-4 text-primary" />
           </button>
         </div>
 
         {/* Birim fiyat + para birimi (altın ve döviz TL'ye kilitli → seçici gizli) */}
         <div className="flex items-end gap-3">
-          <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="min-w-0 flex-1 space-y-2">
             <Label htmlFor="unitPrice">
               {assetType === 'Gold' ? t('assets.pricePerGram') : assetType === 'Currency' ? t('assets.buyRate') : t('assets.purchasePrice')}
             </Label>
@@ -330,11 +327,11 @@ export default function AddAsset() {
             />
           </div>
           {assetType === 'Stock' && (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label>{t('assets.currencyLabel')}</Label>
-              <div className="flex gap-1.5">
+              <div className="flex min-h-12 items-center gap-2">
                 {currencies.map((c) => (
-                  <button key={c} type="button" aria-pressed={currency === c} onClick={() => setCurrency(c)} className={pill(currency === c)}>{c}</button>
+                  <Pill key={c} selected={currency === c} onClick={() => setCurrency(c)} className="md:h-12">{c}</Pill>
                 ))}
               </div>
             </div>
@@ -350,10 +347,10 @@ export default function AddAsset() {
           <p className="label text-muted-foreground">
             {reference.priceKind === 'live'
               ? t('assets.priceFromLive')
-              : t('assets.priceFromClose').replace('{date}', formatDisplayDate(reference.effectiveDate, lang))}
+              : t('assets.priceFromClose').replace('{date}', formatDate(reference.effectiveDate, lang, 'long'))}
             {reference.priceKind === 'close' && reference.effectiveDate !== reference.requestedDate && (
               <span className="ml-1 normal-case tracking-normal">
-                · {t('assets.priceFellBack').replace('{requested}', formatDisplayDate(reference.requestedDate, lang))}
+                · {t('assets.priceFellBack').replace('{requested}', formatDate(reference.requestedDate, lang, 'long'))}
               </span>
             )}
           </p>
@@ -365,10 +362,10 @@ export default function AddAsset() {
           }>
             {tier !== 'info' && <AlertTriangle className="h-3 w-3 shrink-0" />}
             {tier === 'info'
-              ? t('assets.deviationInfo').replace('{price}', refPrice.toFixed(2))
-              : t('assets.deviationWarn').replace('{price}', refPrice.toFixed(2)).replace('{pct}', pct)}
+              ? t('assets.deviationInfo').replace('{price}', money(refPrice))
+              : t('assets.deviationWarn').replace('{price}', money(refPrice)).replace('{pct}', pct)}
             <button type="button" onClick={() => setPriceSource('auto')}
-              className="ml-1 font-semibold text-primary hover:underline">
+              className="ml-1 inline-flex min-h-11 items-center font-semibold text-primary hover:underline md:min-h-0">
               {t('assets.useThatDayPrice')}
             </button>
           </p>
@@ -385,7 +382,7 @@ export default function AddAsset() {
 
         {/* O gün / bugün karşılaştırması — yalnızca otomatik fiyatta */}
         {priceSource === 'auto' && thenPrice != null && (
-          <div className="space-y-3 rounded-xl border border-border bg-secondary/50 p-3.5">
+          <div className="space-y-3 rounded-xl border border-border bg-secondary/50 p-4">
             {date === today ? (
               <div className="flex items-baseline justify-between">
                 <span className="text-ui text-muted-foreground">{t('buy.livePrice')}</span>
@@ -393,19 +390,19 @@ export default function AddAsset() {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-lg border border-border bg-card p-3">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
                     <div className="text-micro font-medium text-muted-foreground">{t(splitFactor !== 1 ? 'buy.thenPriceSplit' : 'buy.thenPrice')}</div>
                     <div className="tabular mt-0.5 text-body font-bold text-foreground">{money(thenPrice)}</div>
                   </div>
-                  <div className="rounded-lg border border-border bg-card p-3">
+                  <div>
                     <div className="text-micro font-medium text-muted-foreground">{t('buy.nowPrice')}</div>
                     <div className="tabular mt-0.5 text-body font-bold text-foreground">{nowPrice != null ? money(nowPrice) : '…'}</div>
                   </div>
                 </div>
-                <div className="flex items-baseline justify-between px-0.5">
+                <div className="flex items-baseline justify-between border-t border-border pt-3">
                   <span className="label text-muted-foreground">{t('buy.sinceThen')}</span>
-                  <span className={cn('tabular text-figure font-semibold', sinceThen == null ? 'text-muted-foreground' : sinceThen >= 0 ? 'text-up' : 'text-down')}>
+                  <span className={cn('tabular text-figure font-semibold', pctCls(sinceThen))}>
                     {formatPct(sinceThen)}
                   </span>
                 </div>
@@ -452,14 +449,8 @@ export default function AddAsset() {
         subtitle={symbol}
         actions={
           <>
-            <button onClick={() => setConfirmOpen(false)}
-              className="press h-12 w-1/2 rounded-[10px] border border-border bg-card text-ui font-semibold text-foreground hover:bg-secondary">
-              {t('common.cancel')}
-            </button>
-            <button onClick={() => handleSubmit()}
-              className="press h-12 w-1/2 rounded-[10px] bg-destructive text-ui font-semibold text-destructive-foreground hover:opacity-90">
-              {t('assets.confirmPriceKeep')}
-            </button>
+            <Button variant="outline" className="h-12 flex-1" onClick={() => setConfirmOpen(false)}>{t('common.cancel')}</Button>
+            <Button className="h-12 flex-1" onClick={() => handleSubmit()}>{t('assets.confirmPriceKeep')}</Button>
           </>
         }
       >

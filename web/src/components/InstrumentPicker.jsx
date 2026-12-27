@@ -4,7 +4,8 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useSymbolSearch, useWatchlist } from '@/hooks/queries'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Tooltip } from '@/components/ui/tooltip'
-import { catOf } from '@/lib/assetColors'
+import { Pill } from '@/components/ui/pill'
+import { SymbolBadge } from '@/components/SymbolBadge'
 import { keyOf, labelOf, matchQuick, parseKey } from '@/lib/instrument'
 import { cn } from '@/lib/utils'
 
@@ -70,26 +71,18 @@ export default function InstrumentPicker({ quick, selected = [], markets = ['BIS
 
   return (
     <div>
-      <div className="flex flex-wrap gap-2">
+      {/* Hap yoksa satır da yok: alanın üstünde boşluk kalmaz */}
+      <div className="mb-3 flex flex-wrap gap-2 empty:hidden">
         {[...quick, ...recent, ...others].map((q) => {
           const on = selected.includes(keyOf(q))
           return (
-            <button
-              key={keyOf(q)}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onPick(q)}
-              className={cn('press h-11 rounded-full border px-4 text-ui md:h-9',
-                on ? 'border-primary/30 bg-primary/10 font-semibold text-primary' : 'border-border bg-card text-foreground hover:bg-secondary')}
-            >
-              {labelOf(q, t)}
-            </button>
+            <Pill key={keyOf(q)} selected={on} onClick={() => onPick(q)}>{labelOf(q, t)}</Pill>
           )
         })}
       </div>
       <Popover open={shown} onOpenChange={setOpen}>
         <PopoverAnchor asChild>
-          <div ref={anchorRef} className="relative mt-3">
+          <div ref={anchorRef} className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <input
               value={query}
@@ -105,7 +98,7 @@ export default function InstrumentPicker({ quick, selected = [], markets = ['BIS
               aria-activedescendant={shown && options[cursor] ? `${listId}-${cursor}` : undefined}
               autoComplete="off"
               inputMode="search"
-              className="h-12 w-full rounded-[10px] border border-border bg-card pl-9 pr-3 text-body text-foreground placeholder:text-muted-foreground hover:border-input focus:border-primary focus:outline-none"
+              className="h-12 w-full rounded-[10px] border border-field bg-card pl-9 pr-3 text-body text-foreground placeholder:text-muted-foreground hover:border-muted-foreground focus:border-primary focus:outline-none"
             />
           </div>
         </PopoverAnchor>
@@ -123,7 +116,6 @@ export default function InstrumentPicker({ quick, selected = [], markets = ['BIS
         >
           {!searching && <p className="label px-2 pb-1 pt-2 text-muted-foreground">{t('pick.watched')}</p>}
           {options.map((o, i) => {
-            const cat = catOf(o.assetType)
             const label = labelOf(o, t)
             return (
               <div
@@ -135,9 +127,7 @@ export default function InstrumentPicker({ quick, selected = [], markets = ['BIS
                 onClick={() => choose(o)}
                 className={cn('flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-ui', i === cursor && 'bg-secondary')}
               >
-                <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-lg text-micro font-bold', cat.tint, cat.text)}>
-                  {(o.assetType === 'Gold' ? 'AU' : o.symbol).slice(0, 2)}
-                </span>
+                <SymbolBadge symbol={o.symbol} assetType={o.assetType} size="sm" />
                 <span className="shrink-0 font-semibold text-foreground">{label}</span>
                 {o.name && (
                   <Tooltip content={o.name}>

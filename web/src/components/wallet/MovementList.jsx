@@ -5,7 +5,8 @@ import { useMovements } from '@/hooks/queries'
 import { Section } from '@/components/Section'
 import { Segment } from '@/components/Segment'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatMoney } from '@/lib/format'
+import { formatDate, toDateString } from '@/lib/date'
+import { formatSignedMoney } from '@/lib/format'
 
 const KINDS = {
   Deposit: ['deposit', ArrowDownToLine],
@@ -22,11 +23,10 @@ export default function MovementList() {
   const { t, lang } = useLanguage()
   const { data: movements = [], isLoading, isError } = useMovements()
   const [filter, setFilter] = useState('all')
-  const locale = lang === 'tr' ? 'tr-TR' : 'en-US'
   const shown = movements.filter((m) => filter === 'all' || KINDS[m.kind][0] === filter)
   const days = new Map()
   for (const m of shown) {
-    const day = new Date(m.createdAt).toDateString()
+    const day = toDateString(new Date(m.createdAt))
     days.set(day, [...(days.get(day) ?? []), m])
   }
 
@@ -52,7 +52,7 @@ export default function MovementList() {
           {[...days].map(([day, rows]) => (
             <div key={day}>
               <h3 className="label tabular border-t border-border bg-secondary px-4 py-2 text-muted-foreground">
-                {new Date(day).toLocaleDateString(locale, { day: 'numeric', month: 'long', weekday: 'long' })}
+                {formatDate(day, lang, 'weekday')}
               </h3>
               <ul className="divide-y divide-border border-t border-border">
                 {rows.map((m) => {
@@ -65,13 +65,13 @@ export default function MovementList() {
                       <span className="min-w-0 flex-1">
                         <span className="block text-body text-foreground">{t(`wallet.kind.${m.kind}`)}</span>
                         <span className="tabular block text-micro text-muted-foreground">
-                          {new Date(m.createdAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
+                          {formatDate(m.createdAt, lang, 'time')}
                         </span>
                       </span>
                       <span className="shrink-0 text-right">
                         {m.amounts.map((a) => (
                           <span key={a.currency} className="tabular block text-body font-semibold text-foreground">
-                            {a.amount > 0 ? '+' : '−'}{formatMoney(Math.abs(a.amount), a.currency)}
+                            {formatSignedMoney(a.amount, a.currency)}
                           </span>
                         ))}
                       </span>

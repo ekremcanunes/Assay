@@ -81,7 +81,7 @@ export default function OtpInput({ value, onChange, onComplete, disabled, invali
           className={cn(
             'tabular h-14 w-full min-w-0 md:h-12 rounded-[10px] border bg-card text-center font-mono text-figure text-foreground',
             'focus:border-primary focus:outline-none disabled:opacity-50',
-            invalid ? 'border-destructive' : value[i] ? 'border-input' : 'border-border',
+            invalid ? 'border-destructive' : 'border-field',
           )}
         />
       ))}

@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { ChevronDown, CircleAlert, CircleCheck, CircleX, Clock } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useDeposits } from '@/hooks/queries'
-import { useDateTime } from '@/hooks/useDateTime'
 import { Section } from '@/components/Section'
 import Steps from '@/components/wallet/Steps'
 import { Skeleton } from '@/components/ui/skeleton'
+import { formatDate } from '@/lib/date'
 import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -49,8 +49,8 @@ export default function DepositList() {
 }
 
 function DepositRow({ deposit: d }) {
-  const { t } = useLanguage()
-  const when = useDateTime()
+  const { t, lang } = useLanguage()
+  const when = (value) => formatDate(value, lang, 'dateTime')
   // null: kullanıcı dokunmadı. Bekleyen açık durur, sonuçlanınca kendiliğinden kapanır.
   const [chosen, setChosen] = useState(null)
   const open = chosen ?? isOpen(d)

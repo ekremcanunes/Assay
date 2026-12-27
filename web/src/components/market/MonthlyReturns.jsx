@@ -3,10 +3,11 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useMonthlyCloses } from '@/hooks/queries'
 import { Section } from '@/components/Section'
 import { Skeleton } from '@/components/ui/skeleton'
+import { formatDate } from '@/lib/date'
 import { monthlyReturns } from '@/lib/monthly'
 import { cn } from '@/lib/utils'
 import { heatFill } from './heatFill'
-import { num } from './marketFormat'
+import { num } from '@/lib/format'
 
 const HEAT_MAX_MONTH = 15 // aylık değişim günlükten büyüktür; renk %15'te doyar
 // ±0,05 altı yuvarlanınca sıfırdır; işaretsiz yazılır ("-0,0" olmasın)
@@ -18,10 +19,7 @@ export default function MonthlyReturns({ market, symbol, assetType, label }) {
   const { t, lang } = useLanguage()
   const { data, isLoading } = useMonthlyCloses(market, symbol, assetType)
   const { years, average, ups } = useMemo(() => monthlyReturns(data?.months ?? []), [data])
-  const names = useMemo(() => {
-    const fmt = new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-US', { month: 'short' })
-    return Array.from({ length: 12 }, (_, m) => fmt.format(new Date(2024, m, 1)))
-  }, [lang])
+  const names = Array.from({ length: 12 }, (_, m) => formatDate(new Date(2024, m, 1), lang, 'monthShort'))
 
   const cell = 'tabular h-9 min-w-12 rounded-sm text-center text-micro font-medium text-foreground'
   const head = 'sticky left-0 z-10 bg-popover pr-3 text-left text-ui font-semibold text-foreground'

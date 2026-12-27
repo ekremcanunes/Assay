@@ -9,11 +9,12 @@ import { Section } from '@/components/Section'
 import { Segment } from '@/components/Segment'
 import { MoneyInput } from '@/components/ui/money-input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { QUICK_WITH_INDEX, currencyOf, currencySign, keyOf, labelOf, parseKey } from '@/lib/instrument'
+import { QUICK_WITH_INDEX, currencyOf, keyOf, labelOf, parseKey } from '@/lib/instrument'
 import { rebase } from '@/lib/compare'
 import { cn } from '@/lib/utils'
 import RelativeSection from './RelativeSection'
-import { num, pct, pctCls } from './marketFormat'
+import { formatMoney, formatPct, num, pctCls } from '@/lib/format'
+import { formatDate } from '@/lib/date'
 
 // Seri rengi yerine göredir ve yalnız ayırt eder (GoldFxPanel'deki gibi). Çıkarılan serinin yeri boş kalır:
 // kalanların rengi değişmez.
@@ -57,12 +58,12 @@ export default function ComparePanel() {
   const currencies = new Set(picked.map(currencyOf))
   const mixed = currencies.size > 1
   const currency = mixed ? null : [...currencies][0] ?? 'TRY'
-  const money = (v, d) => (currency ? `${num(v, d)} ${currencySign(currency)}` : num(v, d))
+  const money = (v, d) => (currency ? formatMoney(v, currency, d) : num(v, d))
   const amountLabel = money(amount, Number.isInteger(amount) ? 0 : 2)
   const title = t('compare.title').replace('{amount}', mixed ? t('compare.units').replace('{n}', amountLabel) : amountLabel)
   const axisDigits = amount < DEFAULT_AMOUNT ? 2 : 0
   const format = useCallback((v) => num(v, axisDigits), [axisDigits])
-  const day = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' })
+  const day = (iso) => formatDate(iso, lang, 'long')
 
   return (
     <div className="space-y-4">
@@ -105,7 +106,7 @@ export default function ComparePanel() {
                     {last != null ? (
                       <>
                         <span className="tabular text-ui text-foreground">{money(last)}</span>
-                        <span className={cn('tabular w-20 text-right text-ui font-semibold', pctCls(last - amount))}>{pct((last / amount - 1) * 100)}</span>
+                        <span className={cn('tabular w-24 text-right text-ui font-semibold', pctCls(last - amount))}>{formatPct((last / amount - 1) * 100)}</span>
                       </>
                     ) : !loading && <span className="text-micro text-muted-foreground">{t('chart.noData')}</span>}
                     <button

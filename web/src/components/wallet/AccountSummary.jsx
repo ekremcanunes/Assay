@@ -9,7 +9,7 @@ export default function AccountSummary({ label, parts, loading, note, children }
   const total = known ? parts.reduce((sum, p) => sum + p.value, 0) : null
 
   return (
-    <section className="rounded-xl border border-border bg-card p-4 shadow-card md:p-5">
+    <section className="rounded-xl border border-border bg-card p-4 shadow-card">
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div className="min-w-0">
           <h2 className="label text-muted-foreground">{label}</h2>

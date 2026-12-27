@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 
 // Bir içerik bloğu: başlık + meta + sağda aksiyon, altında gövde. Beyaz kart + hairline + hafif ambient gölge.
@@ -16,18 +17,9 @@ export function Section({ title, meta, action, className, bodyClassName, childre
   )
 }
 
-// Delta çipi — YALNIZCA kâr/zarar için (yeşil/kırmızı semantiktir)
-export function DeltaChip({ value, suffix = '%' }) {
-  if (value == null) return null
-  const up = value >= 0
+// Kart başlığındaki "Tümü" bağlantısı. Telefonda dokunma alanı 44px; eksi pay başlık satırını uzatmaz.
+export function SectionLink({ to, children }) {
   return (
-    <span
-      className={cn(
-        'tabular mt-2 inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-micro font-semibold',
-        up ? 'chip-up' : 'chip-down'
-      )}
-    >
-      {up ? '▲' : '▼'} {up ? '+' : ''}{value.toFixed(2)}{suffix}
-    </span>
+    <Link to={to} className="-my-2 inline-flex min-h-11 items-center text-ui font-semibold text-primary hover:underline md:my-0 md:min-h-0">{children}</Link>
   )
 }

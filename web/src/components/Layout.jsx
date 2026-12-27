@@ -101,6 +101,8 @@ export default function Layout() {
     ? [{ to: '/wallet', label: t('nav.wallet'), icon: CreditCard }, { to: '/trading', label: t('nav.trading'), icon: ArrowLeftRight }]
     : []
   const simItem = { to: '/simulator', label: t('nav.simulator'), icon: PiggyBank }
+  // Alt çubukta sekmesi olmayan sayfada "Menü" seçili görünür: kullanıcı nerede olduğunu bilir
+  const inMenu = ['/watchlist', '/simulator', '/wallet', '/trading', '/account'].some((p) => pathname.startsWith(p))
 
   // Hesap, tema ve dil Ayarlar sayfasında (/account). Kenar çubuğunda yalnız baş harfli tek satır:
   // e-posta burada yazılmaz, kırpılmaz; tamamı Ayarlar'da görünür.
@@ -157,7 +159,8 @@ export default function Layout() {
       {/* Bone içerik tuvali — padding'i Page bileşeni yönetir (başlık kenara yapışsın diye) */}
       {/* Mobilde kaydırmayı belge yapar (adres çubuğu gizlenebilsin); md+ eski düzen.
           Alt çubuğun altında içerik kalmasın diye çubuk yüksekliği + iPhone ana ekran çizgisi kadar boşluk */}
-      <main ref={mainRef} className="min-w-0 pb-[calc(64px+env(safe-area-inset-bottom))] text-foreground md:flex-1 md:overflow-auto md:pb-0">
+      {/* relative: içerideki sr-only (absolute) öğeler belgeyi uzatıp ikinci kaydırma çubuğu çıkarmasın */}
+      <main ref={mainRef} className="relative min-w-0 pb-[calc(64px+env(safe-area-inset-bottom))] text-foreground md:flex-1 md:overflow-auto md:pb-0 md:[scrollbar-gutter:stable]">
         <StatusBar now={now} />
         <Outlet />
       </main>
@@ -170,10 +173,11 @@ export default function Layout() {
         <button
           onClick={() => setMenuOpen(true)}
           aria-label={t('nav.menu')}
-          className="flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-muted-foreground"
+          className={cn('relative flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 px-0.5', inMenu ? 'text-primary' : 'text-muted-foreground')}
         >
           <Menu className="h-[22px] w-[22px] shrink-0" />
-          <span className="w-full truncate text-center text-micro">{t('nav.menu')}</span>
+          <span className={cn('w-full truncate text-center text-micro', inMenu && 'font-semibold')}>{t('nav.menu')}</span>
+          {inMenu && <span className="absolute bottom-1 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />}
         </button>
       </nav>
 
@@ -190,7 +194,7 @@ export default function Layout() {
               <button
                 onClick={() => setMenuOpen(false)}
                 aria-label={t('nav.menuClose')}
-                className="rounded-lg p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"
+                className="-mr-2 grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </button>

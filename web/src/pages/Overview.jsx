@@ -1,23 +1,22 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useDashboard, useHoldings, useMarketOverview, useRecentTransactions } from '@/hooks/queries'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Page, GhostAction, PrimaryAction } from '@/components/Page'
-import { Section } from '@/components/Section'
+import { Section, SectionLink } from '@/components/Section'
 import { AreaSpark } from '@/components/AreaSpark'
 import { catOf } from '@/lib/assetColors'
 import { summarizeCategories, CATEGORY_TYPES } from '@/lib/portfolioCategories'
 import { splitQuantities } from '@/lib/split'
-import { num, pct, pctCls } from '@/components/market/marketFormat'
+import { formatMoney, formatPct, formatQuantity, formatShare, formatSignedMoney, num, pctCls } from '@/lib/format'
+import { formatDate } from '@/lib/date'
+import { headRowCls, tdCls, thCls } from '@/lib/tableStyles'
+import { cn } from '@/lib/utils'
+import { SymbolBadge } from '@/components/SymbolBadge'
+import { Pill } from '@/components/ui/pill'
 import { ArrowRight, Lock, MessageCircle, Plus } from 'lucide-react'
 
-const formatTry = (v) =>
-  new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(v ?? 0)
-
-const formatMoney = (v, currency = 'TRY') =>
-  new Intl.NumberFormat(currency === 'TRY' ? 'tr-TR' : 'en-US', { style: 'currency', currency, maximumFractionDigits: 2 }).format(v)
-
-const formatQty = (v) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 4 }).format(v)
+const formatTry = (v) => formatMoney(v, 'TRY', 0)
 
 const CATEGORY_LABELS = { Stock: 'assets.stock', Currency: 'assets.currency', Gold: 'assets.gold' }
 const TOP_HOLDINGS = 5
@@ -42,29 +41,30 @@ export default function Overview() {
   return (
     <Page
       title={t('overview.title')}
+      meta={t('overview.meta')}
       actions={
         <>
           <GhostAction onClick={() => navigate('/assets')} aria-label={t('overview.allAssets')}>
             <span className="hidden sm:inline">{t('overview.allAssets')}</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </GhostAction>
           <PrimaryAction onClick={() => navigate('/assets/buy')}>
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
             {t('assets.buy')}
           </PrimaryAction>
         </>
       }
     >
       {isLoading || holdingsLoading ? (
-        <div className="mx-auto max-w-screen-2xl space-y-4">
+        <div className="space-y-4">
           <Skeleton className="h-44 w-full" />
           <Skeleton className="h-72 w-full" />
         </div>
       ) : (
-        <div className="mx-auto grid max-w-screen-2xl gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="grid content-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             {/* Ana KPI: net varlık + dağılım (renk yalnızca ayırt eder) */}
-            <section className="rounded-xl border border-border bg-card p-4 shadow-card md:p-5">
+            <section className="rounded-xl border border-border bg-card p-4 shadow-card">
               <div className="label text-muted-foreground">{t('overview.netWorth')}</div>
               <div className="tabular my-1 text-title font-bold text-foreground">{formatTry(total)}</div>
               <div className="tabular text-micro font-medium text-muted-foreground">
@@ -76,16 +76,16 @@ export default function Overview() {
                   <div key={c.key} className={`h-full ${c.dot}`} style={{ width: `${c.share * 100}%` }} />
                 ))}
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-3">
+              <div className="mt-3 grid grid-cols-3 gap-4">
                 {cats.map((c) => (
                   <div key={c.key} className="min-w-0">
                     <div className="tabular flex items-center gap-1.5 text-micro text-muted-foreground">
                       <span className={`h-2 w-2 shrink-0 rounded-full ${c.dot}`} />
-                      <span className="truncate">{c.label} · %{(c.share * 100).toFixed(0)}</span>
+                      <span className="truncate">{c.label} · {formatShare(c.share * 100)}</span>
                     </div>
                     <div className="tabular truncate text-body font-semibold text-foreground">{formatTry(c.value)}</div>
                     {c.changePct != null && (
-                      <div className={`tabular text-micro font-semibold ${pctCls(c.changePct)}`}>{pct(c.changePct)}</div>
+                      <div className={`tabular text-micro font-semibold ${pctCls(c.changePct)}`}>{formatPct(c.changePct)}</div>
                     )}
                   </div>
                 ))}
@@ -109,33 +109,33 @@ function MarketCard() {
   const { t } = useLanguage()
   const { data } = useMarketOverview()
   const rows = [
-    { label: 'BIST 100', q: data?.indices?.find((i) => i.symbol === 'XU100.IS') },
-    { label: 'USD/TRY', q: data?.strip?.find((q) => q.symbol === 'USD') },
-    { label: t('overview.gramGold'), q: data?.strip?.find((q) => q.symbol === 'XAU') },
+    { label: 'BIST 100', type: 'Index', q: data?.indices?.find((i) => i.symbol === 'XU100.IS') },
+    { label: 'USD/TRY', type: 'Currency', q: data?.strip?.find((q) => q.symbol === 'USD') },
+    { label: t('overview.gramGold'), type: 'Gold', q: data?.strip?.find((q) => q.symbol === 'XAU') },
   ].filter((r) => r.q)
 
   return (
     <Section
       title={t('overview.market')}
-      action={<Link to="/market" className="text-ui font-semibold text-primary hover:underline">{t('overview.goToMarket')}</Link>}
+      action={<SectionLink to="/market">{t('overview.goToMarket')}</SectionLink>}
     >
       <div className="px-4 pb-2">
         {rows.length === 0 ? (
           <Skeleton className="mb-2 h-32 w-full" />
         ) : (
-          rows.map(({ label, q }) => (
+          rows.map(({ label, type, q }) => (
             <div key={label} className="flex min-h-[52px] items-center gap-3 border-b border-border py-2 last:border-b-0">
               <div className="min-w-0 flex-1">
                 <div className="text-ui font-semibold text-foreground">{label}</div>
-                <div className="tabular text-micro text-muted-foreground">{num(q.price)}</div>
+                <div className="tabular text-micro text-muted-foreground">{type === 'Index' ? num(q.price) : formatMoney(q.price)}</div>
               </div>
               <AreaSpark
                 values={q.spark ?? []}
-                color={`hsl(var(${(q.changePercent ?? 0) >= 0 ? '--up' : '--down'}))`}
+                color={catOf(type).color}
                 className="h-6 w-16 shrink-0"
               />
-              <span className={`tabular w-16 shrink-0 text-right text-ui font-semibold ${pctCls(q.changePercent)}`}>
-                {pct(q.changePercent)}
+              <span className={`tabular w-20 shrink-0 text-right text-ui font-semibold ${pctCls(q.changePercent)}`}>
+                {formatPct(q.changePercent)}
               </span>
             </div>
           ))
@@ -154,7 +154,7 @@ function TopHoldings({ holdings, total }) {
     <Section
       title={t('overview.holdings')}
       meta={t('overview.byValue')}
-      action={<Link to="/assets" className="text-ui font-semibold text-primary hover:underline">{t('overview.all')}</Link>}
+      action={<SectionLink to="/assets">{t('overview.all')}</SectionLink>}
     >
       {top.length === 0 ? (
         <p className="px-4 pb-4 text-ui text-muted-foreground">{t('portfolio.empty')}</p>
@@ -162,38 +162,35 @@ function TopHoldings({ holdings, total }) {
         <div className="overflow-x-auto">
           <table className="tabular w-full text-ui">
             <thead>
-              <tr className="label text-right text-muted-foreground">
-                <th className="px-4 py-2 text-left font-semibold">{t('overview.colAsset')}</th>
-                <th className="hidden px-2 py-2 font-semibold md:table-cell">{t('overview.colQty')}</th>
-                <th className="px-2 py-2 font-semibold">{t('overview.colValue')}</th>
-                <th className="hidden px-2 py-2 font-semibold sm:table-cell">{t('overview.colShare')}</th>
-                <th className="px-4 py-2 font-semibold">{t('overview.colPl')}</th>
+              <tr className={cn(headRowCls, 'text-right')}>
+                <th className={cn(thCls, 'text-left')}>{t('overview.colAsset')}</th>
+                <th className={cn(thCls, 'hidden md:table-cell')}>{t('overview.colQty')}</th>
+                <th className={thCls}>{t('overview.colValue')}</th>
+                <th className={cn(thCls, 'hidden sm:table-cell')}>{t('overview.colShare')}</th>
+                <th className={thCls}>{t('overview.colPl')}</th>
               </tr>
             </thead>
             <tbody className="text-right">
               {top.map((h) => {
-                const c = catOf(h.assetType)
                 const pl = h.unrealizedProfitLoss
                 return (
                   <tr key={h.id} className="border-t border-border">
-                    <td className="px-4 py-2.5 text-left">
-                      <div className="flex min-h-[32px] items-center gap-2.5">
-                        <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-micro font-bold ${c.tint} ${c.text}`}>
-                          {h.symbol.slice(0, 2)}
-                        </span>
+                    <td className={cn(tdCls, 'text-left')}>
+                      <div className="flex items-center gap-2.5">
+                        <SymbolBadge symbol={h.symbol} assetType={h.assetType} size="sm" />
                         <div className="min-w-0">
                           <div className="truncate font-semibold text-foreground">{h.symbol}</div>
                           <div className="truncate text-micro text-foreground">{t(CATEGORY_LABELS[h.assetType] ?? 'assets.currency')}</div>
                         </div>
                       </div>
                     </td>
-                    <td className="hidden px-2 py-2.5 text-foreground md:table-cell">{formatQty(h.quantity)}</td>
-                    <td className="px-2 py-2.5 font-semibold text-foreground">{h.priceAvailable ? formatTry(h.valueInTry) : '—'}</td>
-                    <td className="hidden px-2 py-2.5 text-muted-foreground sm:table-cell">
-                      {total > 0 && h.priceAvailable ? `%${((h.valueInTry / total) * 100).toFixed(0)}` : '—'}
+                    <td className={cn(tdCls, 'hidden text-foreground md:table-cell')}>{formatQuantity(h.quantity)}</td>
+                    <td className={cn(tdCls, 'font-semibold text-foreground')}>{h.priceAvailable ? formatTry(h.valueInTry) : '—'}</td>
+                    <td className={cn(tdCls, 'hidden text-muted-foreground sm:table-cell')}>
+                      {total > 0 && h.priceAvailable ? formatShare((h.valueInTry / total) * 100) : '—'}
                     </td>
-                    <td className={`px-4 py-2.5 font-semibold ${pl > 0 ? 'text-up' : pl < 0 ? 'text-down' : 'text-muted-foreground'}`}>
-                      {pl != null ? `${pl > 0 ? '+' : ''}${formatMoney(pl, h.currency)}` : '—'}
+                    <td className={cn(tdCls, 'font-semibold', pl > 0 ? 'text-up' : pl < 0 ? 'text-down' : 'text-muted-foreground')}>
+                      {formatSignedMoney(pl, h.currency)}
                     </td>
                   </tr>
                 )
@@ -209,19 +206,18 @@ function TopHoldings({ holdings, total }) {
 const TX_LABELS = { AssetBuy: 'overview.txBuy', AssetSell: 'overview.txSell', AssetSplit: 'overview.txSplit' }
 const splitText = (tx) => {
   const { before, after } = splitQuantities(tx)
-  return `${formatQty(before)} → ${formatQty(after)}`
+  return `${formatQuantity(before)} → ${formatQuantity(after)}`
 }
 
 // Son işlemler: en yeni 5 alış/satış/bölünme
 function RecentTransactions() {
   const { t, lang } = useLanguage()
   const { data: items = [], isLoading } = useRecentTransactions(5)
-  const date = (d) => new Date(d).toLocaleDateString(lang === 'en' ? 'en-US' : 'tr-TR', { day: 'numeric', month: 'short' })
 
   return (
     <Section
       title={t('overview.recent')}
-      action={<Link to="/assets" className="text-ui font-semibold text-primary hover:underline">{t('overview.all')}</Link>}
+      action={<SectionLink to="/assets">{t('overview.all')}</SectionLink>}
     >
       <div className="px-4 pb-2">
         {isLoading ? (
@@ -236,8 +232,8 @@ function RecentTransactions() {
                   {t(TX_LABELS[tx.type]).replace('{symbol}', tx.symbol ?? '')}
                 </div>
                 <div className="tabular truncate text-micro text-muted-foreground">
-                  {date(tx.date)}
-                  {tx.quantity != null && tx.unitPrice != null && ` · ${formatQty(tx.quantity)} × ${formatMoney(tx.unitPrice, tx.currency)}`}
+                  {formatDate(tx.date, lang, 'short')}
+                  {tx.quantity != null && tx.unitPrice != null && ` · ${formatQuantity(tx.quantity)} × ${formatMoney(tx.unitPrice, tx.currency)}`}
                   {tx.type === 'AssetSplit' && ` · ${splitText(tx)}`}
                 </div>
               </div>
@@ -260,7 +256,7 @@ function AskPlaceholder() {
   const questions = ['overview.askQ1', 'overview.askQ2', 'overview.askQ3']
 
   return (
-    <section className="flex flex-col rounded-xl border border-dashed border-border p-4 md:p-5">
+    <section className="flex flex-col rounded-xl border border-dashed border-border p-4">
       <div className="flex items-start gap-2.5">
         <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
           <MessageCircle className="h-4 w-4" />
@@ -283,9 +279,7 @@ function AskPlaceholder() {
 
       <div className="mt-4 flex flex-wrap gap-2">
         {questions.map((k) => (
-          <button key={k} type="button" disabled className="h-8 cursor-not-allowed rounded-full border border-border px-3 text-ui text-muted-foreground">
-            {t(k)}
-          </button>
+          <Pill key={k} size="sm" disabled>{t(k)}</Pill>
         ))}
       </div>
 
@@ -298,7 +292,7 @@ function AskPlaceholder() {
           autoComplete="off"
           inputMode="text"
           placeholder={t('overview.askPlaceholder')}
-          className="h-12 min-w-0 flex-1 cursor-not-allowed rounded-[10px] border border-border bg-card px-3 text-body text-foreground placeholder:text-muted-foreground"
+          className="h-12 min-w-0 flex-1 cursor-not-allowed rounded-[10px] border border-field bg-card px-3.5 text-body text-foreground placeholder:text-muted-foreground"
         />
         <button type="submit" disabled className="h-12 cursor-not-allowed rounded-[10px] bg-secondary px-4 text-ui font-semibold text-muted-foreground">
           {t('overview.askSend')}

@@ -1,3 +1,5 @@
+import { formatDate } from './date'
+
 // BIST seans durumu — saf hesap. Backend BIST 100 satırında Yahoo'nun son/şimdiki seans
 // sınırlarını (sessionStart/End) ve son işlem zamanını (asOf) verir. Açık/kapalı hükmü burada,
 // anlık saatle verilir: overview 5 dk önbellekte kalır, hüküm orada verilseydi bayat olabilirdi.
@@ -11,11 +13,10 @@ export function sessionOf(index, now = new Date()) {
   }
 }
 
-// "18:10" (bugünse) veya "30.10 18:10" — İstanbul saatiyle
-export function formatAsOf(date, now = new Date()) {
+// "18:10" (bugünse) veya "25 Ara 18:10" — İstanbul saatiyle
+export function formatAsOf(date, now = new Date(), lang = 'tr') {
   if (!date) return null
-  const opts = { timeZone: 'Europe/Istanbul' }
-  const time = date.toLocaleTimeString('tr-TR', { ...opts, hour: '2-digit', minute: '2-digit' })
-  const day = (d) => d.toLocaleDateString('tr-TR', opts)
-  return day(date) === day(now) ? time : `${date.toLocaleDateString('tr-TR', { ...opts, day: '2-digit', month: '2-digit' })} ${time}`
+  const zone = 'Europe/Istanbul'
+  const sameDay = formatDate(date, lang, 'medium', zone) === formatDate(now, lang, 'medium', zone)
+  return formatDate(date, lang, sameDay ? 'time' : 'dateTime', zone)
 }

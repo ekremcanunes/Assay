@@ -4,7 +4,7 @@ import { Section } from '@/components/Section'
 import { Segment } from '@/components/Segment'
 import { cn } from '@/lib/utils'
 import { LISTS, rowsOf } from './highlightLists'
-import { num, pctCls } from './marketFormat'
+import { formatMoney, pctCls } from '@/lib/format'
 
 const COUNT = 5
 
@@ -51,7 +51,7 @@ export default function Highlights({ stocks, indexLabel, isSelected, onOpen }) {
                       <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-secondary">
                         <span className={cn('block h-full rounded-full', l.bar)} style={{ width: `${Math.max(4, (v / l.rows[0].v) * 100)}%` }} />
                       </span>
-                      <span className="tabular shrink-0 text-micro text-muted-foreground">{num(s.price)}</span>
+                      <span className="tabular shrink-0 text-micro text-muted-foreground">{formatMoney(s.price)}</span>
                     </span>
                   </button>
                 </li>

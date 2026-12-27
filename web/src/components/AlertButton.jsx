@@ -6,9 +6,10 @@ import InstrumentPicker from '@/components/InstrumentPicker'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { MoneyInput } from '@/components/ui/money-input'
-import { num, pct } from '@/components/market/marketFormat'
+import { Pill } from '@/components/ui/pill'
+import { formatMoney, formatPct } from '@/lib/format'
 import { apiErrorMessage } from '@/lib/apiError'
-import { QUICK, currencySign, keyOf, labelOf } from '@/lib/instrument'
+import { QUICK, keyOf, labelOf } from '@/lib/instrument'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
@@ -48,7 +49,7 @@ export function AlertModal({ instrument, initial, onClose }) {
   const add = useAddAlert()
 
   const price = quote ? (quote.nativeCurrency === 'USD' ? quote.priceInUsd : quote.priceInTry) : null
-  const sign = currencySign(quote?.nativeCurrency)
+  const currency = quote?.nativeCurrency || 'TRY'
   const value = Number(target)
   const valid = value > 0 && price != null && value !== price
 
@@ -76,26 +77,20 @@ export function AlertModal({ instrument, initial, onClose }) {
         {picked && (
           <>
             <p className="text-ui text-muted-foreground">
-              {isLoading ? t('common.loading') : price == null ? t('asset.noPrice') : <>{t('alert.now')} <span className="tabular font-semibold text-foreground">{num(price)} {sign}</span></>}
+              {isLoading ? t('common.loading') : price == null ? t('asset.noPrice') : <>{t('alert.now')} <span className="tabular font-semibold text-foreground">{formatMoney(price, currency)}</span></>}
             </p>
             <label htmlFor="alert-target" className="label mb-2 mt-4 block text-muted-foreground">{t('alert.target')}</label>
-            <MoneyInput id="alert-target" autoFocus={!!instrument} currency={quote?.nativeCurrency || 'TRY'} value={target} onChange={setTarget} maxLength={14} disabled={price == null} />
+            <MoneyInput id="alert-target" autoFocus={!!instrument} currency={currency} value={target} onChange={setTarget} maxLength={14} disabled={price == null} />
             <div className="mt-2 grid grid-cols-4 gap-1.5">
               {STEPS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  disabled={price == null}
-                  onClick={() => setTarget((price * (1 + s / 100)).toFixed(2))}
-                  className="press tabular h-11 rounded-full border border-border bg-card text-micro text-foreground hover:bg-secondary disabled:opacity-50 md:h-9"
-                >
-                  {s > 0 ? '+' : '−'}%{Math.abs(s)}
-                </button>
+                <Pill key={s} size="sm" disabled={price == null} onClick={() => setTarget((price * (1 + s / 100)).toFixed(2))}>
+                  {formatPct(s, 0)}
+                </Pill>
               ))}
             </div>
             <p className="tabular mt-4 min-h-10 text-ui text-foreground">
               {valid
-                ? t(value > price ? 'alert.above' : 'alert.below').replace('{price}', `${num(value)} ${sign}`).replace('{pct}', pct((value / price - 1) * 100))
+                ? t(value > price ? 'alert.above' : 'alert.below').replace('{price}', formatMoney(value, currency)).replace('{pct}', formatPct((value / price - 1) * 100))
                 : <span className="text-muted-foreground">{t('alert.hint')}</span>}
             </p>
           </>

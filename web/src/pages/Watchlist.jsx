@@ -6,7 +6,7 @@ import AlertsButton from '@/components/AlertsButton'
 import WatchlistPanel from '@/components/market/WatchlistPanel'
 import { cn } from '@/lib/utils'
 
-// İzleme listesi sayfası (/watchlist). İçerik Piyasa · İzlediklerim sekmesiyle aynı bileşen; özet yalnız burada. Fiyat alarmları başlıktaki zildedir.
+// İzleme listesi sayfası (/watchlist). İçerik Piyasa · İzleme listesi sekmesiyle aynı bileşen; özet yalnız burada. Fiyat alarmları başlıktaki zildedir.
 export default function Watchlist() {
   const { t } = useLanguage()
   const [summaryOpen, setSummaryOpen] = useState(false)
@@ -20,9 +20,9 @@ export default function Watchlist() {
             onClick={() => setSummaryOpen((o) => !o)}
             aria-pressed={summaryOpen}
             aria-controls="watch-summary"
-            className={cn('h-11 md:h-9', summaryOpen && 'border-primary/30 bg-primary/10 text-primary hover:bg-primary/10')}
+            className={cn(summaryOpen && 'border-primary/30 bg-primary/10 text-primary hover:bg-primary/10')}
           >
-            <ChartColumn className="h-3.5 w-3.5" aria-hidden="true" />
+            <ChartColumn className="h-4 w-4" aria-hidden="true" />
             {t('watch.summary')}
           </GhostAction>
           <AlertsButton />

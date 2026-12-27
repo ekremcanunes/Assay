@@ -1,20 +1,20 @@
 import { useLanguage } from '@/contexts/LanguageContext'
 import { cn } from '@/lib/utils'
 import { heatFill, HEAT_MAX } from './heatFill'
-import { num, pct } from './marketFormat'
+import { formatMoney, formatPct } from '@/lib/format'
 
 // Isı haritası: her hisse eşit kutu, renk günlük değişim. Kutu boyu bilgi taşımaz (piyasa değeri verimiz yok, VR-01).
 export default function HeatMap({ stocks, isSelected, onOpen }) {
   const { t } = useLanguage()
   return (
-    <div className="border-t border-border p-3 md:p-4">
+    <div className="border-t border-border p-4">
       <div className="grid grid-cols-4 gap-1 sm:grid-cols-6 lg:grid-cols-[repeat(auto-fill,minmax(80px,1fr))]">
         {stocks.map((s) => (
           <button
             key={s.symbol}
             type="button"
             onClick={() => onOpen(s)}
-            aria-label={`${s.symbol}, ${s.name}, ${num(s.price)} ₺, ${pct(s.changePercent)}`}
+            aria-label={`${s.symbol}, ${s.name}, ${formatMoney(s.price)}, ${formatPct(s.changePercent)}`}
             style={{ background: heatFill(s.changePercent) }}
             className={cn(
               'press flex h-16 min-w-0 flex-col items-center justify-center rounded-lg border hover:border-foreground/40',
@@ -22,7 +22,7 @@ export default function HeatMap({ stocks, isSelected, onOpen }) {
             )}
           >
             <span className="max-w-full truncate text-ui font-bold text-foreground">{s.symbol}</span>
-            <span className="tabular text-micro font-semibold text-foreground">{pct(s.changePercent)}</span>
+            <span className="tabular text-micro font-semibold text-foreground">{formatPct(s.changePercent)}</span>
           </button>
         ))}
       </div>

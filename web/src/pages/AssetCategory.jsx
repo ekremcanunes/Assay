@@ -3,14 +3,12 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { usePortfolioSummary } from '@/hooks/usePortfolioSummary'
 import { usePriceHistory } from '@/hooks/queries'
 import { Page, PrimaryAction } from '@/components/Page'
-import { PortfolioStrip } from '@/components/PortfolioStrip'
 import { StoryHero } from '@/components/StoryHero'
 import HoldingsList from '@/components/HoldingsList'
+import { formatMoney } from '@/lib/format'
 import { catOf } from '@/lib/assetColors'
 import { typeOf, buyPath, CATEGORY_SERIES } from '@/lib/portfolioCategories'
 import { Plus } from 'lucide-react'
-
-const money = (v) => new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(v ?? 0)
 
 // Kategori detayı (/assets/gold): kart buraya büyür, altında o kategorinin varlıkları
 export default function AssetCategory() {
@@ -18,7 +16,7 @@ export default function AssetCategory() {
   const type = typeOf(category)
   const { t } = useLanguage()
   const navigate = useNavigate()
-  const { holdings, isLoading, error, total, totalPct, categories } = usePortfolioSummary()
+  const { holdings, isLoading, error, categories } = usePortfolioSummary()
   const s = CATEGORY_SERIES[type] ?? CATEGORY_SERIES.Stock
   const { data: history } = usePriceHistory(s.market, type ? s.symbol : null, s.assetType, '1y')
 
@@ -30,26 +28,28 @@ export default function AssetCategory() {
   return (
     <Page
       title={name}
+      meta={summary.count ? `${summary.count} ${t('overview.assetCount')}` : t('portfolio.empty')}
+      back={{ label: t('portfolio.back'), onClick: () => navigate('/assets', { viewTransition: true }) }}
       actions={
         <PrimaryAction onClick={() => navigate(buyPath({ type }))}>
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           {t('assets.buy')}
         </PrimaryAction>
       }
-      band={<PortfolioStrip total={total} totalPct={totalPct} categories={categories} />}
     >
+      <div className="space-y-4">
       <StoryHero
         vt={`cat-${category}`}
-        title={name}
-        value={money(summary.value)}
+        label={t('assets.currentValue')}
+        value={formatMoney(summary.value, 'TRY', 0)}
         changePct={summary.changePct}
         values={(history?.candles ?? []).map((c) => c.close)}
         color={catOf(type).color}
-        backLabel={t('portfolio.back')}
-        onBack={() => navigate('/assets', { viewTransition: true, state: { from: category } })}
+        seriesLabel={t(`portfolio.series.${type}`)}
       />
       <div className="rise">
         <HoldingsList holdings={holdings.filter((h) => h.assetType === type)} type={type} isLoading={isLoading} queryError={error} />
+      </div>
       </div>
     </Page>
   )

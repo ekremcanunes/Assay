@@ -4,15 +4,18 @@ import { ArrowLeft } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import { usePriceHistory, usePriceOnDate } from '@/hooks/queries'
-import { toDateString, fromDateString, formatDisplayDate } from '@/lib/date'
+import { toDateString, fromDateString, formatDate } from '@/lib/date'
 import { heatTier, shortPrice, closesByDay, monthsBack, nearestClose } from '@/lib/heat'
 import { catOf } from '@/lib/assetColors'
+import { formatMoney, formatPct, pctCls } from '@/lib/format'
+import { Button } from '@/components/ui/button'
+import { Pill } from '@/components/ui/pill'
 import { cn } from '@/lib/utils'
 
 // Kategori rengi kart zeminiyle karıştırılır: %10 → %100
 const MIX = [10, 28, 48, 72, 100]
 const heatStyle = (color, tier, text) =>
-  tier == null ? undefined : { background: `color-mix(in oklab, ${color} ${MIX[tier]}%, hsl(var(--card)))`, color: text?.[tier] }
+  tier == null ? undefined : { background: `color-mix(in oklab, ${color} ${MIX[tier]}%, hsl(var(--popover)))`, color: text?.[tier] }
 
 // Tarayıcının çözdüğü rengi [r, g, b] olarak döner ('hsl(var(--x))' gibi ifadeler için)
 function resolveRgb(css) {
@@ -34,11 +37,11 @@ const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort(
 // Zemin oklab yerine sRGB'de yaklaşık karıştırılır; yalnız iki renkten birini seçmek için yeterli.
 function heatTextColors(color) {
   const c = resolveRgb(color)
-  const card = resolveRgb('hsl(var(--card))')
+  const card = resolveRgb('hsl(var(--popover))')
   const fg = resolveRgb('hsl(var(--foreground))')
   return MIX.map((p) => {
     const bg = c.map((v, i) => (v * p + card[i] * (100 - p)) / 100)
-    return contrast(card, bg) >= contrast(fg, bg) ? 'hsl(var(--card))' : 'hsl(var(--foreground))'
+    return contrast(card, bg) >= contrast(fg, bg) ? 'hsl(var(--popover))' : 'hsl(var(--foreground))'
   })
 }
 
@@ -56,7 +59,6 @@ export default function PriceCalendar({ open, ...props }) {
 
 function CalendarSheet({ market = '', symbol, assetType, label, value, onClose, onSelect }) {
   const { t, lang } = useLanguage()
-  const locale = lang === 'tr' ? 'tr-TR' : 'en-US'
   const today = useMemo(() => new Date(), [])
   const todayStr = toDateString(today)
   const yearAgo = toDateString(new Date(today.getFullYear() - 1, today.getMonth(), today.getDate()))
@@ -96,7 +98,7 @@ function CalendarSheet({ market = '', symbol, assetType, label, value, onClose, 
   const { data: olderRef } = usePriceOnDate(market, older ? symbol : null, assetType, picked)
 
   const ccy = history?.currency ?? 'TRY'
-  const money = (v) => (v == null ? '—' : new Intl.NumberFormat(locale, { style: 'currency', currency: ccy }).format(v))
+  const money = (v) => formatMoney(v, ccy)
   const near = !older && hasSeries ? nearestClose(closes, picked) : null
   // Tek gün sorgusu o günün gerçek fiyatını verir; takvim serisi gibi bugünkü hisseye çevrilir (bölünme)
   const pickedPrice = older
@@ -118,10 +120,10 @@ function CalendarSheet({ market = '', symbol, assetType, label, value, onClose, 
         aria-modal="true"
         aria-label={t('cal.title')}
         onClick={(e) => e.stopPropagation()}
-        className="modal-in flex h-full w-full flex-col bg-background md:h-[min(640px,90dvh)] md:w-[420px] md:overflow-hidden md:rounded-lg md:border md:border-border"
+        className="modal-in flex h-full w-full flex-col bg-background md:h-[min(640px,90dvh)] md:w-[420px] md:overflow-hidden md:rounded-2xl md:border md:border-border md:bg-popover md:shadow-float"
       >
-        <div className="flex items-center gap-2 border-b border-border bg-card px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:pt-2">
-          <button onClick={onClose} aria-label={t('cal.close')} className="press grid h-11 w-11 place-items-center rounded-md text-foreground hover:bg-secondary">
+        <div className="flex items-center gap-2 border-b border-border bg-popover px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:pt-2">
+          <button onClick={onClose} aria-label={t('cal.close')} className="press grid h-11 w-11 place-items-center rounded-lg text-foreground hover:bg-secondary">
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div className="min-w-0">
@@ -144,8 +146,8 @@ function CalendarSheet({ market = '', symbol, assetType, label, value, onClose, 
         )}
 
         <div ref={scrollRef} className="relative flex-1 overflow-y-auto overscroll-contain">
-          <div ref={headRef} className="sticky top-0 z-10 grid grid-cols-7 border-b border-border bg-background px-3 py-2">
-            {weekdays.map((d) => <span key={d} className="text-center text-micro font-semibold uppercase tracking-wider text-muted-foreground">{d}</span>)}
+          <div ref={headRef} className="sticky top-0 z-10 grid grid-cols-7 border-b border-border bg-popover px-3 py-2">
+            {weekdays.map((d) => <span key={d} className="label text-center text-muted-foreground">{d}</span>)}
           </div>
 
           {months.map(({ year: y, month }) => {
@@ -161,7 +163,7 @@ function CalendarSheet({ market = '', symbol, assetType, label, value, onClose, 
             return (
               <section key={key} data-month={key} className="px-3 pb-1.5 pt-3.5">
                 <h2 className="px-1 pb-2.5 text-body font-semibold text-foreground">
-                  {new Date(y, month, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
+                  {formatDate(new Date(y, month, 1), lang, 'month')}
                   {year != null && <span className="text-micro font-normal text-muted-foreground"> · {t('cal.noColor')}</span>}
                 </h2>
                 <div className="grid grid-cols-7 gap-[3px]">
@@ -181,7 +183,7 @@ function CalendarSheet({ market = '', symbol, assetType, label, value, onClose, 
                         disabled={future}
                         onClick={() => setPicked(ds)}
                         style={heatStyle(color, tier, heatText)}
-                        aria-label={`${formatDisplayDate(ds, lang)}${v != null ? ` ${money(v)}` : ''}`}
+                        aria-label={`${formatDate(ds, lang, 'long')}${v != null ? ` ${money(v)}` : ''}`}
                         aria-pressed={picked === ds}
                         className={cn(
                           'flex aspect-[1/1.08] min-w-0 flex-col items-center justify-between rounded-md pb-1 pt-1.5 text-foreground transition-colors disabled:opacity-30',
@@ -192,7 +194,7 @@ function CalendarSheet({ market = '', symbol, assetType, label, value, onClose, 
                         <span className={cn('text-ui font-medium', closed && 'text-muted-foreground', ds === todayStr && (tier >= 3 ? 'font-bold underline underline-offset-2' : 'font-bold text-primary'))}>
                           {i + 1}
                         </span>
-                        <span className="tabular min-h-[11px] text-[9.5px] leading-none tracking-tight opacity-90">{v != null ? shortPrice(v) : ''}</span>
+                        <span className="tabular min-h-[11px] text-[9.5px] leading-none opacity-90">{v != null ? shortPrice(v) : ''}</span>
                       </button>
                     )
                   })}
@@ -209,30 +211,19 @@ function CalendarSheet({ market = '', symbol, assetType, label, value, onClose, 
             </div>
             <div className="flex flex-wrap gap-1.5">
               {year != null && (
-                <button type="button" onClick={() => setYear(null)} className="press h-9 rounded-md border border-border bg-card px-2.5 text-ui text-foreground hover:border-foreground">
-                  {t('cal.lastYearBtn')}
-                </button>
+                <Pill onClick={() => setYear(null)}>{t('cal.lastYearBtn')}</Pill>
               )}
               {years.map((y) => (
-                <button
-                  key={y}
-                  type="button"
-                  aria-pressed={y === year}
-                  onClick={() => { setYear(y); scrollRef.current?.scrollTo({ top: 0 }) }}
-                  className={cn('press tabular h-9 min-w-[60px] rounded-md border px-2.5 text-ui',
-                    y === year ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-foreground hover:border-foreground')}
-                >
-                  {y}
-                </button>
+                <Pill key={y} selected={y === year} onClick={() => { setYear(y); scrollRef.current?.scrollTo({ top: 0 }) }}>{y}</Pill>
               ))}
             </div>
           </div>
         </div>
 
-        <div className="space-y-2 border-t border-border bg-card px-4 pb-[calc(0.875rem+env(safe-area-inset-bottom))] pt-3 md:pb-3.5">
+        <div className="space-y-2 border-t border-border bg-popover px-4 pb-[calc(0.875rem+env(safe-area-inset-bottom))] pt-3 md:pb-3.5">
           <div className="flex items-baseline justify-between gap-2">
             <span className="label text-muted-foreground">{t('cal.selected')}</span>
-            <span className="text-micro text-muted-foreground">{formatDisplayDate(picked, lang)}</span>
+            <span className="text-micro text-muted-foreground">{formatDate(picked, lang, 'long')}</span>
           </div>
           {symbol && (
             <div className="flex items-baseline justify-between gap-2">
@@ -240,19 +231,17 @@ function CalendarSheet({ market = '', symbol, assetType, label, value, onClose, 
               {nowPrice != null && (
                 <span className="text-micro text-muted-foreground">
                   {t('cal.today')} <span className="tabular text-foreground">{money(nowPrice)}</span>
-                  {diff != null && <>{' · '}<span className={cn('tabular', diff >= 0 ? 'text-up' : 'text-down')}>{diff >= 0 ? '+' : '−'}%{Math.abs(diff).toFixed(1).replace('.', ',')}</span></>}
+                  {diff != null && <>{' · '}<span className={cn('tabular', pctCls(diff))}>{formatPct(diff)}</span></>}
                 </span>
               )}
             </div>
           )}
           {near && near.date !== picked && (
             <p className="text-micro text-muted-foreground">
-              {t('cal.closedNote').replace('{date}', fromDateString(near.date).toLocaleDateString(locale, { day: 'numeric', month: 'long' }))}
+              {t('cal.closedNote').replace('{date}', formatDate(near.date, lang, 'long'))}
             </p>
           )}
-          <button type="button" onClick={() => onSelect(picked)} className="press h-12 w-full rounded-md bg-foreground text-body font-semibold text-background hover:opacity-85">
-            {t('cal.use')}
-          </button>
+          <Button size="lg" className="w-full" onClick={() => onSelect(picked)}>{t('cal.use')}</Button>
         </div>
       </div>
     </div>,

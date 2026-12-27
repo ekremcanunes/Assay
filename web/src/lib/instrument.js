@@ -31,7 +31,8 @@ export function unitOf(i, t) {
   return t(i.symbol === 'XU100' ? 'pick.unitIndex' : 'buy.unitPiece')
 }
 
-export const currencySign = (c) => (c === 'USD' ? '$' : '₺')
+// Miktar + birim: dövizde işaret önde ($1.234,00), altın ve hissede birim sonda (12,40 gram)
+export const quantityText = (i, text, t) => (i.assetType === 'Currency' ? `${unitOf(i, t)}${text}` : `${text} ${unitOf(i, t)}`)
 
 // Fiyat serisinin para birimi: ABD hissesi dolar, gerisi (BIST, altın, döviz) lira
 export const currencyOf = (i) => (i.market === 'US' ? 'USD' : 'TRY')

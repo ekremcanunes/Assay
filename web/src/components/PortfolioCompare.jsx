@@ -2,11 +2,11 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { usePortfolioComparison } from '@/hooks/queries'
 import { Section } from '@/components/Section'
 import { Skeleton } from '@/components/ui/skeleton'
-import { num } from '@/components/market/marketFormat'
+import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const BARS = { gold: 'bg-cat-gold', usd: 'bg-cat-fx', bist100: 'bg-cat-index' }
-const tl = (v) => `${num(v, 0)} ₺`
+const tl = (v) => formatMoney(v, 'TRY', 0)
 
 // "Aynı parayla başka bir şey alsaydın": portföyün bugünkü değeri ile aynı günlerde aynı tutarla
 // alınmış altın, dolar ve BIST 100. Hesap sunucuda (PortfolioComparer).
@@ -38,7 +38,7 @@ export default function PortfolioCompare() {
                       <span className="font-bold text-foreground">{r.value == null ? '—' : tl(r.value)}</span>
                     </span>
                   </div>
-                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-secondary">
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-secondary">
                     <div className={cn('h-full rounded-full', r.key === 'mine' ? 'bg-foreground' : BARS[r.key])} style={{ width: `${((r.value ?? 0) / max) * 100}%` }} />
                   </div>
                 </li>

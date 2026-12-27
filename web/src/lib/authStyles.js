@@ -3,12 +3,12 @@
 // Buton: kobalt dolu, 10px köşe, 48px.
 // Mobilde alan 52px ve yazı 16px: iOS Safari 16px altı alana odaklanınca sayfayı yakınlaştırır.
 export const authLabelCls =
-  'mt-4 mb-1.5 block label text-muted-foreground'
+  'mt-4 mb-2 block label text-muted-foreground'
 
 export const authInputCls =
-  'h-[52px] w-full rounded-[10px] border border-border bg-card px-3.5 font-mono text-[16px] text-foreground ' +
+  'h-[52px] w-full rounded-[10px] border border-field bg-card px-3.5 font-mono text-[16px] text-foreground ' +
   'md:h-12 md:text-body ' +
-  'placeholder:text-muted-foreground hover:border-input focus:border-primary focus:outline-none'
+  'placeholder:text-muted-foreground hover:border-muted-foreground focus:border-primary focus:outline-none'
 
 // Dış boşluk (margin) kullanan yerde verilir: mobilde buton alttaki sabit şeritte durur
 export const authSubmitCls =

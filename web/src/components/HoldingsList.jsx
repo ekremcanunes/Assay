@@ -6,24 +6,45 @@ import { Modal } from '@/components/ui/modal'
 import AssetDrawer from '@/components/AssetDrawer'
 import HoldingModal from '@/components/HoldingModal'
 import { Section } from '@/components/Section'
-import { catOf } from '@/lib/assetColors'
+import { SymbolBadge } from '@/components/SymbolBadge'
+import { Button } from '@/components/ui/button'
 import { apiErrorMessage } from '@/lib/apiError'
-import { formatDisplayDate } from '@/lib/date'
-import { formatMoney } from '@/lib/format'
+import { formatDate } from '@/lib/date'
+import { formatMoney, formatPct, formatQuantity, formatSignedMoney } from '@/lib/format'
+import { headRowCls, tdCls, thCls } from '@/lib/tableStyles'
+import { cn } from '@/lib/utils'
 import { Pencil, Trash2, ArrowDownRight, AlertTriangle } from 'lucide-react'
 
-const formatPercent = (v) => (v != null ? `${v >= 0 ? '+' : ''}${v.toFixed(2)}%` : '')
-
-// Satır değerleri tablo ve mobil kart listesinde ortak — tek yerden türetilir
+// Satır değerleri tablo ve mobil kart listesinde ortak — tek yerden türetilir.
+// Ana değer TL'dir (toplamla tutsun); dolarla alınan varlıkta dolar karşılığı altında küçük yazılır.
 const derive = (h) => {
   const currentUnit = h.currency === 'USD' ? h.priceInUsd : h.priceInTry
   const pl = h.unrealizedProfitLoss
   return {
     currentUnit,
-    currentTotal: h.priceAvailable && currentUnit != null ? h.quantity * currentUnit : null,
+    value: h.priceAvailable ? h.valueInTry : null,
+    nativeValue: h.priceAvailable && h.currency !== 'TRY' && currentUnit != null ? h.quantity * currentUnit : null,
     pl,
     plColor: pl > 0 ? 'text-up' : pl < 0 ? 'text-down' : 'text-muted-foreground',
   }
+}
+
+const ROW_ACTION = 'press grid h-8 w-8 place-items-center rounded-lg border border-border text-muted-foreground hover:bg-secondary hover:text-foreground'
+const qtyKeyOf = (type) => (type === 'Stock' ? 'assets.quantity' : type === 'Gold' ? 'assets.grams' : 'assets.amount')
+
+function ProfitLoss({ h }) {
+  const { pl, plColor } = derive(h)
+  if (pl == null) return '—'
+  return (
+    <span className={cn('font-semibold', plColor)}>
+      {formatSignedMoney(pl, h.currency)} <span className="text-micro">({formatPct(h.unrealizedProfitLossPercent)})</span>
+    </span>
+  )
+}
+
+function PriceMissing() {
+  const { t } = useLanguage()
+  return <span className="inline-flex items-center gap-1 text-warn"><AlertTriangle className="h-3 w-3" aria-hidden="true" />{t('assets.priceUnavailable')}</span>
 }
 
 // Bölünme adede güvenle uygulanamadı: kullanıcı ya Düzenle ile düzeltir ya da adedini onaylar
@@ -33,7 +54,7 @@ function SplitWarning({ date, onConfirm, disabled }) {
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1" onClick={(e) => e.stopPropagation()}>
       <p className="flex min-w-0 items-start gap-1.5 whitespace-normal text-micro text-warn">
         <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-        {t('assets.splitWarning').replace('{date}', formatDisplayDate(date, lang))}
+        {t('assets.splitWarning').replace('{date}', formatDate(date, lang, 'long'))}
       </p>
       <button type="button" onClick={onConfirm} disabled={disabled} className="inline-flex min-h-11 shrink-0 items-center text-micro font-semibold text-primary hover:underline disabled:opacity-40 md:min-h-0">
         {t('assets.splitConfirm')}
@@ -52,7 +73,7 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
   const [error, setError] = useState(null)
   const [editing, setEditing] = useState(null) // { holding, mode: 'edit' | 'sell' }
   const [drawer, setDrawer] = useState(null)
-  const [confirmId, setConfirmId] = useState(null)
+  const [deleting, setDeleting] = useState(null) // silinmesi onay bekleyen varlık
 
   const saving = updateMutation.isPending
 
@@ -67,8 +88,8 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
   }
 
   const doDelete = async () => {
-    const id = confirmId
-    setConfirmId(null)
+    const { id } = deleting
+    setDeleting(null)
     setError(null)
     try {
       await deleteMutation.mutateAsync(id)
@@ -81,62 +102,55 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
   const tabTotal = visible.reduce((s, h) => s + (h.valueInTry ?? 0), 0)
   const shownError = error ?? (queryError ? queryError.message : null)
 
-  // Sütun etiketleri türe göre uyarlanır
-  const qtyLabel = type === 'Currency' ? t('assets.amount') : type === 'Gold' ? t('assets.grams') : t('assets.quantity')
+  // Sütun etiketleri türe göre uyarlanır; karışık listede "Miktar"
+  const qtyLabel = t(qtyKeyOf(type))
   const costLabel = type === 'Currency' ? t('assets.buyRate') : t('assets.purchasePrice')
   const curLabel = type === 'Currency' ? t('assets.currentRate') : t('assets.currentPrice')
 
   return (
     <>
       {shownError && (
-        <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-micro text-destructive" role="alert">
+        <div className="mb-4 rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-2.5 text-ui text-destructive" role="alert">
           {shownError}
         </div>
       )}
 
-      <Section title={type ? t(`assets.${type.toLowerCase()}`) : t('overview.allAssets')} meta={`${visible.length} ${t('overview.assetCount')}`}>
-        <div className="p-4">
+      <Section title={type ? t('overview.holdings') : t('overview.allAssets')} meta={`${visible.length} ${t('overview.assetCount')}`}>
           {isLoading ? (
-            <div className="space-y-3">
+            <div className="space-y-3 px-4 pb-4">
               {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
             </div>
           ) : visible.length === 0 ? (
             // "Al" düğmesi sayfa başlığında durur; burada ikincisi yok
-            <p className="py-10 text-center text-ui text-muted-foreground">{t('assets.noAssets')}</p>
+            <p className="px-4 pb-4 text-ui text-muted-foreground">{t('portfolio.empty')}</p>
           ) : (
             <>
             {/* Mobil: satır listesi — 7 sütunlu tablo dar ekranda okunmuyor. Section zaten kart; satırlar hairline ile ayrılır (BL-14) */}
-            <div className="divide-y divide-border md:hidden">
+            <div className="divide-y divide-border border-t border-border md:hidden">
               {visible.map((h) => {
-                const { currentUnit, currentTotal, pl, plColor } = derive(h)
+                const { currentUnit, value, nativeValue } = derive(h)
 
                 return (
                   <div
                     key={h.id}
-                    className="py-3.5 first:pt-0 last:pb-0"
+                    className="px-4 py-3.5"
                     onClick={() => setDrawer(h)}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex min-w-0 items-center gap-2">
-                        <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg text-micro font-bold ${catOf(h.assetType).tint} ${catOf(h.assetType).text}`}>
-                          {h.symbol.slice(0, 2)}
-                        </span>
+                      <span className="inline-flex min-w-0 items-center gap-3">
+                        <SymbolBadge symbol={h.symbol} assetType={h.assetType} />
                         <span className="truncate text-body font-semibold text-foreground">{h.symbol}</span>
                       </span>
-                      <span className={`tabular shrink-0 text-right text-micro font-bold ${plColor}`}>
-                        {pl != null ? (
-                          <>
-                            {formatMoney(pl, h.currency)}
-                            <span className="ml-1 text-micro">({formatPercent(h.unrealizedProfitLossPercent)})</span>
-                          </>
-                        ) : '—'}
+                      <span className="shrink-0 text-right">
+                        <span className="tabular block text-body font-semibold text-foreground">{formatMoney(value)}</span>
+                        {nativeValue != null && <span className="tabular block text-micro text-muted-foreground">{formatMoney(nativeValue, h.currency)}</span>}
                       </span>
                     </div>
 
                     <dl className="tabular mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 text-micro">
                       <div className="flex justify-between gap-2">
-                        <dt className="text-micro text-muted-foreground">{qtyLabel}</dt>
-                        <dd className="text-foreground">{h.quantity}</dd>
+                        <dt className="text-micro text-muted-foreground">{t(qtyKeyOf(h.assetType))}</dt>
+                        <dd className="text-foreground">{formatQuantity(h.quantity)}</dd>
                       </div>
                       <div className="flex justify-between gap-2">
                         <dt className="text-micro text-muted-foreground">{costLabel}</dt>
@@ -145,14 +159,12 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
                       <div className="flex justify-between gap-2">
                         <dt className="text-micro text-muted-foreground">{curLabel}</dt>
                         <dd className="text-foreground">
-                          {h.priceAvailable ? formatMoney(currentUnit, h.currency) : (
-                            <span className="inline-flex items-center gap-1 text-down"><AlertTriangle className="h-3 w-3" />{t('assets.priceUnavailable')}</span>
-                          )}
+                          {h.priceAvailable ? formatMoney(currentUnit, h.currency) : <PriceMissing />}
                         </dd>
                       </div>
-                      <div className="flex justify-between gap-2">
-                        <dt className="text-micro text-muted-foreground">{t('assets.currentValue')}</dt>
-                        <dd className="font-bold text-foreground">{formatMoney(currentTotal, h.currency)}</dd>
+                      <div className="col-span-2 flex justify-between gap-2">
+                        <dt className="text-micro text-muted-foreground">{t('assets.profitLoss')}</dt>
+                        <dd><ProfitLoss h={h} /></dd>
                       </div>
                     </dl>
 
@@ -161,23 +173,23 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
                     )}
 
                     <div className="mt-3 flex gap-2" onClick={(e) => e.stopPropagation()}>
-                      <button onClick={() => setEditing({ holding: h, mode: 'sell' })} className="press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-down/10 text-ui font-semibold text-down hover:bg-down/15" title={t('assets.sell')}>
-                        <ArrowDownRight className="h-3.5 w-3.5" />
+                      <Button variant="outline" onClick={() => setEditing({ holding: h, mode: 'sell' })} className="h-11 flex-1">
+                        <ArrowDownRight className="h-4 w-4" aria-hidden="true" />
                         {t('assets.sell')}
-                      </button>
-                      <button onClick={() => setEditing({ holding: h, mode: 'edit' })} className="press flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-border bg-card text-ui font-medium text-foreground hover:bg-secondary" title={t('assets.edit')}>
-                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button variant="outline" onClick={() => setEditing({ holding: h, mode: 'edit' })} className="h-11 flex-1">
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
                         {t('assets.edit')}
-                      </button>
-                      <button onClick={() => setConfirmId(h.id)} className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-border bg-card text-muted-foreground hover:bg-down/10 hover:text-down" aria-label={t('common.delete')}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      </Button>
+                      <Button variant="outline" size="icon" onClick={() => setDeleting(h)} className="h-11 w-11 shrink-0 text-muted-foreground hover:text-destructive" aria-label={t('common.delete')}>
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </Button>
                     </div>
                   </div>
                 )
               })}
 
-              <div className="tabular flex items-center justify-between rounded-xl bg-secondary px-3.5 py-3 text-ui font-semibold">
+              <div className="tabular flex items-center justify-between bg-secondary px-4 py-3 text-ui font-semibold">
                 <span>{t('common.total')}</span>
                 <span className="text-foreground">{formatMoney(tabTotal)}</span>
               </div>
@@ -187,19 +199,19 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
             <div className="hidden overflow-x-auto md:block">
               <table className="tabular w-full whitespace-nowrap text-left text-ui">
                 <thead>
-                  <tr className="label border-b border-border text-muted-foreground">
-                    <th className="px-2 py-3 font-normal">{t('assets.name')}</th>
-                    <th className="px-2 py-3 text-right font-normal">{qtyLabel}</th>
-                    <th className="px-2 py-3 text-right font-normal">{costLabel}</th>
-                    <th className="px-2 py-3 text-right font-normal">{curLabel}</th>
-                    <th className="px-2 py-3 text-right font-normal">{t('assets.currentValue')}</th>
-                    <th className="px-2 py-3 text-right font-normal">{t('assets.profitLoss')}</th>
-                    <th className="px-2 py-3"></th>
+                  <tr className={headRowCls}>
+                    <th className={thCls}>{t('assets.name')}</th>
+                    <th className={cn(thCls, 'text-right')}>{qtyLabel}</th>
+                    <th className={cn(thCls, 'text-right')}>{costLabel}</th>
+                    <th className={cn(thCls, 'text-right')}>{curLabel}</th>
+                    <th className={cn(thCls, 'text-right')}>{t('assets.currentValue')}</th>
+                    <th className={cn(thCls, 'text-right')}>{t('assets.profitLoss')}</th>
+                    <th className={thCls}></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {visible.map((h) => {
-                    const { currentUnit, currentTotal, pl, plColor } = derive(h)
+                    const { currentUnit, value, nativeValue } = derive(h)
 
                     return (
                       <Fragment key={h.id}>
@@ -207,44 +219,39 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
                         className={`group cursor-pointer hover:bg-secondary ${h.splitWarningDate ? 'border-b-0' : ''}`}
                         onClick={() => setDrawer(h)}
                       >
-                        <td className="px-2 py-3.5 font-bold text-foreground group-hover:underline">
-                          <span className="inline-flex items-center gap-2">
-                            <span className={`grid h-7 w-7 place-items-center rounded-lg text-micro font-bold ${catOf(h.assetType).tint} ${catOf(h.assetType).text}`}>
-                              {h.symbol.slice(0, 2)}
-                            </span>
+                        <td className={cn(tdCls, 'font-semibold text-foreground group-hover:underline')}>
+                          <span className="inline-flex items-center gap-2.5">
+                            <SymbolBadge symbol={h.symbol} assetType={h.assetType} size="sm" />
                             {h.symbol}
                           </span>
                         </td>
-                        <td className="px-2 py-3.5 text-right text-muted-foreground">{h.quantity}</td>
-                        <td className="px-2 py-3.5 text-right text-muted-foreground">{formatMoney(h.avgCostBasis, h.currency)}</td>
-                        <td className="px-2 py-3.5 text-right">
-                          {h.priceAvailable ? (
-                            <span className="text-muted-foreground">{formatMoney(currentUnit, h.currency)}</span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-down"><AlertTriangle className="h-3 w-3" />{t('assets.priceUnavailable')}</span>
-                          )}
+                        <td className={cn(tdCls, 'text-right text-muted-foreground')}>{formatQuantity(h.quantity)}</td>
+                        <td className={cn(tdCls, 'text-right text-muted-foreground')}>{formatMoney(h.avgCostBasis, h.currency)}</td>
+                        <td className={cn(tdCls, 'text-right text-muted-foreground')}>
+                          {h.priceAvailable ? formatMoney(currentUnit, h.currency) : <PriceMissing />}
                         </td>
-                        <td className="px-2 py-3.5 text-right font-bold text-foreground">{formatMoney(currentTotal, h.currency)}</td>
-                        <td className={`px-2 py-3.5 text-right font-bold ${plColor}`}>
-                          {pl != null ? <>{formatMoney(pl, h.currency)} <span className="text-micro">({formatPercent(h.unrealizedProfitLossPercent)})</span></> : '—'}
+                        <td className={cn(tdCls, 'text-right font-semibold text-foreground')}>
+                          {formatMoney(value)}
+                          {nativeValue != null && <span className="block text-micro font-normal text-muted-foreground">{formatMoney(nativeValue, h.currency)}</span>}
                         </td>
-                        <td className="px-2 py-3.5 text-right">
+                        <td className={cn(tdCls, 'text-right')}><ProfitLoss h={h} /></td>
+                        <td className={cn(tdCls, 'text-right')}>
                           <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                            <button onClick={() => setEditing({ holding: h, mode: 'sell' })} className="press rounded-lg bg-down/10 p-1.5 text-down hover:bg-down/15" title={t('assets.sell')}>
-                              <ArrowDownRight className="h-3.5 w-3.5" />
+                            <button onClick={() => setEditing({ holding: h, mode: 'sell' })} className={ROW_ACTION} aria-label={t('assets.sell')} title={t('assets.sell')}>
+                              <ArrowDownRight className="h-4 w-4" />
                             </button>
-                            <button onClick={() => setEditing({ holding: h, mode: 'edit' })} className="press rounded-lg border border-border p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground" title={t('assets.edit')}>
-                              <Pencil className="h-3.5 w-3.5" />
+                            <button onClick={() => setEditing({ holding: h, mode: 'edit' })} className={ROW_ACTION} aria-label={t('assets.edit')} title={t('assets.edit')}>
+                              <Pencil className="h-4 w-4" />
                             </button>
-                            <button onClick={() => setConfirmId(h.id)} className="press rounded-lg border border-border p-1.5 text-muted-foreground hover:bg-down/10 hover:text-down" title={t('common.delete')}>
-                              <Trash2 className="h-3.5 w-3.5" />
+                            <button onClick={() => setDeleting(h)} className={cn(ROW_ACTION, 'hover:text-destructive')} aria-label={t('common.delete')} title={t('common.delete')}>
+                              <Trash2 className="h-4 w-4" />
                             </button>
                           </div>
                         </td>
                       </tr>
                       {h.splitWarningDate && (
                         <tr>
-                          <td colSpan={7} className="px-2 pb-3">
+                          <td colSpan={7} className="px-4 pb-3">
                             <SplitWarning date={h.splitWarningDate} onConfirm={() => confirmQuantity(h.id)} disabled={saving} />
                           </td>
                         </tr>
@@ -254,18 +261,16 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
                   })}
                 </tbody>
                 <tfoot>
-                  <tr className="border-t border-border bg-secondary/60 font-semibold">
-                    <td className="px-2 py-3.5" colSpan={4}>{t('common.total')}</td>
-                    <td className="px-2 py-3.5 text-right text-foreground">{formatMoney(tabTotal)}</td>
-                    <td className="px-2 py-3.5"></td>
-                    <td className="px-2 py-3.5"></td>
+                  <tr className="border-t border-border bg-secondary font-semibold">
+                    <td className={tdCls} colSpan={4}>{t('common.total')}</td>
+                    <td className={cn(tdCls, 'text-right text-foreground')}>{formatMoney(tabTotal)}</td>
+                    <td className={tdCls} colSpan={2}></td>
                   </tr>
                 </tfoot>
               </table>
             </div>
             </>
           )}
-        </div>
       </Section>
 
       {drawer && (
@@ -279,18 +284,13 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
       {editing && <HoldingModal holding={editing.holding} mode={editing.mode} onClose={() => setEditing(null)} />}
 
       <Modal
-        open={confirmId != null}
-        onClose={() => setConfirmId(null)}
-        title={t('common.delete')}
-        subtitle="Portföy Kaydı"
+        open={deleting != null}
+        onClose={() => setDeleting(null)}
+        title={t('assets.deleteTitle').replace('{name}', deleting?.symbol ?? '')}
         actions={
           <>
-            <button onClick={() => setConfirmId(null)} className="press h-12 w-1/2 rounded-[10px] border border-border bg-card text-ui font-semibold text-foreground hover:bg-secondary">
-              {t('common.cancel')}
-            </button>
-            <button onClick={doDelete} className="press h-12 w-1/2 rounded-[10px] bg-down text-ui font-semibold text-destructive-foreground hover:opacity-90">
-              {t('common.delete')}
-            </button>
+            <Button variant="outline" className="h-12 flex-1" onClick={() => setDeleting(null)}>{t('common.cancel')}</Button>
+            <Button className="h-12 flex-1 bg-destructive text-destructive-foreground" onClick={doDelete}>{t('common.delete')}</Button>
           </>
         }
       >

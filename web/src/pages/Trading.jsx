@@ -8,8 +8,7 @@ import OrderForm from '@/components/trading/OrderForm'
 import OrderList from '@/components/trading/OrderList'
 import PositionList from '@/components/trading/PositionList'
 import AccountSummary from '@/components/wallet/AccountSummary'
-import { pctCls } from '@/components/market/marketFormat'
-import { formatMoney } from '@/lib/format'
+import { formatMoney, formatSignedMoney, pctCls } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const sumOf = (rows, valueOf) => {
@@ -22,7 +21,7 @@ function Figure({ label, value }) {
     <div>
       <dt className="label text-muted-foreground">{label}</dt>
       <dd className={cn('tabular mt-1 text-figure font-bold', value ? pctCls(value) : 'text-foreground')}>
-        {value == null ? '—' : `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatMoney(Math.abs(value))}`}
+        {formatSignedMoney(value)}
       </dd>
     </div>
   )

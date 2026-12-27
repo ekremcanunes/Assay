@@ -12,17 +12,17 @@ import GoldFxPanel from '@/components/market/GoldFxPanel'
 import ComparePanel from '@/components/market/ComparePanel'
 import WorldPanel from '@/components/market/WorldPanel'
 import WatchlistPanel from '@/components/market/WatchlistPanel'
-import { num, pct, pctCls } from '@/components/market/marketFormat'
+import { formatMoney, formatPct, num, pctCls } from '@/lib/format'
 import { sessionOf, formatAsOf } from '@/lib/marketSession'
 
 // Başlıktaki mini gösterge (md+)
-function Ticker({ label, quote }) {
+function Ticker({ label, quote, money = false }) {
   if (!quote) return null
   return (
     <span className="chip-neutral tabular hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-micro md:inline-flex">
       <span className="font-medium">{label}</span>
-      <span className="font-semibold text-foreground">{num(quote.price)}</span>
-      <span className={`font-semibold ${pctCls(quote.changePercent)}`}>{pct(quote.changePercent)}</span>
+      <span className="font-semibold text-foreground">{money ? formatMoney(quote.price) : num(quote.price)}</span>
+      <span className={`font-semibold ${pctCls(quote.changePercent)}`}>{formatPct(quote.changePercent)}</span>
     </span>
   )
 }
@@ -30,14 +30,14 @@ function Ticker({ label, quote }) {
 // Borsa sekmesindeki endeks segmenti. Kod, backend'deki IndexConstituents.IndexCode ile aynıdır.
 const INDEXES = { XU030: 'BIST 30', XU100: 'BIST 100' }
 
-// Piyasa: beş sekme (BIST · Altın & Döviz · Dünya · İzlediklerim · Karşılaştır), seçili sekme adreste
+// Piyasa: beş sekme (BIST · Altın & Döviz · Dünya · İzleme listesi · Karşılaştır), seçili sekme adreste
 // (?tab=goldfx|world|watch|compare) — yenileyince aynısı açılır.
 // NASDAQ/NYSE sekmeleri kaldırıldı (ücretsiz ABD listesi kaynağı yok); ABD hisse sayfası ve izleme çalışır.
 // Borsa'da endeks segmenti (BIST 30 · BIST 100) de adreste (?index=xu100); BIST 30 piyasa özetiyle gelir,
 // BIST 100 yalnız seçilince ayrı istekle yüklenir.
 // Borsa'da lg+ ekranda sağda seçili hissenin sabit paneli; ilk açılışta en çok yükselen seçilidir.
 export default function Market() {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const wide = useMediaQuery('(min-width: 64rem)')
   const { data, isLoading } = useMarketOverview()
   const [params, setParams] = useSearchParams()
@@ -59,11 +59,11 @@ export default function Market() {
 
   // Backend'in verdiği gerçek son işlem zamanı (tarayıcının veriyi aldığı an değil)
   const { asOf } = sessionOf(bist100)
-  // md+ ekranda fiyat zamanı üstteki durum şeridinde; şerit mobilde yok → başlıkta yalnız mobilde
+  // Fiyat zamanı ve gecikme md+ ekranda üstteki durum şeridinde; şerit mobilde yok → başlıkta yalnız mobilde
   const meta = (
     <>
-      {t('market.delayNote')}
-      {asOf && <span className="md:hidden"> · {t('status.pricesAsOf').replace('{time}', formatAsOf(asOf))}</span>}
+      <span className="hidden md:inline">{t('market.meta')}</span>
+      <span className="md:hidden">{t('market.delayShort')}{asOf && ` · ${formatAsOf(asOf, undefined, lang)}`}</span>
     </>
   )
 
@@ -74,7 +74,7 @@ export default function Market() {
       actions={
         <>
           <Ticker label="BIST 100" quote={bist100} />
-          <Ticker label="USD/TRY" quote={usd} />
+          <Ticker label="USD/TRY" quote={usd} money />
           <AlertsButton symbol={wide && tab === 'stocks' ? selected?.symbol : null} />
         </>
       }
@@ -88,7 +88,7 @@ export default function Market() {
         </>
       }
     >
-      {/* İzlediklerim, Karşılaştır ve Dünya piyasa özetini beklemez: kendi verileri var */}
+      {/* İzleme listesi, Karşılaştır ve Dünya piyasa özetini beklemez: kendi verileri var */}
       {tab === 'watch' ? (
         <WatchlistPanel />
       ) : tab === 'compare' ? (
@@ -101,7 +101,7 @@ export default function Market() {
           <Skeleton className="h-64 w-full" />
         </div>
       ) : tab === 'stocks' ? (
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-4">
           <div className="min-w-0">
             <StockPanel
               stocks={stocks}
@@ -115,16 +115,20 @@ export default function Market() {
               onSelect={setSelectedSymbol}
             />
           </div>
-          {/* Sağ panel: başlığın altında yapışık kalır, uzunsa kendi içinde kayar */}
+          {/* Sağ panel: başlığın altında yapışık kalır, uzunsa kendi içinde kayar. Kaydıran öğe kartın kendisidir:
+              çubuk kartın içinde kalır, kartın kenarı sayfanın kenarıyla hizalı durur */}
           {wide && selected && (
-            <div className="scroll-quiet sticky top-36 max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain">
-              <StockDetail stock={selected} volumeRank={volumeRank} indexLabel={INDEXES[indexCode]} />
-            </div>
+            <StockDetail
+              stock={selected}
+              volumeRank={volumeRank}
+              indexLabel={INDEXES[indexCode]}
+              className="scroll-quiet sticky top-40 max-h-[calc(100dvh-11rem)] overflow-y-auto overscroll-contain"
+            />
           )}
         </div>
       ) : (
         <>
-          <p className="mb-3 text-ui text-muted-foreground">{t('goldfx.sourceNote')}</p>
+          <p className="mb-4 text-ui text-muted-foreground">{t('goldfx.sourceNote')}</p>
           <GoldFxPanel strip={data?.strip ?? []} />
         </>
       )}

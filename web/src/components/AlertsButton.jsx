@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Bell, Loader2, Trash2 } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useAlerts, useRemoveAlert } from '@/hooks/queries'
@@ -7,10 +7,11 @@ import { GhostAction } from '@/components/Page'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { Skeleton } from '@/components/ui/skeleton'
-import { num } from '@/components/market/marketFormat'
+import { formatMoney } from '@/lib/format'
+import { formatDate } from '@/lib/date'
+import { SymbolBadge } from '@/components/SymbolBadge'
 import { apiErrorMessage } from '@/lib/apiError'
-import { catOf } from '@/lib/assetColors'
-import { currencySign, labelOf } from '@/lib/instrument'
+import { labelOf } from '@/lib/instrument'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
@@ -20,15 +21,18 @@ export default function AlertsButton({ symbol }) {
   const { t } = useLanguage()
   const { data: alerts = [] } = useAlerts()
   const [view, setView] = useState(null) // null | 'list' | 'new'
+  const bellRef = useRef(null)
   const waiting = alerts.filter((a) => !a.triggeredAt).length
+  // İki pencere birbirinin yerine geçer; açan düğme silinmiş olabilir. Kapanınca odak zile döner (MB-08)
+  const close = () => { setView(null); bellRef.current?.focus() }
   return (
     <>
-      <GhostAction className="h-11 min-w-11 justify-center md:h-9" onClick={() => setView('list')} aria-haspopup="dialog" aria-label={waiting > 0 ? `${t('alert.list')}, ${t('alert.waitingN').replace('{n}', waiting)}` : t('alert.list')}>
+      <GhostAction ref={bellRef} className="min-w-11 justify-center" onClick={() => setView('list')} aria-haspopup="dialog" aria-label={waiting > 0 ? `${t('alert.list')}, ${t('alert.waitingN').replace('{n}', waiting)}` : t('alert.list')}>
         <Bell className="h-4 w-4" aria-hidden="true" />
         <span className="hidden sm:inline">{t('alert.short')}</span>
         {waiting > 0 && <span className="tabular font-semibold text-foreground">{waiting}</span>}
       </GhostAction>
-      {view === 'list' && <AlertsModal waiting={waiting} onClose={() => setView(null)} onNew={() => setView('new')} />}
+      {view === 'list' && <AlertsModal waiting={waiting} onClose={close} onNew={() => setView('new')} />}
       {view === 'new' && <AlertModal initial={symbol ? { assetType: 'Stock', market: 'BIST', symbol } : null} onClose={() => setView('list')} />}
     </>
   )
@@ -39,7 +43,6 @@ function AlertsModal({ waiting, onClose, onNew }) {
   const { t, lang } = useLanguage()
   const { data: alerts = [], isLoading, isError } = useAlerts()
   const remove = useRemoveAlert()
-  const when = (iso) => new Date(iso).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
   return (
     <Modal
@@ -64,24 +67,20 @@ function AlertsModal({ waiting, onClose, onNew }) {
       ) : (
         <ul className="scroll-quiet max-h-[50dvh] divide-y divide-border overflow-y-auto overscroll-contain border-y border-border">
           {alerts.map((a) => {
-            const cat = catOf(a.assetType)
-            const sign = currencySign(a.currency)
             const busy = remove.isPending && remove.variables === a.id
             return (
               <li key={a.id} className="flex min-h-[64px] items-center gap-3 py-2">
-                <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ui font-bold', cat.tint, cat.text)}>
-                  {(a.assetType === 'Gold' ? 'AU' : a.symbol).slice(0, 2)}
-                </span>
+                <SymbolBadge symbol={a.symbol} assetType={a.assetType} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-body font-semibold text-foreground">{labelOf(a, t)}</span>
                   <span className="tabular block text-micro text-muted-foreground">
                     {a.triggeredAt
-                      ? t('alert.triggered').replace('{date}', when(a.triggeredAt)).replace('{price}', `${num(a.triggeredPrice)} ${sign}`)
-                      : t('alert.created').replace('{price}', `${num(a.priceAtCreate)} ${sign}`)}
+                      ? t('alert.triggered').replace('{date}', formatDate(a.triggeredAt, lang, 'dateTime')).replace('{price}', formatMoney(a.triggeredPrice, a.currency))
+                      : t('alert.created').replace('{price}', formatMoney(a.priceAtCreate, a.currency))}
                   </span>
                 </span>
                 <span className="shrink-0 text-right">
-                  <span className={cn('tabular block text-body font-semibold', a.triggeredAt ? 'text-muted-foreground' : 'text-foreground')}>{num(a.targetPrice)} {sign}</span>
+                  <span className={cn('tabular block text-body font-semibold', a.triggeredAt ? 'text-muted-foreground' : 'text-foreground')}>{formatMoney(a.targetPrice, a.currency)}</span>
                   <span className="block text-micro text-muted-foreground">{t(a.direction === 'Above' ? 'alert.dirAbove' : 'alert.dirBelow')}</span>
                 </span>
                 <button

@@ -3,7 +3,11 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import AssetDrawer from '@/components/AssetDrawer'
 import { AreaSpark } from '@/components/AreaSpark'
 import { Section } from '@/components/Section'
-import { num, pct, pctCls } from './marketFormat'
+import { formatMoney, formatPct, num, pctCls } from '@/lib/format'
+import { headRowCls, tdCls, thCls } from '@/lib/tableStyles'
+import { catOf } from '@/lib/assetColors'
+import { DeltaChip } from '@/components/DeltaChip'
+import { cn } from '@/lib/utils'
 
 // Sarrafiye ağırlıkları — gram fiyatından türetilir, ayrı veri kaynağı yok.
 // Milyem: külçe dışındaki ürünler 22 ayar (0.916) ve gram karşılıkları standarttır.
@@ -19,8 +23,11 @@ const GOLD_UNITS = [
 const FX_COLORS = ['--cat-stock', '--cat-cash', '--cat-index', '--cat-fx']
 const seriesColor = (q, i) => `hsl(var(${q.symbol === 'XAU' ? '--cat-gold' : FX_COLORS[i % FX_COLORS.length]}))`
 
+const nameOf = (q, t) => (q.symbol === 'XAU' ? t('pick.gold') : q.name || q.symbol)
+
 // 30 günlük değişim: her seri kendi ilk değerine göre % — tek grafikte karşılaştırılabilir
 function MonthChart({ strip }) {
+  const { t } = useLanguage()
   const series = strip
     .map((q, i) => {
       const s = q.spark ?? []
@@ -44,8 +51,8 @@ function MonthChart({ strip }) {
           return (
             <span key={q.symbol} className="chip-neutral inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-micro">
               <i className="h-2 w-2 rounded-full" style={{ background: color }} />
-              <span className="text-foreground">{q.name || q.symbol}</span>
-              <span className={`tabular font-semibold ${pctCls(last)}`}>{pct(last)}</span>
+              <span className="text-foreground">{nameOf(q, t)}</span>
+              <span className={`tabular font-semibold ${pctCls(last)}`}>{formatPct(last)}</span>
             </span>
           )
         })}
@@ -83,51 +90,44 @@ export default function GoldFxPanel({ strip }) {
       <div>
         <div className="label mb-2 text-muted-foreground">{t('goldfx.rates')}</div>
         {/* Mobilde 2×2 — dört kur ilk ekrana sığar */}
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-3">
-          {strip.map((q) => {
-            const up = (q.changePercent ?? 0) >= 0
-            return (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {strip.map((q) => (
               <button
                 key={q.symbol}
                 onClick={() => open(q)}
                 className="press flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card text-left shadow-card hover:border-input"
               >
-                <span className="flex items-start justify-between gap-2 px-3.5 pt-3.5">
-                  <span className="label truncate text-muted-foreground">{q.name || q.symbol}</span>
-                  {q.changePercent != null && (
-                    <span className={`tabular shrink-0 rounded-sm px-1.5 py-0.5 text-micro font-semibold ${up ? 'chip-up' : 'chip-down'}`}>
-                      {pct(q.changePercent)}
-                    </span>
-                  )}
+                <span className="flex items-start justify-between gap-2 px-4 pt-4">
+                  <span className="label truncate text-muted-foreground">{nameOf(q, t)}</span>
+                  {q.changePercent != null && <DeltaChip value={q.changePercent} />}
                 </span>
-                <span className="tabular truncate px-3.5 pt-1 text-figure font-bold text-foreground">{num(q.price)} ₺</span>
-                <AreaSpark values={q.spark ?? []} color={`hsl(var(${up ? '--up' : '--down'}))`} className="mt-2 h-10 w-full" />
+                <span className="tabular truncate px-4 pt-1 text-figure font-bold text-foreground">{formatMoney(q.price)}</span>
+                <AreaSpark values={q.spark ?? []} color={catOf(q.symbol === 'XAU' ? 'Gold' : 'Currency').color} className="mt-2 h-10 w-full" />
               </button>
-            )
-          })}
+          ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Sarrafiye — gram fiyatından hesaplanır */}
         <Section title={t('goldfx.units')} meta={t('goldfx.derivedNote')}>
           {gold ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-ui">
                 <thead>
-                  <tr className="label border-y border-border bg-secondary/40 text-muted-foreground">
-                    <th className="px-4 py-2.5 font-semibold">{t('goldfx.unit')}</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">{t('assets.grams')}</th>
-                    <th className="px-4 py-2.5 text-right font-semibold">{t('goldfx.approxValue')}</th>
+                  <tr className={headRowCls}>
+                    <th className={thCls}>{t('goldfx.unit')}</th>
+                    <th className={cn(thCls, 'text-right')}>{t('assets.grams')}</th>
+                    <th className={cn(thCls, 'text-right')}>{t('goldfx.approxValue')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {GOLD_UNITS.map((u) => (
                     <tr key={u.key}>
-                      <td className="px-4 py-3 text-foreground">{t(u.labelKey)}</td>
-                      <td className="tabular px-4 py-3 text-right text-muted-foreground">{num(u.grams, 3)}</td>
-                      <td className="tabular px-4 py-3 text-right font-semibold text-foreground">
-                        {num(gold.price * u.grams * u.purity)} ₺
+                      <td className={cn(tdCls, 'text-foreground')}>{t(u.labelKey)}</td>
+                      <td className={cn(tdCls, 'tabular text-right text-muted-foreground')}>{num(u.grams, 3)}</td>
+                      <td className={cn(tdCls, 'tabular text-right font-semibold text-foreground')}>
+                        {formatMoney(gold.price * u.grams * u.purity)}
                       </td>
                     </tr>
                   ))}

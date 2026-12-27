@@ -5,9 +5,9 @@ import { useAcceptQuote, useCreateQuote, useUsdRate, useWallet } from '@/hooks/q
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { MoneyInput } from '@/components/ui/money-input'
-import { num } from '@/components/market/marketFormat'
-import { apiErrorMessage } from '@/lib/apiError'
+import { Pill } from '@/components/ui/pill'
 import { formatMoney } from '@/lib/format'
+import { apiErrorMessage } from '@/lib/apiError'
 import { toast } from '@/lib/toast'
 
 const SHARES = [25, 50, 100]
@@ -63,7 +63,7 @@ export default function FxForm() {
   }
 
   return (
-    <Section title={t('wallet.fx')} meta={usdRate ? `1 $ ≈ ${num(usdRate)} ₺` : null}>
+    <Section title={t('wallet.fx')} meta={usdRate ? `$1 ≈ ${formatMoney(usdRate)}` : null}>
       <form onSubmit={askQuote} className="px-4 pb-4">
         <div className="mb-2 flex items-baseline justify-between gap-3">
           <label htmlFor="fx-amount" className="label text-muted-foreground">{t('wallet.fxGive')}</label>
@@ -72,15 +72,14 @@ export default function FxForm() {
         <MoneyInput id="fx-amount" currency={from} value={amount} onChange={change} maxLength={12} placeholder="0" disabled={accept.isPending} />
         <div className="mt-2 grid grid-cols-3 gap-1.5">
           {SHARES.map((share) => (
-            <button
+            <Pill
               key={share}
-              type="button"
+              size="sm"
               disabled={available <= 0 || accept.isPending}
               onClick={() => change(String(Math.floor(available * share) / 100))}
-              className="press tabular h-11 rounded-full border border-border bg-card text-micro text-foreground hover:bg-secondary disabled:opacity-50 md:h-9"
             >
               {share === 100 ? t('wallet.all') : `%${share}`}
-            </button>
+            </Pill>
           ))}
         </div>
 
@@ -98,7 +97,7 @@ export default function FxForm() {
           <span className="h-px flex-1 bg-border" aria-hidden="true" />
         </div>
 
-        <div className="rounded-xl bg-secondary p-3">
+        <div className="rounded-xl bg-secondary p-4">
           <div className="flex items-baseline justify-between gap-3">
             <span className="label text-muted-foreground">{t('wallet.fxGet')}</span>
             <span className="tabular text-figure font-bold text-foreground">
@@ -108,11 +107,11 @@ export default function FxForm() {
           {quote && (
             <div className="mt-2 border-t border-border pt-2 text-micro text-muted-foreground">
               <div className="tabular flex justify-between gap-3">
-                <span>{t('wallet.fxRate')} 1 $ = {num(quote.rate, 4)} ₺</span>
+                <span>{t('wallet.fxRate')} $1 = {formatMoney(quote.rate, 'TRY', 4)}</span>
                 <span>{left > 0 ? t('wallet.fxValidN').replace('{n}', left) : t('wallet.fxExpired')}</span>
               </div>
               {active && (
-                <div className="mt-2 h-1 overflow-hidden rounded-full bg-input" aria-hidden="true">
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-input" aria-hidden="true">
                   <div className="h-full bg-muted-foreground transition-[width] duration-500 ease-linear motion-reduce:transition-none" style={{ width: `${(left / quote.expiresInSeconds) * 100}%` }} />
                 </div>
               )}

@@ -13,9 +13,12 @@ import { Button } from '@/components/ui/button'
 import { MoneyInput } from '@/components/ui/money-input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
-import { num, pct, pctCls } from '@/components/market/marketFormat'
-import { QUICK_WITH_INDEX, keyOf, labelOf, parseKey, unitOf } from '@/lib/instrument'
-import { compactMoney } from '@/lib/format'
+import { DeltaChip } from '@/components/DeltaChip'
+import { Pill } from '@/components/ui/pill'
+import { formatDate } from '@/lib/date'
+import { compactMoney, formatMoney, formatPct, formatSignedMoney, num, pctCls } from '@/lib/format'
+import { headRowCls } from '@/lib/tableStyles'
+import { QUICK_WITH_INDEX, keyOf, labelOf, parseKey, quantityText, unitOf } from '@/lib/instrument'
 import { simulate } from '@/lib/monthly'
 import { cn } from '@/lib/utils'
 
@@ -23,7 +26,7 @@ const YEARS = [1, 3, 5, 9]
 const AMOUNTS = ['1000', '2000', '5000', '10000']
 // Değer serisi varlığın kategori rengiyle çizilir (RN-13)
 const COLOR = { Gold: '--cat-gold', Currency: '--cat-fx', Stock: '--cat-stock' }
-const tl = (v) => `${num(v, 0)} ₺`
+const tl = (v) => formatMoney(v, 'TRY', 0)
 
 // Adresteki varlık; ABD hissesi bu ekranda desteklenmez
 const assetOf = (key) => {
@@ -39,7 +42,7 @@ const qtyOf = (result) => {
 
 function useMonthName() {
   const { lang } = useLanguage()
-  return (iso) => new Date(`${iso.slice(0, 7)}-01T00:00:00`).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { month: 'long', year: 'numeric' })
+  return (iso) => formatDate(`${iso.slice(0, 7)}-01`, lang, 'month')
 }
 
 // Düzenli yatırım simülatörü (/simulator): "her ay şu kadar alsaydım bugün ne olurdu?"
@@ -78,8 +81,8 @@ export default function Simulator() {
 
   return (
     <Page title={t('sim.title')} meta={t('sim.meta')}>
-      <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
-        <Section title={t('sim.plan')} bodyClassName="space-y-5 px-4 pb-4">
+      <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
+        <Section title={t('sim.plan')} bodyClassName="space-y-4 px-4 pb-4">
           <AssetField label={t('sim.asset')} item={item} onPick={pickFirst} />
           {other && <AssetField label={t('sim.other')} item={other} onPick={pickSecond} />}
           <div>
@@ -87,16 +90,7 @@ export default function Simulator() {
             <MoneyInput id="sim-amount" currency="TRY" value={amount} onChange={setAmount} maxLength={9} />
             <div className="mt-2 grid grid-cols-4 gap-1.5">
               {AMOUNTS.map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  aria-pressed={amount === a}
-                  onClick={() => setAmount(a)}
-                  className={cn('press tabular h-11 rounded-full border text-micro md:h-9',
-                    amount === a ? 'border-primary/30 bg-primary/10 font-semibold text-primary' : 'border-border bg-card text-foreground hover:bg-secondary')}
-                >
-                  {num(Number(a), 0)}
-                </button>
+                <Pill key={a} size="sm" className="px-1" selected={amount === a} onClick={() => setAmount(a)}>{compactMoney(Number(a))}</Pill>
               ))}
             </div>
           </div>
@@ -161,7 +155,7 @@ function ResultPanel({ item, query, result, amount, wanted, comparing, max, hove
   }, [result, color])
   const hovered = hover && result?.points.find((p) => `${p.month}-01` === hover.time)
   const shown = hovered || result
-  const units = result && `${qtyOf(result)(result.units)} ${unitOf(item, t)}`
+  const units = result && quantityText(item, qtyOf(result)(result.units), t)
 
   return (
     <Section
@@ -172,7 +166,7 @@ function ResultPanel({ item, query, result, amount, wanted, comparing, max, hove
           <X className="h-4 w-4" aria-hidden="true" />
         </Button>
       )}
-      bodyClassName={comparing ? 'px-4 pb-4' : 'p-4 md:p-5'}
+      bodyClassName={comparing ? 'px-4 pb-4' : 'p-4'}
     >
       {query.isLoading ? <Skeleton className="h-96 w-full" /> : !result ? (
         <p className="py-24 text-center text-ui text-muted-foreground">{t(query.data?.months?.length ? 'sim.enterAmount' : 'chart.noData')}</p>
@@ -181,12 +175,12 @@ function ResultPanel({ item, query, result, amount, wanted, comparing, max, hove
           <p className="tabular text-ui text-muted-foreground">
             {t('sim.sentence').replace('{amount}', tl(Number(amount))).replace('{asset}', label).replace('{start}', monthName(result.points[0].month))}
           </p>
-          <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
             <span className="tabular text-title font-bold text-foreground">{tl(result.value)}</span>
-            <span className={cn('tabular rounded-sm px-2 py-0.5 text-ui font-semibold', result.profit >= 0 ? 'chip-up' : 'chip-down')}>{pct(result.profitPct)}</span>
+            <DeltaChip value={result.profitPct} size="md" />
             <HowItWorks result={result} amount={tl(Number(amount))} units={units} />
             {onCompare && (
-              <Button variant="outline" onClick={onCompare} className="-my-2 h-11 self-center md:h-9">
+              <Button variant="outline" onClick={onCompare} className="h-11 md:h-9">
                 <Columns2 className="h-4 w-4" aria-hidden="true" />
                 {t('compare.tab')}
               </Button>
@@ -194,16 +188,16 @@ function ResultPanel({ item, query, result, amount, wanted, comparing, max, hove
           </div>
           <dl className={cn('mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border pt-4', !comparing && 'md:grid-cols-3')}>
             <Figure label={t('sim.invested')} value={tl(result.invested)} />
-            <Figure label={t('sim.profit')} value={`${result.profit >= 0 ? '+' : ''}${tl(result.profit)}`} tone={pctCls(result.profit)} />
-            <Figure label={t('sim.yearly')} value={pct(result.yearlyPct)} tone={pctCls(result.yearlyPct)} />
+            <Figure label={t('sim.profit')} value={formatSignedMoney(result.profit, 'TRY', 0)} tone={pctCls(result.profit)} />
+            <Figure label={t('sim.yearly')} value={formatPct(result.yearlyPct)} tone={pctCls(result.yearlyPct)} />
             <Figure label={t('sim.units')} value={units} />
-            <Figure label={t('sim.avgPrice')} value={`${num(result.avgPrice)} ₺`} />
-            <Figure label={t('sim.nowPrice')} value={`${num(result.price)} ₺`} />
+            <Figure label={t('sim.avgPrice')} value={formatMoney(result.avgPrice)} />
+            <Figure label={t('sim.nowPrice')} value={formatMoney(result.price)} />
           </dl>
           <p className="tabular mt-4 border-t border-border pt-4 text-ui text-muted-foreground">
             {t('sim.lump').replace('{invested}', tl(result.invested)).replace('{start}', monthName(result.points[0].month))}{' '}
             <span className="font-semibold text-foreground">{tl(result.lump.value)}</span>{' '}
-            <span className={cn('font-semibold', pctCls(result.lump.pct))}>({pct(result.lump.pct)})</span>
+            <span className={cn('font-semibold', pctCls(result.lump.pct))}>({formatPct(result.lump.pct)})</span>
           </p>
           {result.purchases.length < wanted && (
             <p className="tabular mt-3 text-ui text-warn">{t(comparing ? 'sim.shortBoth' : 'sim.short').replace('{n}', result.purchases.length)}</p>
@@ -234,32 +228,31 @@ function Purchases({ item, result, amount, comparing }) {
     <Section
       title={title}
       meta={t('sim.purchasesMeta').replace('{n}', result.purchases.length).replace('{amount}', tl(Number(amount)))}
-      bodyClassName="px-4 pb-4"
     >
       <div className="scroll-quiet max-h-96 overflow-auto" tabIndex={0} role="region" aria-label={title}>
         <table className="tabular w-full text-right text-ui text-foreground">
-          <thead className="label sticky top-0 bg-popover text-muted-foreground">
-            <tr>
-              <th scope="col" className="py-2 text-left font-semibold">{t('sim.month')}</th>
-              <th scope="col" className="py-2 pl-3 font-semibold">{t(item.assetType === 'Currency' ? 'sim.rate' : 'sim.price')}</th>
-              <th scope="col" className="py-2 pl-3 font-semibold">{t('sim.bought')} ({unit})</th>
-              <th scope="col" className="py-2 pl-3 font-semibold">{t('sim.total')} ({unit})</th>
+          <thead className="sticky top-0">
+            <tr className={headRowCls}>
+              <th scope="col" className="py-2.5 pl-4 text-left font-semibold">{t('sim.month')}</th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">{t(item.assetType === 'Currency' ? 'sim.rate' : 'sim.price')}</th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">{t('sim.bought')} ({unit})</th>
+              <th scope="col" className="px-3 py-2.5 pr-4 font-semibold">{t('sim.total')} ({unit})</th>
             </tr>
           </thead>
           <tbody>
             {result.purchases.toReversed().map((p) => (
               <tr key={p.month} className="border-t border-border">
-                <th scope="row" className="py-2 text-left font-medium">{monthName(p.month)}</th>
-                <td className="py-2 pl-3">{num(p.price)} ₺</td>
-                <td className="py-2 pl-3 font-semibold">{qty(p.bought)}</td>
-                <td className="py-2 pl-3 text-muted-foreground">{qty(p.units)}</td>
+                <th scope="row" className="py-2.5 pl-4 text-left font-medium">{monthName(p.month)}</th>
+                <td className="px-3 py-2.5">{formatMoney(p.price)}</td>
+                <td className="px-3 py-2.5 font-semibold">{qty(p.bought)}</td>
+                <td className="px-3 py-2.5 pr-4 text-muted-foreground">{qty(p.units)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       {item.assetType === 'Stock' && item.symbol !== 'XU100' && (
-        <p className="mt-3 text-micro text-muted-foreground">{t('sim.splitNote')}</p>
+        <p className="border-t border-border px-4 py-3 text-micro text-muted-foreground">{t('sim.splitNote')}</p>
       )}
     </Section>
   )
@@ -268,7 +261,7 @@ function Purchases({ item, result, amount, comparing }) {
 // Hesabın adımları, ekrandaki rakamlarla. Dokunmatikte de açılsın diye ipucu değil popover (BL-30).
 function HowItWorks({ result, amount, units }) {
   const { t } = useLanguage()
-  const price = (v) => `${num(v)} ₺`
+  const price = (v) => formatMoney(v)
   const steps = [
     [t('sim.howUnits'), t('sim.howUnitsText').replace('{amount}', amount).replace('{n}', result.purchases.length).replace('{units}', units)],
     [t('sim.avgPrice'), `${tl(result.invested)} ÷ ${units} = ${price(result.avgPrice)}`],
@@ -278,7 +271,7 @@ function HowItWorks({ result, amount, units }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t('sim.how')} className="-my-2 h-11 w-11 self-center text-muted-foreground md:h-9 md:w-9">
+        <Button variant="ghost" size="icon" aria-label={t('sim.how')} className="-ml-2 h-11 w-11 text-muted-foreground md:h-9 md:w-9">
           <Info className="h-4 w-4" aria-hidden="true" />
         </Button>
       </PopoverTrigger>

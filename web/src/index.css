@@ -30,6 +30,7 @@
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
+  --color-field: hsl(var(--field));
   --color-ring: hsl(var(--ring));
 
   /* Semantik — kâr/zarar. Aksan renginden ve kategoriden bağımsız. */
@@ -123,7 +124,8 @@
   --destructive: 0 61% 48%;    /* #C53030 karmin */
   --destructive-foreground: 0 0% 100%;
   --border: 220 19% 94%;       /* #ECEEF2 hairline */
-  --input: 213 27% 84%;        /* #CBD5E1 alan / aktif kenar */
+  --input: 213 27% 84%;        /* #CBD5E1 hover kenarı, sheet tutamağı */
+  --field: 215 18% 57%;        /* #7E8EA5 form alanı kenarı — hairline alanda 1.2:1 kalıyordu, bu 3.3:1 (WCAG 1.4.11: 3:1) */
   --ring: 224 76% 48%;
   --card-alpha: 1;             /* koyuda kart yarı saydam (zemin ışığı görünsün) */
 
@@ -171,6 +173,7 @@
   --destructive-foreground: 222 42% 6%; /* #090D16 — beyaz bu mercanın üstünde 3.7:1 kalıyordu, bu 5.3:1 */
   --border: 222 27% 19%;       /* #232B3D ≈ beyaz %8 */
   --input: 222 27% 25%;        /* #2E3850 ≈ beyaz %14 */
+  --field: 219 20% 46%;        /* #5E6E8D form alanı kenarı — kartta 3.6:1, açılır katmanda 3.2:1 */
   --ring: 217 91% 60%;
 
   --up: 160 84% 39%;           /* #10B981 zümrüt */

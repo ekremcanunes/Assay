@@ -18,7 +18,10 @@ import { Segment } from '@/components/Segment'
 import HeatMap from './HeatMap'
 import RiskMap from './RiskMap'
 import Highlights from './Highlights'
-import { num, pct, pctCls, compact } from './marketFormat'
+import { compact, formatMoney, formatMoneyRange, formatPct, num, pctCls } from '@/lib/format'
+import { headRowCls, tdCls, thCls } from '@/lib/tableStyles'
+import { DeltaChip } from '@/components/DeltaChip'
+import { SymbolBadge } from '@/components/SymbolBadge'
 
 const SORTS = [
   { key: 'gainers', label: 'market.sortGainers', fn: (a, b) => (b.changePercent ?? -Infinity) - (a.changePercent ?? -Infinity) },
@@ -89,28 +92,24 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
   return (
     <div className="space-y-4">
       {/* Nabız kartı */}
-      <section className="rounded-xl border border-border bg-card p-4 shadow-card md:p-5">
+      <section className="rounded-xl border border-border bg-card p-4 shadow-card">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="label flex items-center gap-1.5 text-muted-foreground">
+            <div className="label text-muted-foreground">
               {t('market.pulse')}
-              <i className={cn('h-1.5 w-1.5 rounded-full', (bist100?.changePercent ?? 0) >= 0 ? 'bg-up' : 'bg-down')} aria-hidden="true" />
             </div>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="tabular text-title font-bold text-foreground">{bist100 ? num(bist100.price) : '—'}</span>
               <span className="text-ui font-medium text-muted-foreground">BIST 100</span>
             </div>
           </div>
-          <span className={cn('tabular shrink-0 rounded-lg px-2.5 py-1 text-ui font-semibold',
-            bist100?.changePercent == null ? 'chip-neutral' : bist100.changePercent >= 0 ? 'chip-up' : 'chip-down')}>
-            {pct(bist100?.changePercent)}
-          </span>
+          <DeltaChip value={bist100?.changePercent} size="md" />
         </div>
 
         {bist100?.spark?.length > 1 && (
           <div className="mt-4">
             <div className="label mb-1.5 text-muted-foreground">{t('market.seriesStocks')}</div>
-            <AreaSpark values={bist100.spark} color={catOf('Stock').color} className="h-20 w-full md:h-24" />
+            <AreaSpark values={bist100.spark} color={catOf('Index').color} className="h-20 w-full md:h-24" />
           </div>
         )}
 
@@ -126,14 +125,14 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
               {t('market.bist30Index')}{' '}
               <span className="tabular font-semibold text-foreground">{num(bist30.price)}</span>
               {' · '}
-              <span className={`tabular font-semibold ${pctCls(bist30.changePercent)}`}>{pct(bist30.changePercent)}</span>
+              <span className={`tabular font-semibold ${pctCls(bist30.changePercent)}`}>{formatPct(bist30.changePercent)}</span>
             </span>
           )}
         </div>
 
         {/* Yükselen / değişmeyen / düşen: dağılım çubuğu + sayılar */}
         {p.total > 0 && (
-          <div className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full bg-secondary">
+          <div className="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-secondary">
             {[['up', 'bg-up'], ['flat', 'bg-input'], ['down', 'bg-down']].map(([k, bg]) =>
               p[k] > 0 && <span key={k} className={bg} style={{ width: `${(p[k] / p.total) * 100}%` }} />)}
           </div>
@@ -156,50 +155,22 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
       <section className="overflow-hidden rounded-xl border border-border bg-card shadow-card">
         <div className="flex flex-wrap items-center gap-3 px-4 pb-3 pt-4">
           <h2 className="sr-only">{indexes[indexCode]}</h2>
-          {/* Endeks — segment (sıralama segmentiyle aynı kalıp, BL-10/BL-11) */}
-          <div role="radiogroup" aria-label={t('market.indexPick')} className="flex gap-0.5 rounded-[10px] bg-secondary p-1">
-            {Object.entries(indexes).map(([code, label]) => (
-              <button
-                key={code}
-                role="radio"
-                aria-checked={indexCode === code}
-                onClick={() => onIndexChange(code)}
-                className={cn('h-11 shrink-0 whitespace-nowrap rounded-lg border px-3 text-micro md:h-8',
-                  indexCode === code ? 'border-border bg-card font-bold text-foreground shadow-card' : 'border-transparent font-medium text-muted-foreground hover:text-foreground')}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Segment label={t('market.indexPick')} options={Object.entries(indexes)} value={indexCode} onChange={onIndexChange} />
           <Segment label={t('heat.view')} options={[['list', t('heat.list')], ['map', t('heat.map')], ...(riskable ? [['risk', t('risk.tab')]] : [])]} value={view} onChange={chooseView} />
-          {/* Risk haritası sıralanmaz ve süzülmez */}
-          <div className={cn('flex w-full flex-wrap items-center gap-2 md:ml-auto md:w-auto', view === 'risk' && 'hidden')}>
-            {/* Sıralama — segment */}
-            <div role="radiogroup" className="flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] bg-secondary p-1">
-              {SORTS.map((s) => (
-                <button
-                  key={s.key}
-                  role="radio"
-                  aria-checked={sort === s.key}
-                  onClick={() => setSort(s.key)}
-                  className={cn('h-8 shrink-0 whitespace-nowrap rounded-lg border px-3 text-micro',
-                    sort === s.key ? 'border-border bg-card font-bold text-foreground shadow-card' : 'border-transparent font-medium text-muted-foreground hover:text-foreground')}
-                >
-                  {t(s.label)}
-                </button>
-              ))}
-            </div>
-            <div className="relative w-full md:w-56">
+          {/* Risk haritası sıralanmaz ve süzülmez. İkinci satır: solda sıralama, sağda arama */}
+          <div className={cn('flex w-full flex-wrap items-center justify-between gap-3', view === 'risk' && 'hidden')}>
+            <Segment label={t('market.sort')} options={SORTS.map((s) => [s.key, t(s.label)])} value={sort} onChange={setSort} />
+            <div className="relative w-full md:w-60">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={t('market.searchPlaceholder')}
-                aria-label={t('market.searchPlaceholder')}
-                className="h-10 w-full rounded-[10px] border border-border bg-card pl-9 pr-9 text-ui text-foreground placeholder:text-muted-foreground hover:border-input focus:border-primary focus:outline-none"
+                placeholder={t('assets.searchPlaceholder')}
+                aria-label={t('assets.searchPlaceholder')}
+                className="h-11 w-full rounded-[10px] border border-field bg-card pl-9 pr-9 text-ui text-foreground placeholder:text-muted-foreground hover:border-muted-foreground focus:border-primary focus:outline-none md:h-10"
               />
               {query && (
-                <button onClick={() => setQuery('')} aria-label={t('common.clear')} className="absolute right-0.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:text-foreground">
+                <button onClick={() => setQuery('')} aria-label={t('common.clear')} className="absolute right-0 top-1/2 grid h-11 w-11 -translate-y-1/2 md:h-10 md:w-10 place-items-center rounded-lg text-muted-foreground hover:text-foreground">
                   <X className="h-4 w-4" />
                 </button>
               )}
@@ -225,17 +196,15 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
             <li key={s.symbol} className="flex items-center pr-2">
               <button onClick={() => open(s)} className="press flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-secondary/60">
                 <span className="flex min-w-0 items-center gap-3">
-                  <SymbolBadge symbol={s.symbol} size="h-9 w-9" />
+                  <SymbolBadge symbol={s.symbol} />
                   <span className="min-w-0">
                     <span className="block text-body font-semibold text-foreground">{s.symbol}</span>
                     <span className="block truncate text-ui text-foreground">{s.name}</span>
                   </span>
                 </span>
                 <span className="shrink-0 text-right">
-                  <span className="tabular block text-ui font-semibold text-foreground">₺{num(s.price)}</span>
-                  <span className={`tabular mt-0.5 inline-flex rounded-sm px-1.5 py-0.5 text-micro font-semibold ${s.changePercent >= 0 ? 'chip-up' : 'chip-down'}`}>
-                    {pct(s.changePercent)}
-                  </span>
+                  <span className="tabular block text-ui font-semibold text-foreground">{formatMoney(s.price)}</span>
+                  <DeltaChip value={s.changePercent} className="mt-0.5" />
                 </span>
               </button>
               <WatchStar assetType="Stock" market="BIST" symbol={s.symbol} className="h-11 w-11" />
@@ -247,16 +216,14 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-ui">
             <thead>
-              <tr className="label border-y border-border bg-secondary/40 text-muted-foreground">
-                <th className="w-10 py-2.5 pl-2"><span className="sr-only">{t('nav.watchlist')}</span></th>
-                <th className="px-3 py-2.5 font-semibold">{t('assets.symbol')}</th>
-                <th className="px-3 py-2.5 font-semibold">{t('market.company')}</th>
-                <th className="px-3 py-2.5 text-right font-semibold">{t('assets.price')}</th>
-                <th className="px-3 py-2.5 text-right font-semibold">{t('market.change')}</th>
-                <th className="whitespace-nowrap px-2 py-2.5 font-semibold">{t('market.dayRange')}</th>
-                <th className="px-3 py-2.5 text-right font-semibold">{t('market.volume')}</th>
-                <th className="whitespace-nowrap px-2 py-2.5 text-right font-semibold">{t('market.low52')}</th>
-                <th className="whitespace-nowrap py-2.5 pl-2 pr-3 text-right font-semibold">{t('market.high52')}</th>
+              <tr className={headRowCls}>
+                <th className="w-10 pl-2"><span className="sr-only">{t('nav.watchlist')}</span></th>
+                <th className={thCls}>{t('assets.symbol')}</th>
+                <th className={thCls}>{t('market.company')}</th>
+                <th className={cn(thCls, 'text-right')}>{t('assets.price')}</th>
+                <th className={cn(thCls, 'text-right')}>{t('market.change')}</th>
+                <th className={cn(thCls, 'text-right')}>{t('market.dayRange')}</th>
+                <th className={cn(thCls, 'text-right')}>{t('market.volume')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -273,23 +240,19 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
                     <td className={cn('py-1.5 pl-2', sel && 'relative before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary')}>
                       <WatchStar assetType="Stock" market="BIST" symbol={s.symbol} className="h-8 w-8" />
                     </td>
-                    <td className="px-3 py-3">
-                      <span className={cn('inline-flex items-center gap-2 font-semibold', sel ? 'text-primary' : 'text-foreground')}>
-                        <SymbolBadge symbol={s.symbol} />
+                    <td className={tdCls}>
+                      <span className={cn('inline-flex items-center gap-2.5 font-semibold', sel ? 'text-primary' : 'text-foreground')}>
+                        <SymbolBadge symbol={s.symbol} size="sm" />
                         {s.symbol}
                       </span>
                     </td>
                     <Tooltip content={s.name}>
-                      <td className="max-w-[140px] truncate px-3 py-3 text-foreground">{s.name}</td>
+                      <td className={cn(tdCls, 'max-w-[160px] truncate text-foreground')}>{s.name}</td>
                     </Tooltip>
-                    <td className="tabular px-3 py-3 text-right font-medium text-foreground">{num(s.price)}</td>
-                    <td className={`tabular px-3 py-3 text-right font-semibold ${pctCls(s.changePercent)}`}>{pct(s.changePercent)}</td>
-                    <td className="tabular whitespace-nowrap px-2 py-3 text-muted-foreground">
-                      {s.dayLow != null && s.dayHigh != null ? `${num(s.dayLow)} – ${num(s.dayHigh)}` : '—'}
-                    </td>
-                    <td className="tabular px-3 py-3 text-right text-muted-foreground">{compact(s.volume)}</td>
-                    <td className="tabular px-2 py-3 text-right text-muted-foreground">{s.week52Low != null ? num(s.week52Low) : '—'}</td>
-                    <td className="tabular py-3 pl-2 pr-3 text-right text-muted-foreground">{s.week52High != null ? num(s.week52High) : '—'}</td>
+                    <td className={cn(tdCls, 'tabular text-right font-semibold text-foreground')}>{formatMoney(s.price)}</td>
+                    <td className={cn(tdCls, 'tabular text-right font-semibold', pctCls(s.changePercent))}>{formatPct(s.changePercent)}</td>
+                    <td className={cn(tdCls, 'tabular whitespace-nowrap text-right text-muted-foreground')}>{formatMoneyRange(s.dayLow, s.dayHigh)}</td>
+                    <td className={cn(tdCls, 'tabular whitespace-nowrap text-right text-muted-foreground')}>{compact(s.volume)}</td>
                   </tr>
                 )
               })}
@@ -311,7 +274,7 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
 
         {!loading && view !== 'risk' && sorted.length === 0 && (
           <div className="border-t border-border px-4 py-8 text-center">
-            <p className="text-micro text-muted-foreground">{t('market.notInIndex').replace('{index}', indexes[indexCode])}</p>
+            <p className="text-ui text-muted-foreground">{t('market.notInIndex').replace('{index}', indexes[indexCode])}</p>
             {wideSearching && <p className="mt-2 text-micro text-muted-foreground">{t('common.loading')}</p>}
             {wideResults.length > 0 && (
               <div className="mx-auto mt-4 max-w-sm space-y-1 text-left">
@@ -322,7 +285,7 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
                     to={assetPath(r.market, r.symbol)}
                     className="flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 text-ui hover:bg-secondary"
                   >
-                    <SymbolBadge symbol={r.symbol} />
+                    <SymbolBadge symbol={r.symbol} size="sm" />
                     <span className="font-semibold text-foreground">{r.symbol}</span>
                     <span className="truncate text-muted-foreground">{r.name}</span>
                     <span className="tabular ml-auto text-micro text-muted-foreground">{r.exchange}</span>
@@ -384,14 +347,5 @@ function Pager({ pages, current, onChange, from, to, total }) {
         </Button>
       </nav>
     </div>
-  )
-}
-
-function SymbolBadge({ symbol, size = 'h-7 w-7' }) {
-  const cat = catOf('Stock')
-  return (
-    <span className={`grid ${size} shrink-0 place-items-center rounded-lg text-micro font-bold ${cat.tint} ${cat.text}`}>
-      {symbol.slice(0, 2)}
-    </span>
   )
 }

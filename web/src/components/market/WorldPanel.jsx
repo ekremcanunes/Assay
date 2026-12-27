@@ -6,8 +6,9 @@ import { Section } from '@/components/Section'
 import { Skeleton } from '@/components/ui/skeleton'
 import { sessionOf } from '@/lib/marketSession'
 import { daySpans, minuteOfDay } from '@/lib/worldSession'
+import { DeltaChip } from '@/components/DeltaChip'
 import { cn } from '@/lib/utils'
-import { num, pct } from './marketFormat'
+import { num } from '@/lib/format'
 
 // Yahoo sembolü → endeks adı ve şehir anahtarı
 const INFO = {
@@ -43,21 +44,18 @@ export default function WorldPanel({ bist100 }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 md:gap-3">
-        {items.map((q) => {
-          const up = (q.changePercent ?? 0) >= 0
-          return (
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+        {items.map((q) => (
             <section key={q.symbol} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card">
-              <div className="flex items-start justify-between gap-2 px-3.5 pt-3.5">
+              <div className="flex items-start justify-between gap-2 px-4 pt-4">
                 <h2 className="min-w-0 text-ui font-semibold text-foreground">{q.name}</h2>
-                <span className={cn('tabular shrink-0 rounded-sm px-1.5 py-0.5 text-micro font-semibold', q.changePercent == null ? 'chip-neutral' : up ? 'chip-up' : 'chip-down')}>{pct(q.changePercent)}</span>
+                <DeltaChip value={q.changePercent} />
               </div>
-              <div className="tabular px-3.5 pt-1 text-figure font-bold text-foreground">{num(q.price)}</div>
-              <div className="px-3.5 text-micro text-muted-foreground">{q.city} · {t(q.open ? 'world.open' : 'world.closed')}</div>
+              <div className="tabular px-4 pt-1 text-figure font-bold text-foreground">{num(q.price)}</div>
+              <div className="px-4 text-micro text-muted-foreground">{q.city} · {t(q.open ? 'world.open' : 'world.closed')}</div>
               <AreaSpark values={q.spark ?? []} color="hsl(var(--cat-index))" className="mt-2 h-10 w-full" />
             </section>
-          )
-        })}
+        ))}
       </div>
 
       <Section title={t('world.hours')} meta={t('world.hoursMeta')} bodyClassName="px-4 pb-4">
