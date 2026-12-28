@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using market_service.Common;
 using market_service.Models;
@@ -13,17 +14,8 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
     {
         try
         {
-            var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(yahooSymbol)}?interval=1d&range=1d";
-            var request = new HttpRequestMessage(HttpMethod.Get, url);
-            
-            request.Headers.Add("User-Agent", "Mozilla/5.0"); // Yahoo varsayılan istemcileri engeller; tarayıcı User-Agent gerekli
-            
-            var response = await httpClient.SendAsync(request); // İstek gönderiliyor.
-            response.EnsureSuccessStatusCode(); // Başarısız HTTP yanıtları burada yakalanacak.
-
-
-            var json = await response.Content.ReadAsStringAsync(); // JSON yanıtı okunuyor.
-            using var doc = JsonDocument.Parse(json);  // JSON belgesi parse ediliyor.
+            using var doc = await GetChartAsync(yahooSymbol, $"interval=1d&range=1d");
+            if (doc is null) return null;
 
             var result = doc.RootElement.GetProperty("chart").GetProperty("result"); // Chart verisi alınıyor.
             if (result.ValueKind != JsonValueKind.Array || result.GetArrayLength() == 0)  // Result dizisi boşsa null döndür.
@@ -31,11 +23,9 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
 
             var meta = result[0].GetProperty("meta"); // Meta bilgisi alınıyor.
 
-            if (!TryGetDecimal(meta, "regularMarketPrice", out var price))  // Güncel piyasa fiyatı alınamazsa uyarı ver ve null döndür.
-            {
-                logger.LogWarning("No price in Yahoo response for {Symbol}", LogSanitizer.ForLog(yahooSymbol)); // Uyarı logu yazılıyor.
-                return null;
-            }
+            // Fiyatsız cevap "sembol yok" demek değildir; önbelleğe "yok" diye yazılmasın.
+            if (!TryGetDecimal(meta, "regularMarketPrice", out var price))
+                throw new SourceUnavailableException("Yahoo response has no price");
 
             decimal? prevClose = TryGetDecimal(meta, "previousClose", out var pc) ? pc   // Önce previousClose deneniyor
                 : TryGetDecimal(meta, "chartPreviousClose", out var cpc) ? cpc : null; // Yoksa chartPreviousClose kullanılıyor
@@ -59,10 +49,10 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
                 SessionStart: hasSession ? TryGetUnixTime(session, "start") : null,
                 SessionEnd: hasSession ? TryGetUnixTime(session, "end") : null);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not SourceUnavailableException)
         {
             logger.LogError(ex, "Failed to get Yahoo quote for {Symbol}", LogSanitizer.ForLog(yahooSymbol));
-            return null;
+            throw new SourceUnavailableException("Yahoo response unreadable", ex);
         }
     }
 
@@ -70,14 +60,8 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
     {
         try
         {
-            var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(yahooSymbol)}?interval=1d&range={Uri.EscapeDataString(range)}";
-            var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Add("User-Agent", "Mozilla/5.0");
-
-            var response = await httpClient.SendAsync(request);
-            response.EnsureSuccessStatusCode();
-
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            using var doc = await GetChartAsync(yahooSymbol, $"interval=1d&range={Uri.EscapeDataString(range)}");
+            if (doc is null) return [];
             var result = doc.RootElement.GetProperty("chart").GetProperty("result");
             if (result.ValueKind != JsonValueKind.Array || result.GetArrayLength() == 0)
                 return [];
@@ -90,10 +74,10 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
                 .Select(c => c.GetDecimal())
                 .ToList();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not SourceUnavailableException)
         {
             logger.LogError(ex, "Failed to get Yahoo series for {Symbol}", LogSanitizer.ForLog(yahooSymbol));
-            return [];
+            throw new SourceUnavailableException("Yahoo response unreadable", ex);
         }
     }
 
@@ -101,15 +85,8 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
     {
         try
         {
-            var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(yahooSymbol)}"
-                    + $"?interval={Uri.EscapeDataString(interval)}&range={Uri.EscapeDataString(range)}";
-            var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Add("User-Agent", "Mozilla/5.0");
-
-            var response = await httpClient.SendAsync(request);
-            response.EnsureSuccessStatusCode();
-
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            using var doc = await GetChartAsync(yahooSymbol, $"interval={Uri.EscapeDataString(interval)}&range={Uri.EscapeDataString(range)}");
+            if (doc is null) return ([], string.Empty, null);
             var result = doc.RootElement.GetProperty("chart").GetProperty("result");
             if (result.ValueKind != JsonValueKind.Array || result.GetArrayLength() == 0)
                 return ([], string.Empty, null);
@@ -150,10 +127,10 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
 
             return (candles, currency, previousClose);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not SourceUnavailableException)
         {
             logger.LogError(ex, "Failed to get Yahoo candles for {Symbol}", LogSanitizer.ForLog(yahooSymbol));
-            return ([], string.Empty, null);
+            throw new SourceUnavailableException("Yahoo response unreadable", ex);
         }
     }
 
@@ -166,15 +143,8 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
             // +1 gün: period2 dışlayıcı davranabiliyor, hedef gün pencerede kalsın
             var p2 = new DateTimeOffset(to.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
 
-            var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(yahooSymbol)}"
-                    + $"?interval=1d&period1={p1}&period2={p2}";
-            var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Add("User-Agent", "Mozilla/5.0");
-
-            var response = await httpClient.SendAsync(request);
-            response.EnsureSuccessStatusCode();
-
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            using var doc = await GetChartAsync(yahooSymbol, $"interval=1d&period1={p1}&period2={p2}");
+            if (doc is null) return ([], string.Empty);
             var result = doc.RootElement.GetProperty("chart").GetProperty("result");
             if (result.ValueKind != JsonValueKind.Array || result.GetArrayLength() == 0)
                 return ([], string.Empty);
@@ -198,10 +168,10 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
 
             return (list, currency);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not SourceUnavailableException)
         {
             logger.LogError(ex, "Failed to get Yahoo daily closes for {Symbol}", LogSanitizer.ForLog(yahooSymbol));
-            return ([], string.Empty);
+            throw new SourceUnavailableException("Yahoo response unreadable", ex);
         }
     }
 
@@ -212,15 +182,8 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
             var p1 = new DateTimeOffset(from.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero).ToUnixTimeSeconds();
             var p2 = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds();
 
-            var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(yahooSymbol)}"
-                    + $"?interval=1d&period1={p1}&period2={p2}&events=split";
-            var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Add("User-Agent", "Mozilla/5.0");
-
-            var response = await httpClient.SendAsync(request);
-            response.EnsureSuccessStatusCode();
-
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            using var doc = await GetChartAsync(yahooSymbol, $"interval=1d&period1={p1}&period2={p2}&events=split");
+            if (doc is null) return [];
             var result = doc.RootElement.GetProperty("chart").GetProperty("result");
             if (result.ValueKind != JsonValueKind.Array || result.GetArrayLength() == 0)
                 return [];
@@ -256,10 +219,42 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
 
             return list;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not SourceUnavailableException)
         {
             logger.LogError(ex, "Failed to get Yahoo splits for {Symbol}", LogSanitizer.ForLog(yahooSymbol));
             return null;
+        }
+        catch (SourceUnavailableException)
+        {
+            return null;
+        }
+    }
+
+    // Yahoo'nun chart ucuna tek istek. null: Yahoo sembolü tanımıyor (404); kalıcı bir cevaptır.
+    // Ulaşılamazsa, beklenmeyen durum kodu gelirse ya da cevap okunamazsa SourceUnavailableException fırlar;
+    // sonuç "veri yok" sayılmaz. Deneme hatalarını YahooGate loglar.
+    private async Task<JsonDocument?> GetChartAsync(string yahooSymbol, string query)
+    {
+        var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(yahooSymbol)}?{query}";
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Add("User-Agent", "Mozilla/5.0"); // Yahoo varsayılan istemcileri engeller; tarayıcı User-Agent gerekli
+
+        HttpResponseMessage response;
+        try
+        {
+            response = await httpClient.SendAsync(request);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            throw new SourceUnavailableException("Yahoo unavailable", ex);
+        }
+
+        using (response)
+        {
+            if (response.StatusCode == HttpStatusCode.NotFound) return null;
+            if (!response.IsSuccessStatusCode)
+                throw new SourceUnavailableException($"Yahoo returned {(int)response.StatusCode}");
+            return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         }
     }
 

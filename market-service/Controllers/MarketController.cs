@@ -9,6 +9,10 @@ namespace market_service.Controllers;
 [Route("api/market")]
 public class MarketController : ControllerBase
 {
+    // Kaynağa giden yükü YahooGate sınırlar; bu sınır tek isteğin sıraya koyabileceği işi sınırlar.
+    // Çağıranlar listeyi daha küçük parçalarla yollar (portfolio-service MarketServiceClient).
+    private const int MaxSymbols = 300;
+
     private readonly IMarketService _marketService;
     private readonly ISymbolSearchService _searchService;
     private readonly IMarketOverviewService _overviewService;
@@ -30,11 +34,22 @@ public class MarketController : ControllerBase
         _catalog = catalog;
     }
 
+    // Tek varlık uçlarında sembol denetimi: hissede borsanın yazım kuralı, altın ve dövizde bilinen semboller.
+    // Neden: sembol önbellek anahtarına ve Yahoo adresine girer; uydurma metin ikisini de büyütür.
+    private static bool IsKnownSymbol(string assetType, string market, string symbol)
+    {
+        symbol = YahooSymbol.Normalize(symbol);
+        return assetType.Equals("Stock", StringComparison.OrdinalIgnoreCase)
+            ? YahooSymbol.IsSupportedSymbol(market, symbol)
+            : MarketService.ResolveAssetType(symbol).Equals(assetType, StringComparison.OrdinalIgnoreCase);
+    }
+
     [HttpGet("prices")]
     public async Task<ActionResult<List<MarketPrice>>> GetPrices([FromQuery] string? symbols)
     {
         if (string.IsNullOrWhiteSpace(symbols)) return Ok(new List<MarketPrice>());
         var symbolList = symbols.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (symbolList.Length > MaxSymbols) return BadRequest(new { error = "Too many symbols" });
         var prices = await _marketService.GetPricesAsync(symbolList);
         return Ok(prices);
     }
@@ -51,6 +66,9 @@ public class MarketController : ControllerBase
         market = YahooSymbol.NormalizeMarket(market);
         if (!YahooSymbol.IsValidMarketFor(MarketService.ResolveAssetType(YahooSymbol.Normalize(symbol)), market))
             return BadRequest(new { error = "Unsupported market" });
+
+        if (!IsKnownSymbol(MarketService.ResolveAssetType(YahooSymbol.Normalize(symbol)), market, symbol))
+            return BadRequest(new { error = "Unsupported symbol" });
 
         var price = await _marketService.GetPriceAsync(market, symbol);
         if (price == null) return NotFound();
@@ -125,6 +143,7 @@ public class MarketController : ControllerBase
 
         market = YahooSymbol.NormalizeMarket(market);
         if (!YahooSymbol.IsValidMarketFor(assetType, market)) return BadRequest(new { error = "Unsupported market" });
+        if (!IsKnownSymbol(assetType, market, symbol)) return BadRequest(new { error = "Unsupported symbol" });
 
         return Ok(await _historyService.GetHistoryAsync(market, symbol, assetType, range));
     }
@@ -139,6 +158,7 @@ public class MarketController : ControllerBase
 
         market = YahooSymbol.NormalizeMarket(market);
         if (!YahooSymbol.IsValidMarketFor(assetType, market)) return BadRequest(new { error = "Unsupported market" });
+        if (!IsKnownSymbol(assetType, market, symbol)) return BadRequest(new { error = "Unsupported symbol" });
 
         return Ok(await _historyService.GetMonthlyClosesAsync(market, symbol, assetType));
     }
@@ -148,8 +168,9 @@ public class MarketController : ControllerBase
     public async Task<ActionResult<List<StockSplit>>> Splits([FromQuery] string? symbols)
     {
         if (string.IsNullOrWhiteSpace(symbols)) return Ok(new List<StockSplit>());
-        return Ok(await _splitService.GetManyAsync(
-            symbols.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
+        var symbolList = symbols.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (symbolList.Length > MaxSymbols) return BadRequest(new { error = "Too many symbols" });
+        return Ok(await _splitService.GetManyAsync(symbolList));
     }
 
     // Tek günün fiyatı. date ham geçmez: katı yyyy-MM-dd parse edilir.
@@ -171,6 +192,7 @@ public class MarketController : ControllerBase
 
         market = YahooSymbol.NormalizeMarket(market);
         if (!YahooSymbol.IsValidMarketFor(assetType, market)) return BadRequest(new { error = "Unsupported market" });
+        if (!IsKnownSymbol(assetType, market, symbol)) return BadRequest(new { error = "Unsupported symbol" });
 
         return Ok(await _priceOnDateService.GetPriceOnAsync(market, symbol, assetType, parsed));
     }

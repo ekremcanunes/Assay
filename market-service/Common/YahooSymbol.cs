@@ -13,8 +13,8 @@ public static class YahooSymbol
     // Yeni borsa = yeni satır. Girdi Normalize edilmiş semboldür.
     private static readonly Dictionary<string, MarketRule> Rules = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["BIST"] = new(s => $"{s}.IS", new Regex("^[A-Z0-9]+$")),
-        ["US"] = new(s => s.Replace('.', '-'), new Regex(@"^[A-Z0-9]+(\.[A-Z])?$")),   // BRK.B → BRK-B
+        ["BIST"] = new(s => $"{s}.IS", new Regex("^[A-Z0-9]{1,15}$")),
+        ["US"] = new(s => s.Replace('.', '-'), new Regex(@"^[A-Z0-9]{1,15}(\.[A-Z])?$")),   // BRK.B → BRK-B
     };
 
     // Standart yazım: "brk-b", " BRK.B " ve "BRK-B" → "BRK.B". Cache anahtarı bu yazımdan üretilir.

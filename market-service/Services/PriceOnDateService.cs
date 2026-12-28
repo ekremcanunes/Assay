@@ -75,7 +75,8 @@ public class PriceOnDateService : IPriceOnDateService
         // Başarısızlık kalıcı bir gerçek değil, geçici bir durum — kısa süre.
         r => r.Available ? CacheTtl.Permanent : CacheTtl.Failure);
 
-        return result!;
+        // null: kaynağa ulaşılamadı; önbelleğe yazılmadı
+        return result ?? NewResult(symbol, assetType, date);
     }
 
     private static PriceOnDate NewResult(string symbol, string assetType, DateOnly date) => new()

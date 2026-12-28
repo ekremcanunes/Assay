@@ -8,8 +8,8 @@ namespace portfolio_service.Clients;
 public class MarketServiceClient(HttpClient httpClient, IHttpContextAccessor httpContextAccessor,
     CacheLifetime cacheLifetime) : IMarketServiceClient
 {
-    public async Task<List<MarketPriceResponse>> GetPricesAsync(IEnumerable<string> symbols) =>
-        await GetAsync<List<MarketPriceResponse>>($"/api/market/prices?symbols={string.Join(",", symbols)}") ?? new();
+    public Task<List<MarketPriceResponse>> GetPricesAsync(IEnumerable<string> symbols) =>
+        GetListAsync<MarketPriceResponse>("/api/market/prices", symbols);
 
     public async Task<List<SymbolSearchResponse>> SearchAsync(string query) =>
         await GetAsync<List<SymbolSearchResponse>>($"/api/market/search?q={Uri.EscapeDataString(query)}") ?? new();
@@ -34,15 +34,15 @@ public class MarketServiceClient(HttpClient httpClient, IHttpContextAccessor htt
         await GetAsync<MonthlyClosesResponse>($"/api/market/monthly/{Uri.EscapeDataString(symbol)}"
             + $"?market={Uri.EscapeDataString(market)}&assetType={Uri.EscapeDataString(assetType)}") ?? new();
 
-    public async Task<List<MarketPriceResponse>> GetPricesInternalAsync(IEnumerable<string> symbols) =>
-        await GetAsync<List<MarketPriceResponse>>($"/internal/prices?symbols={string.Join(",", symbols)}") ?? new();
+    public Task<List<MarketPriceResponse>> GetPricesInternalAsync(IEnumerable<string> symbols) =>
+        GetListAsync<MarketPriceResponse>("/internal/prices", symbols);
 
     public async Task<PriceOnDateResponse> GetPriceOnAsync(string market, string symbol, string assetType, string date) =>
         await GetAsync<PriceOnDateResponse>($"/api/market/price-on/{Uri.EscapeDataString(symbol)}"
             + $"?market={Uri.EscapeDataString(market)}&assetType={Uri.EscapeDataString(assetType)}&date={Uri.EscapeDataString(date)}") ?? new();
 
-    public async Task<List<StockSplitResponse>> GetSplitsAsync(IEnumerable<string> entries) =>
-        await GetAsync<List<StockSplitResponse>>($"/api/market/splits?symbols={string.Join(",", entries)}") ?? new();
+    public Task<List<StockSplitResponse>> GetSplitsAsync(IEnumerable<string> entries) =>
+        GetListAsync<StockSplitResponse>("/api/market/splits", entries);
 
     // Alım kilidi (spec §4.6). 404 → null: enstrüman desteklenmiyor. 503 ve diğer hatalar, ulaşılamama
     // fırlatılır; çağıran bunları "doğrulanamadı" sayar ve alımı reddeder (fail closed).
@@ -57,6 +57,22 @@ public class MarketServiceClient(HttpClient httpClient, IHttpContextAccessor htt
         {
             return null;
         }
+    }
+
+    // Liste alan uçlar: liste parçalara bölünür ve sırayla istenir. Neden: adres satırı sınırlıdır (8 KB) ve
+    // market-service tek istekte sınırlı sayıda sembol kabul eder. Her kalem kaçışlanır: içindeki & ya da #
+    // iç adresi değiştiremez.
+    private const int ChunkSize = 200;
+
+    private async Task<List<T>> GetListAsync<T>(string path, IEnumerable<string> entries)
+    {
+        var all = new List<T>();
+        foreach (var chunk in entries.Chunk(ChunkSize))
+        {
+            var symbols = string.Join(",", chunk.Select(Uri.EscapeDataString));
+            all.AddRange(await GetAsync<List<T>>($"{path}?symbols={symbols}") ?? []);
+        }
+        return all;
     }
 
     // Tüm market-service çağrılarının tek yolu: kullanıcının cookie'si iletilir,

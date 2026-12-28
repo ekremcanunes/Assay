@@ -18,7 +18,9 @@ public class CacheStore(IDistributedCache cache, CacheLifetime lifetime, Request
 
     // fetch null dönerse cache'e yazılmaz (bir sonraki istek yeniden dener).
     // ttl değere göre seçilebilir (ör. başarılı kapanış Permanent, başarısız Failure).
-    public async Task<T?> GetOrSetAsync<T>(string key, Func<Task<T?>> fetch, Func<T, TimeSpan> ttl) where T : class
+    // missingTtl verilirse "kaynakta yok" cevabı (fetch null) da bu süre hatırlanır; aynı olmayan kayıt yeniden sorulmaz.
+    // Kaynağa ulaşılamazsa (SourceUnavailableException) hiçbir şey yazılmaz ve null döner.
+    public async Task<T?> GetOrSetAsync<T>(string key, Func<Task<T?>> fetch, Func<T, TimeSpan> ttl, TimeSpan? missingTtl = null) where T : class
     {
         if (Open<T>(await cache.GetStringAsync(key)) is { } hit)
         {
@@ -27,13 +29,23 @@ public class CacheStore(IDistributedCache cache, CacheLifetime lifetime, Request
             return hit.Value;
         }
 
+        if (missingTtl is not null && await cache.GetStringAsync(MissingKey(key)) != null)
+        {
+            stats.CacheHit();
+            return null;
+        }
+
         stats.CacheMiss();
-        var mine = new Lazy<Task<string?>>(() => FetchAndStoreAsync(key, fetch, ttl));
+        var mine = new Lazy<Task<string?>>(() => FetchAndStoreAsync(key, fetch, ttl, missingTtl));
         var running = InFlight.GetOrAdd(key, mine);
         string? stored;
         try
         {
             stored = await running.Value;
+        }
+        catch (SourceUnavailableException)
+        {
+            return null;
         }
         finally
         {
@@ -46,20 +58,27 @@ public class CacheStore(IDistributedCache cache, CacheLifetime lifetime, Request
         return entry.Value;
     }
 
-    private async Task<string?> FetchAndStoreAsync<T>(string key, Func<Task<T?>> fetch, Func<T, TimeSpan> ttl) where T : class
+    private async Task<string?> FetchAndStoreAsync<T>(string key, Func<Task<T?>> fetch, Func<T, TimeSpan> ttl, TimeSpan? missingTtl) where T : class
     {
         // İlk bakıştan sonra başka bir istek kaydı yazmış olabilir.
         var stored = await cache.GetStringAsync(key);
         if (Open<T>(stored) != null) return stored;
 
         var value = await fetch();
-        if (value == null) return null;
+        if (value == null)
+        {
+            if (missingTtl is { } keep)
+                await cache.SetStringAsync(MissingKey(key), "1", new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = keep });
+            return null;
+        }
 
         var expiresAt = DateTimeOffset.UtcNow + ttl(value);
         var json = JsonSerializer.Serialize(new Entry<T>(value, expiresAt));
         await cache.SetStringAsync(key, json, new DistributedCacheEntryOptions { AbsoluteExpiration = expiresAt });
         return json;
     }
+
+    private static string MissingKey(string key) => $"{key}:missing";
 
     // Eski biçimdeki (zarfsız) kayıtta Value null gelir → yok sayılır, yeniden çekilip üzerine yazılır.
     private static Entry<T>? Open<T>(string? json) where T : class =>

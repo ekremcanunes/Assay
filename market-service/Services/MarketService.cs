@@ -39,7 +39,9 @@ public class MarketService : IMarketService
                 "Gold" => FetchGoldAsync(symbol),
                 _ => FetchStockAsync(market, symbol)
             },
-            _ => CacheTtl.Live);
+            _ => CacheTtl.Live,
+            // Yahoo'nun tanımadığı hisse kısa süre hatırlanır; uydurma sembol her istekte yeniden sorulmaz.
+            assetType == "Stock" ? CacheTtl.Failure : null);
     }
 
     // TL çevirilerinin hepsi aynı cache'li USD/TRY kurunu kullanır.
@@ -55,7 +57,8 @@ public class MarketService : IMarketService
         foreach (var entry in entries)
         {
             var (market, symbol) = ParseEntry(entry);
-            if (YahooSymbol.IsValidMarketFor(ResolveAssetType(symbol), market)) valid.Add((market, symbol));
+            if (YahooSymbol.IsValidMarketFor(ResolveAssetType(symbol), market)
+                && (market.Length == 0 || YahooSymbol.IsSupportedSymbol(market, symbol))) valid.Add((market, symbol));
             else invalidCount++;
         }
 
@@ -64,7 +67,7 @@ public class MarketService : IMarketService
 
         var missingCount = valid.Count - prices.Count;
         if (invalidCount > 0 || missingCount > 0)
-            _logger.LogWarning("{InvalidCount} sembol geçersiz market nedeniyle, {MissingCount} sembol fiyat bulunamadığı için atlandı",
+            _logger.LogWarning("{InvalidCount} sembol geçersiz market ya da yazım nedeniyle, {MissingCount} sembol fiyat bulunamadığı için atlandı",
                 invalidCount, missingCount);
 
         return prices;
@@ -133,12 +136,13 @@ public class MarketService : IMarketService
         var quote = await _yahooClient.GetQuoteAsync(YahooSymbol.ToYahoo(market, symbol));
         if (quote == null) return null;
 
-        var usdTryRate = await UsdTryRateAsync();
-        if (usdTryRate == null) return null;
+        // Kur yoksa hisse "yok" sayılmaz: geçici durumdur, önbelleğe yazılmaz.
+        var usdTryRate = await UsdTryRateAsync()
+            ?? throw new SourceUnavailableException("USD/TRY rate unavailable");
 
         // Fiyat native para biriminde gelir (BIST=TRY, US=USD) — TRY ve USD karşılıklarını üret
-        var (priceInUsd, priceInTry) = await ConvertPriceAsync(quote.Price, quote.Currency, usdTryRate.Value);
-        if (priceInTry == null) return null;
+        var (priceInUsd, priceInTry) = await ConvertPriceAsync(quote.Price, quote.Currency, usdTryRate);
+        if (priceInTry == null) throw new SourceUnavailableException($"{quote.Currency}/TRY rate unavailable");
 
         return new MarketPrice
         {

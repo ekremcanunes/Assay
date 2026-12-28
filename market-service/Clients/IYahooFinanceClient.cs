@@ -2,6 +2,8 @@ using market_service.Models;
 
 namespace market_service.Clients;
 
+// Metotlar Yahoo'nun tanımadığı sembolde boş sonuç döner. Yahoo'ya ulaşılamazsa ya da cevap okunamazsa SourceUnavailableException fırlatır
+// (GetSplitsAsync hariç: o null döner).
 public interface IYahooFinanceClient
 {
     Task<YahooQuote?> GetQuoteAsync(string yahooSymbol);

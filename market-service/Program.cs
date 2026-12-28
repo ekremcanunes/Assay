@@ -72,7 +72,12 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<RequestStats>();
 builder.Services.AddHttpClient<IFrankfurterClient, FrankfurterClient>().AddHttpMessageHandler(Timed("Frankfurter"));
 builder.Services.AddHttpClient<ITwelveDataClient, TwelveDataClient>();
-builder.Services.AddHttpClient<IYahooFinanceClient, YahooFinanceClient>().AddHttpMessageHandler(Timed("Yahoo"));
+builder.Services.AddTransient<YahooGate>();
+// Sıra: YahooGate dışta (sınır, süre, yeniden deneme), süre ölçümü içte (her deneme ayrı sayılır).
+// Süreyi YahooGate verir (sıra beklemesi ve deneme ayrı sınırlıdır); istemcinin kendi süresi kapalıdır.
+builder.Services.AddHttpClient<IYahooFinanceClient, YahooFinanceClient>(client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .AddHttpMessageHandler<YahooGate>()
+    .AddHttpMessageHandler(Timed("Yahoo"));
 builder.Services.AddHttpClient<IBorsaIstanbulClient, BorsaIstanbulClient>();
 builder.Services.AddHttpClient("Kratos").AddHttpMessageHandler(Timed("Kratos"));
 

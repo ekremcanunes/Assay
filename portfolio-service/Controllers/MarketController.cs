@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 using portfolio_service.Clients;
 
@@ -6,8 +7,12 @@ namespace portfolio_service.Controllers;
 // Tarayıcının market-service'e giden istekleri bu proxy'den geçer (nginx tüm /api/'yi buraya yönlendirir).
 [ApiController]
 [Route("api/market")]
-public class MarketController(IMarketServiceClient marketServiceClient) : ControllerBase
+public partial class MarketController(IMarketServiceClient marketServiceClient) : ControllerBase
 {
+    // Sembol ya da market yazımı: harf, rakam, nokta, tire (BRK.B, brk-b)
+    [GeneratedRegex(@"^[A-Za-z0-9.\-]{1,15}$")]
+    private static partial Regex SymbolPart();
+
     [HttpGet("search")]
     public async Task<ActionResult<List<SymbolSearchResponse>>> Search([FromQuery] string? q)
     {
@@ -43,6 +48,9 @@ public class MarketController(IMarketServiceClient marketServiceClient) : Contro
     public async Task<ActionResult<MarketPriceResponse>> Quote([FromQuery] string? market, [FromQuery] string? symbol)
     {
         if (string.IsNullOrWhiteSpace(symbol)) return BadRequest();
+        // Tek varlık ucu: virgül gibi ayırıcı taşıyan değer market-service'te listeye dönüşürdü.
+        if (!SymbolPart().IsMatch(symbol.Trim()) || (!string.IsNullOrWhiteSpace(market) && !SymbolPart().IsMatch(market.Trim())))
+            return BadRequest();
         var entry = string.IsNullOrWhiteSpace(market) ? symbol.Trim() : $"{market.Trim()}:{symbol.Trim()}";
         var prices = await marketServiceClient.GetPricesAsync([entry]);
         return prices.Count > 0 ? Ok(prices[0]) : NotFound();

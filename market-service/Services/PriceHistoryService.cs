@@ -56,7 +56,7 @@ public class PriceHistoryService : IPriceHistoryService
                     .Select(g => new MonthClose(g.Key, g.Last().Close))
                     .ToList(),
             };
-        }, _ => CacheTtl.Daily);
+        }, _ => CacheTtl.Daily, CacheTtl.Failure);
 
         return result ?? new MonthlyCloses { Symbol = symbol };
     }
@@ -89,7 +89,8 @@ public class PriceHistoryService : IPriceHistoryService
             return h;
         }, _ => ttl);
 
-        return history!;
+        // null: kaynağa ulaşılamadı. Boş seri döner ama önbelleğe yazılmaz; sonraki istek yeniden dener.
+        return history ?? new PriceHistory { Symbol = symbol, Range = range };
     }
 
     private async Task<PriceHistory> StockHistoryAsync(string market, string symbol, (string Range, string Interval) spec)

@@ -38,7 +38,7 @@ public class StockSplitService(IYahooFinanceClient yahoo, CacheStore cache, ILog
     public async Task<List<StockSplit>> GetManyAsync(IEnumerable<string> entries)
     {
         var valid = entries.Select(MarketService.ParseEntry)
-            .Where(e => YahooSymbol.IsSupportedMarket(e.Market))
+            .Where(e => YahooSymbol.IsSupportedMarket(e.Market) && YahooSymbol.IsSupportedSymbol(e.Market, e.Symbol))
             .Distinct()
             .ToList();
 
