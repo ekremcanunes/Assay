@@ -54,7 +54,7 @@ web ── nginx ──┬─ /api/payments ─ payment-service ─ payment-gate
 1. Web `POST /api/payments/deposits` gönderir. `Idempotency-Key` başlığı zorunludur.
 2. `payment-service` ödemeyi `Pending` yazar ve cevap döner.
 3. `PaymentWorker` ödemeyi gateway üzerinden sağlayıcıya yollar. Kabul edilirse durum `Processing` olur.
-4. Sağlayıcı webhook yollar. Gateway imzayı doğrular ve sonucu `payment-service`'e iletir.
+4. Sağlayıcı webhook yollar. Gateway imzayı doğrular ve `payment-service`'e haber verir. `payment-service` bildirimin içeriğine güvenmez: sonucu gateway üzerinden sağlayıcıya kendisi sorar.
 5. Sonuç onaysa durum `Succeeded` olur ve aynı DB işleminde deftere yazılır.
 6. Webhook gelmezse `PaymentWorker` durumu kendisi sorar. Aralık 5 saniyeden başlar, en çok 2 dakikaya çıkar.
 
@@ -146,4 +146,4 @@ Kontrol sayfası: `http://localhost:5010`. Ayar kaydedilince hemen geçerlidir.
 - Modül yalnız dev ortamındadır (`docker-compose.override.yml`). Menü `Features__VirtualMoney=true` ile açılır. Prod'a çıkmadan önce imaj hattı ve `nginx.prod.conf` güncellenmelidir.
 - Resmi tatil takvimi yoktur. Tatilde emir son kapanışla gerçekleşebilir.
 - Hisse bölünmesi sanal pozisyona uygulanmaz.
-- Servisler arası kimlik doğrulama yoktur (bkz. `BACKLOG.md`, güvenilir ağ modeli).
+- Modülün kendi `/internal` uçlarında servisler arası kimlik doğrulama yoktur (bkz. `BACKLOG.md`, güvenilir ağ modeli). market-service çağrıları `X-Internal-Key` başlığıyla gider (`INTERNAL_API_KEY`); anahtar eksikse kur ve BIST fiyatı çağrıları 401 alır.
