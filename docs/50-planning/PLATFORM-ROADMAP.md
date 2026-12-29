@@ -1,6 +1,6 @@
 # Platform Yol Haritası
 
-*Oluşturuldu: 2026-10-31 · Durum: taslak, aşamalar tek tek tasarlanacak*
+*Oluşturuldu: 2026-10-31 · Güncellendi: 2026-12-23*
 
 Bu doküman iki şeyi birlikte tutar: **ürünün nereye gittiği** ve **bu yolda hangi mühendislik becerilerinin kazanılacağı**. Her ürün adımı bir altyapı problemi doğurmalı; doğurmuyorsa sıranın gerisine düşer.
 
@@ -12,51 +12,89 @@ Ekim'in ikinci yarısında commit'lerin yalnızca ~%10'u altyapıya dokundu; iş
 
 Ürün yine de gerekli: yük, istek ve servis yoksa gateway'in, Kubernetes'in, kuyruğun çözeceği gerçek bir problem de olmaz. Bu doküman ürünü **taşıyıcı** olarak kullanır.
 
-## 2. Vizyon
+## 2. Vizyon: iki ayrı proje
 
-**Assay, finansı bilmeyen birine portföyünün ne anlama geldiğini anlatır.** Rakamları gösterir, sade dille yorumlar; ne alıp satacağını söylemez.
+| Proje | Mesajı | Durum |
+|---|---|---|
+| **Assay** | Bir sistemi kurar, dağıtır, izler ve işletir: AWS, pipeline, Terraform, izleme, güvenlik | Ürün tamam. Platform tarafı tamamlanıyor (§4) |
+| **AI projesi** | Bir modeli eğitir, ölçer ve işletir: eğitim, eval, drift, maliyet | Başlamadı (§11) |
 
-Assay tek başına büyütülmez. Bir ekosistemin (banka uygulamasının yatırım ayağı gibi) **ilk bacağıdır**. Yeni bir yetenek gerektiğinde ince, ayrı bir servis/bacak açılır; ortak işler (kimlik, giriş kapısı, gözlem, CI/CD) platform katmanında bir kez çözülür.
+İki proje birbirine bağlanmaz: kod, repo ve veritabanı ayrıdır. AI projesindeki model Assay'de kullanılmaz. Taşınan şey yöntemdir: Terraform kalıbı, pipeline düzeni ve izleme.
+
+**Assay'in ürün vizyonu:** Finansı bilmeyen birine portföyünün ne anlama geldiğini gösterir; ne alıp satacağını söylemez. Ürün donduruldu: yeni özellik eklenmez, yalnız hata düzeltilir.
 
 ## 3. İlkeler
 
-1. **Anlatır, karar vermez.** Açıklama ve eğitim evet; kişiye özel al/sat önerisi, fiyat tahmini hayır. Kişiye özel yatırım tavsiyesi Türkiye'de SPK lisansı gerektirir (gerçek kullanıcıya açılmadan önce hukuki olarak doğrulanacak). Sitede açıkça bildirilir.
-2. **Hesap kodda, yorum LLM'de.** Rakamları kod hesaplar ve doğrular; LLM yalnızca bu rakamları sade dille anlatır, kendi rakam üretmez. Sebep: acemi kullanıcı LLM'in hatasını fark edemez.
-3. **LLM eğitilmez, sınırlanır.** Fine-tuning yok; sistem talimatı + yapılandırılmış girdi (kodun hesapladığı rakamlar) + yapılandırılmış çıktı (şemalı JSON) + eval (cevapları otomatik test eden senaryolar).
-4. **Her bacak ince kalır.** Uçtan uca çalışan en küçük hali yeter; asıl ürün platformdur. Sahte banka inşa edilmez, para simülasyondur.
-5. **Ürün işi filtreden geçer:** "Hangi gerçek kullanıcı sorununu ya da hangi altyapı problemini doğuruyor?" İkisi de yoksa bekler.
-6. **İki çalışma modu.** Ürün işi hızlı mod (toplu, az açıklama, sonda test listesi); altyapı işi öğrenme modu (adım adım, terimler açıklanarak).
-7. **Yapay zekâyı kullanıcının yerine biz çalıştırırız.** Herkes portföyünü bir sohbet botuna yapıştırabilir ama çoğu kişi yapmaz: ne soracağını bilmez, veriyi toplamaz, cevabı doğrulayamaz. Assay'da veri içeride, soru hazır, rakamlar kodla doğrulanmış; kullanıcı hiçbir şey yazmadan açıklamayı görür. Yapay zekâ sohbet kutusu değil, sessizce çalışan bir özelliktir. Bu yüzden hazır gelen özellikler (günlük özet, senaryolar) soru-cevap türünün önündedir.
+1. **Her projenin tek mesajı olur.** Assay'de LLM ve model yoktur; AI işi AI projesinde yapılır.
+2. **Anlatır, karar vermez.** Assay kişiye özel al/sat önerisi ve fiyat tahmini vermez. Kişiye özel yatırım tavsiyesi Türkiye'de SPK lisansı gerektirir (gerçek kullanıcıya açılmadan önce hukuki olarak doğrulanacak). Sitede açıkça bildirilir.
+3. **İş filtreden geçer:** "Hangi altyapı problemini çözüyor ya da hangi yetkinliği kazandırıyor?" İkisi de yoksa bekler.
+4. **İki çalışma modu.** Küçük düzeltme hızlı mod (toplu, az açıklama); altyapı işi öğrenme modu (adım adım, terimler açıklanarak).
 
-## 4. Aşamalar
+## 4. Sıra
 
-Sıra bağımlılığa göre: önce gelen, sonrakinin altyapısını kurar. Her aşamanın "bitti" ölçütü tasarlanırken netleşir.
+```
+1. Terraform  →  2. Prod ve izlemesi  →  3. AI projesi  →  4. Kubernetes
+        Assay'i tamamlama                      ayrı repo
+```
 
-| # | İş | Tür | Kullanıcıya | Öğrettiği | Mod |
-|---|---|---|---|---|---|
-| 0 | **Assay toparlama** — 2FA fail-open, çıkış sonrası geri tuşu (bfcache), market-service çağrı süresi, Twelve Data anahtarı header'a, veri kaynağı satırı, gecikme ibaresi, Faz 2 BACKLOG maddeleri, para birimi kararı | Ürün | Sağlam temel | — | Hızlı |
-| 1 | **TL ve dolar gerçeği** — kazancın gerçek değerde ne olduğu | Assay özelliği (LLM yok) | "Kâr ettim sanıyordun, dolar bazında zarardasın" | "Hesap kodda" katmanı: LLM'in yorumlayacağı doğrulanmış rakamlar | Hızlı |
-| 2 | **Insight servisi + "Portföyüm neden değişti?"** | Yatay servis, ilk AI bacağı | Rakamlara anlam | LLM entegrasyonu, yapılandırılmış çıktı, eval, token/maliyet metrikleri, asenkron işçi | Öğrenme |
-| 3 | **Bildirim servisi** — haftalık özet e-postası | Yatay servis | Özetin kullanıcıya ulaşması | Olay güdümlü mimari, SNS/SQS, tekrar deneme, ölü mektup kuyruğu (DLQ) | Öğrenme |
-| 4 | **Fiyat alarmları** | Bildirimin ilk kullanıcısı | "THYAO 300'ün altına indi" | Zamanlayıcı + işçi, fan-out, Kubernetes otomatik ölçekleme (HPA) | Öğrenme |
-| 5 | **Platform katmanı** — API gateway, golden path (yeni servis şablonu), GitOps | Platform | — | 3+ servis olunca ortaklaştırmanın gerçek sebebi | Öğrenme |
-| 6 | **KAP bildirimi yorumlayıcı** | Yeni bacak (Insight'ı kullanır) | Anlaşılmaz şirket açıklamalarını anlatmak | Veri toplama hattı, büyük metinle LLM; golden path'in ilk gerçek testi | Öğrenme |
-| 7 | **Fon modülü (TEFAS)** | Yeni bacak | Acemi yatırımcının asıl yatırım yaptığı yer | Toplu veri işleme (batch ETL), veri kalitesi | Karışık |
-| 8 | **Sanal portföy (cüzdan dahil)** | Yeni bacak | Para riske atmadan pratik | Defter (double-entry), idempotency, event sourcing — fintech'in yazma ağırlıklı tarafı | Öğrenme |
+Sertifika hazırlığı (§10) bunlarla paralel yürür.
 
-**Insight servisinin sonraki kullanıcıları** (2'den sonra eklenir): bağlam içi açıklamalar ("52 haftalık aralık bu hisse için ne demek"), risk aynası ("portföyünün %70'i tek hissede — bu ne anlama gelir"), portföy asistanı (araç çağıran agent; agent tasarımı burada denenir).
+### 4.1 Assay'i tamamlama
+
+| # | İş | Durum |
+|---|---|---|
+| 1 | Dev izlemesi: log, metrik, istek izi, panel, alarm (`LOGGING.md` §10–§12) | ✅ |
+| 2 | Güvenlik olaylarının (ör. davet onayı) prod seviyesinde de loglanması | ⬜ |
+| 3 | **Terraform:** kalıcı kaynaklar içeri alınır, sunucu ve ağ sıfırdan yazılır (§5) | ⬜ sırada |
+| 4 | Prod izlemesi: CloudWatch Logs, alarmlar, CloudTrail. Terraform ile | ⬜ |
+| 5 | Prod'a çıkış: `main-prod` ile `test` eşitlenir; deploy sonrası kontrol, başarısızsa önceki sürüme dönüş | ⬜ |
+| 6 | Geri yükleme denemesi: sunucu silinip sıfırdan kurulur, veri doğrulanır, süre yazılır | ⬜ |
+| 7 | `BACKLOG.md`'deki kritik güvenlik maddeleri: 2FA fail-open, `kratos.yml` örnek sırları; ayrıca sır rotasyonu (§9) | ⬜ |
+| 8 | Oturum kontrolü süresi: veritabanının Frankfurt'a taşınması (`BACKLOG.md`) | ⬜ |
+| 9 | README, mimari şeması ve repo geçmişi temizliği | ⬜ |
+
+**"Tamamlandı" ölçütü:** 1–9 bitti; bütün AWS kaynakları Terraform'da; sistem tek komutla açılıp kapanıyor.
+
+### 4.2 AI projesi
+
+Ayrıntı §11. Assay prod'a çıktıktan sonra başlar ve aynı Terraform kalıbını kullanır.
+
+### 4.3 Kubernetes
+
+Terraform ve prod'dan sonra. Neden: Kubernetes'in çalışacağı sunucuyu da Terraform açar. Yeri için öneri AI projesidir: model çalıştırmak işlemci yorar, otomatik ölçeklemenin etkisi orada görülür. Karar açık.
+
+### 4.4 Dondurulan ürün işleri
+
+Ürün büyümesi durduğu için sırada değildir. Fikirler kaybolmasın diye burada durur.
+
+| İş | Neden donduruldu |
+|---|---|
+| Insight servisi ("Portföyüm neden değişti?"), KAP bildirimi yorumlayıcı, portföy asistanı | LLM Assay'den çıktı (İlke 1) |
+| TL ve dolar gerçeği, fiyat alarmları, bildirim servisi, fon modülü (TEFAS), sanal portföy | Yeni ürün özelliği |
+| Platform katmanı: API gateway, servis şablonu | Üçten fazla servis olunca anlam kazanır |
+| Haber filtresi | Veri lisansı yok, `DESIGN.md` `VR-01` haber göstermeyi yasaklar |
 
 ## 5. Altyapı hattı
 
-Bacaklarla birlikte ilerler; ayrı bir "altyapı dönemi" yoktur.
-
-| Ne | Ne zaman | Neden o noktada |
+| Ne | Ne zaman | Not |
 |---|---|---|
-| **Terraform** | 1 ile 2 arası | Yeni AWS kaynakları (SQS vb.) baştan kodla; mevcut konsol kaynakları `terraform import` ile içeri |
-| **Gözlemlenebilirlik** | 2 ile | LLM'in maliyetini ve gecikmesini ölçmeden işletilemez |
-| **Kubernetes (lokal: kind/k3d)** | 2 ile | İlk gerçek ihtiyaç: Insight'ın asenkron işçisi; enstrüman senkronu → CronJob |
-| **EKS** (ya da maliyete göre k3s) | 4–5 civarı | Ölçeklemenin anlam kazandığı yer; pod'ların AWS erişimi GitHub OIDC'sinin aynı mantığı (IRSA / Pod Identity) |
-| **GitOps** | 5 ile | Platform katmanının parçası |
+| **Gözlemlenebilirlik (dev)** | ✅ Kuruldu | Loki, Prometheus, Tempo, Grafana, OpenTelemetry. Prod'a gitmez |
+| **Terraform** | Sırada | Prod'daki her şey buna bağlı |
+| **Gözlemlenebilirlik (prod)** | Terraform ile | CloudWatch Logs, alarmlar, CloudTrail. Aynı alarm koşulları kullanılır |
+| **Kubernetes** | Prod'dan sonra | §4.3 |
+| **GitOps** | Kubernetes ile | Küme, istenen durumu git'ten okur |
+
+**Çalışma modeli: günde yaklaşık 1 saat.** Prod 7/24 açık değildir. Bu yüzden kaynaklar ikiye ayrılır:
+
+| Grup | Kaynaklar | Davranış |
+|---|---|---|
+| Kalıcı | ECR, Secrets Manager, S3, IAM rolleri, log grupları, alarmlar, CloudTrail, bütçe alarmı | Hep durur, ücreti çok azdır |
+| Geçici | EC2, güvenlik grubu, DNS kaydı | Oturum başında açılır, bitince silinir |
+
+- İki grubu ayrı Terraform kayıtlarında (state) tut. Neden: geçici grubu silerken log ve imaj silinmesin.
+- Terraform kaydını repoya yazma, S3'te sakla. Neden: kayıt gizli değer içerebilir ve repo herkese açıktır.
+- Sunucuda kalıcı veri tutma. Veritabanı Neon'dadır, Redis yalnız önbellektir.
+- Elastic IP kullanma. Neden: sunucu kapalıyken de ücret keser.
 
 **Kural — AWS işleri Terraform ile (2026-12-21, bağlayıcı):**
 
@@ -68,7 +106,7 @@ Bacaklarla birlikte ilerler; ayrı bir "altyapı dönemi" yoktur.
 
 ## 6. Konuşulacak aday fikirler
 
-Henüz sıraya girmedi; aşamalar tasarlanırken değerlendirilecek. Hepsi yalnızca elimizdeki veriyle (Yahoo fiyatları, Frankfurter kurları, kullanıcının işlemleri) yapılabilir — yeni veri kaynağı ve yeni yasal yük getirmez.
+**Durum: donduruldu (§4.4).** Assay'e yeni özellik eklenmez; anlatımı LLM'e dayananlar İlke 1'e de aykırıdır. Hepsi yalnızca elimizdeki veriyle (Yahoo fiyatları, Frankfurter kurları, kullanıcının işlemleri) yapılabilir — yeni veri kaynağı ve yeni yasal yük getirmez.
 
 | Fikir | Kullanıcıya | Altyapıda öğrettiği |
 |---|---|---|
@@ -82,6 +120,8 @@ Henüz sıraya girmedi; aşamalar tasarlanırken değerlendirilecek. Hepsi yaln�
 Öne çıkan üçü: "Ya olursa?", "Bugün ne oldu?", ortak portföy.
 
 ## 7. İç platform aracı (operasyon konsolu)
+
+**Durum: donduruldu.** Tek kişilik, tek sunuculu sistemde Grafana ve CloudWatch yeterlidir.
 
 Kullanıcıya dönük Assay'ın yanında, **Assay'ı işleten** bir iç araç. Platform mühendisliğinin tanımı budur: müşterisi geliştirici olan iç ürün. Müşteri bizzat sensin. Örnek: Spotify'ın açık kaynak iç geliştirici portalı **Backstage**.
 
@@ -101,9 +141,9 @@ Kullanıcıya dönük Assay'ın yanında, **Assay'ı işleten** bir iç araç. P
 ## 9. Açık kontroller
 
 - **Hukuki:** "Yatırım tavsiyesi değildir" sınırının SPK mevzuatına göre doğrulanması (gerçek kullanıcıya açılmadan önce).
-- **Veri lisansları:** KAP, TEFAS ve TCMB EVDS verilerinin kullanım koşulları bilinmiyor (resmî API var mı, ticari kullanım, atıf). Aşama 6–7'ye gelmeden birincil kaynaklardan araştırılacak; o zamana kadar bu iki bacak koşullu. Bugünkü kaynakların da benzer sorusu var (Yahoo resmî olmayan yoldan kullanılıyor) — BACKLOG'daki "Veri lisansları" maddesiyle birlikte ele alınır.
+- **Veri lisansları:** KAP, TEFAS ve TCMB EVDS verilerinin kullanım koşulları bilinmiyor (resmî API var mı, ticari kullanım, atıf). KAP ve TEFAS işleri donduruldu (§4.4); yeniden açılırsa önce birincil kaynaklardan araştırılacak. Bugünkü kaynakların da benzer sorusu var (Yahoo resmî olmayan yoldan kullanılıyor) — BACKLOG'daki "Veri lisansları" maddesiyle birlikte ele alınır.
 - **Mobil uygulama:** React Native ne zaman, PWA ara adım olur mu — karar açık (2026-10-31 konuşması).
-- **Understand-Anything grafiği:** 2026-09-25'ten kalma, kodun ~%80'i değişti. Tam yeniden analiz Assay toparlandıktan sonra (aşama 0 sonu) yapılacak.
+- **Understand-Anything grafiği:** 2026-09-25'ten kalma, kodun ~%80'i değişti. Tam yeniden analiz Assay tamamlandıktan sonra (§4.1) yapılacak.
 - **Sır rotasyonu:** Neon şifresi ve Resend anahtarı bir ara sohbette görünmüştü; yenilenip yenilenmediği teyit edilmedi.
 
 ## 10. Kariyer hedefi
@@ -128,15 +168,20 @@ Kullanıcıya dönük Assay'ın yanında, **Assay'ı işleten** bir iç araç. P
 
 **Sertifika sırası:** AWS AI Practitioner (hazırlık sürüyor) → AWS Machine Learning Engineer Associate (öneri, karar açık). İlki giriş seviyesidir ve tek başına yetmez; ikincisi doğrudan MLOps konularını sorar (SageMaker, eğitim hattı, izleme).
 
-**Yol haritasıyla ilişki:** Aşama 2–5 ve altyapı hattı MLOps'un platform yarısını öğretir. Model yarısı (eğitim hattı, model sürümleme, drift izleme) yol haritasında yoktur, çünkü İlke 3 gereği Assay'de model eğitilmez. Aşama 2 LLMOps öğretir (hazır bir LLM'i üretimde işletme). Model yarısı §11'deki yan projeyle kapatılır.
+**Yol haritasıyla ilişki:**
 
-## 11. Yan proje: Qwen ince ayarı (Assay dışında)
+| MLOps'un yarısı | Nerede kazanılır |
+|---|---|
+| Platform: Terraform, pipeline, izleme, güvenlik | Assay (§4.1) |
+| Model: eğitim hattı, sürümleme, eval, drift | AI projesi (§11) |
+
+## 11. AI projesi: Qwen ince ayarı (Assay'den ayrı)
 
 *Eklendi: 2026-12-21 · Durum: taslak, başlamadı*
 
-Assay koduna dokunmayan ayrı bir proje. Amaç §10'daki iki boş satırı kapatmak. Ayrı repo ve ayrı hat kullanır; yalnız Assay'in hat kalıbını ve sunucusunu paylaşır.
+Assay koduna dokunmayan ayrı bir proje. Amaç §10'daki iki boş satırı kapatmak. Ayrı repo ve ayrı hat kullanır; Assay'den yalnız yöntemi alır.
 
-**İlkelerle ilişki:** İlke 3 ("LLM eğitilmez") Assay ürünü için geçerlidir ve değişmedi. Bu proje Assay'in parçası değildir; ürettiği model Assay'e bağlanmaz.
+**Assay ile ilişkisi:** Yoktur. Ürettiği model Assay'e bağlanmaz (İlke 1).
 
 **Ne yapılır:** Küçük bir Qwen modeli dar bir sınıflandırma işi için ince ayarlanır (fine-tuning) ve hatta bağlanır. Yöntem QLoRA: modelin tamamı değil, 4-bit modelin üstüne eklenen küçük ağırlık katmanları eğitilir.
 
@@ -152,7 +197,7 @@ Fark istatistiksel olarak anlamlı değilse ucuz olan kazanır. "Logit yetiyor" 
 
 **Kısıtlar:**
 
-- Sunucu tek `t3.small` (2 GB RAM) ve Assay ile ortaktır. Sunucuda eğitim yapılmaz. Yalnız 4-bit 0.6B model, bellek sınırı verilmiş bir container'da CPU ile çalışır.
+- Sunucu en çok `t3.small` (2 GB RAM) olur. Assay ile aynı sunucu mu, ayrı mı: açık karar. Sunucuda eğitim yapılmaz. Yalnız 4-bit 0.6B model, bellek sınırı verilmiş bir container'da CPU ile çalışır.
 - AWS kaynaklarının tamamı Terraform ile açılır (§5 kuralı). Proje sıfırdan başladığı için `terraform import` gerekmez.
 - Qwen2.5-3B araştırma lisanslıdır; kullanılmaz. Qwen3 küçük modeller Apache 2.0'dır (başlamadan önce model sayfasından doğrulanacak).
 
@@ -175,7 +220,8 @@ Notebook instance ve endpoint kullanılmaz; ikisi de açık kaldıkça ücret ke
 
 **Açık kararlar:**
 
-- Sınıflandırma işi ve veri kaynağı (örnek aday: Türkçe finans haber başlığı; etiketli veri bulunmalı ya da üretilmeli).
+- Sınıflandırma işi ve veri kaynağı (örnek aday: Türkçe finans haber başlığı). Etiketli veri hazır değildir; Assay'in haber filtresi durdurulduğu için oradan gelmeyecek.
+- Kubernetes bu projede mi kullanılacak (§4.3).
 - "Bitti" ölçütü.
 - Reponun yeri ve adı.
 - Sıra: sertifika sınavından önce mi, sonra mı.
@@ -184,7 +230,7 @@ Notebook instance ve endpoint kullanılmaz; ikisi de açık kaldıkça ücret ke
 
 - SageMaker GPU kotası yeni hesaplarda çoğu zaman sıfırdır. Kota artışı erken istenmeli; onay günler sürebilir.
 - GPU fiyatları ve Frankfurt'taki spot kapasitesi doğrulanmadı.
-- `t3.small` üstündeki boş bellek ölçülmedi.
+- `t3.small` üstündeki boş bellek prod'da ölçülmedi. Dev ölçümü: Assay'in beş container'ı birlikte en çok 302 MB kullanıyor (2026-12-23). 4-bit 0.6B model yaklaşık 0,5 GB ister; sığması olası.
 - Küçük Qwen modellerinin Türkçe kalitesi denenmedi.
 
 **Değerlendirilip sıraya alınmayan adaylar:** kur ve altın oynaklık servisi (GARCH), kredi skorkartı servisi (logit + PSI), drift izleme aracı, fiyat verisi anomali tespiti. Aynı hatta sonradan girebilirler; hat aynıdır, yalnız model değişir.
@@ -223,6 +269,6 @@ AI sistemlerinde token ve GPU harcaması büyük maliyet kalemidir.
 
 | Alan | Soru | Kullanılan bilgi | Yol haritasında |
 |---|---|---|---|
-| Eval | Sistem doğru cevap veriyor mu? | Örneklem, güven aralığı, hipotez testi | Aşama 2 (Insight eval'i); §11 (üç modelin karşılaştırması) |
-| Drift izleme | Doğruluk zamanla düşüyor mu? | Zaman serisi analizi | §5 gözlemlenebilirlik (Aşama 2 ile); §11 hattı |
-| FinOps ve kapasite | Maliyet ve kapasite ne olacak? | Regresyon, tahmin modeli | Aşama 2 (token/maliyet metrikleri); §11 (AWS Budgets) |
+| Eval | Sistem doğru cevap veriyor mu? | Örneklem, güven aralığı, hipotez testi | §11: üç modelin karşılaştırması |
+| Drift izleme | Doğruluk zamanla düşüyor mu? | Zaman serisi analizi | §11 hattı. Assay'de kurulan panel ve alarm kalıbı kullanılır |
+| FinOps ve kapasite | Maliyet ve kapasite ne olacak? | Regresyon, tahmin modeli | §11: eğitim ve cevap başına maliyet, AWS Budgets |

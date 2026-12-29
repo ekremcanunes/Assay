@@ -32,7 +32,7 @@ Proje dokümanları bu klasörde, numaralı kategori klasörleri altında tutulu
 - [40-learning/PLAYWRIGHT-LEARNING.md](40-learning/PLAYWRIGHT-LEARNING.md) — Playwright & render notları: projede client/server ayrımı (SSR yok, CSR), Playwright'ın katkısı, Claude uygulaması karşılaştırması, npm/npx, MCP kapsamı.
 - [50-planning/BACKLOG.md](50-planning/BACKLOG.md) — Sonraya bırakılan işler: sorun, seçenekler, öneri (ilk madde: kayıtta hesabın OTP'den önce oluşması).
 - [50-planning/UI-REVIEW.md](50-planning/UI-REVIEW.md) — Ön yüz inceleme raporu: tasarım tutarsızlıkları (P1–P3), uygulama durumu ve verilen kararlar.
-- [50-planning/PLATFORM-ROADMAP.md](50-planning/PLATFORM-ROADMAP.md) — Platform yol haritası: vizyon (Assay anlatır, karar vermez), ilkeler (hesap kodda, yorum LLM'de), aşamalar (Assay toparlama → Insight/LLM → bildirim → platform katmanı → yeni bacaklar) ve her aşamanın öğrettiği altyapı. **Yeni iş seçmeden önce oku.**
+- [50-planning/PLATFORM-ROADMAP.md](50-planning/PLATFORM-ROADMAP.md) — Platform yol haritası: iki ayrı proje (Assay = platform ve işletim, AI projesi = model ve ölçüm), sıra (Terraform → prod ve izlemesi → AI projesi → Kubernetes), Terraform kuralları, dondurulan ürün işleri. **Yeni iş seçmeden önce oku.**
 - [40-learning/NGINX-LEARNING.md](40-learning/NGINX-LEARNING.md) — Nginx & reverse proxy notları: nginx.conf satır satır, `proxy_pass` sondaki `/` kuralı, Compose DNS, session cookie akışı, rebuild gerekliliği, proxy atlamayı engelleme.
 - [40-learning/LOG-ALTYAPISI.pptx](40-learning/LOG-ALTYAPISI.pptx) — Log altyapısı sunumu (12 slayt): logun yolu, ortak şema, istek numarası, uyum standartları, dev ve prod farkı, canlı denemeden çıkan dersler.
 
