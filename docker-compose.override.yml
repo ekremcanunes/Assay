@@ -14,6 +14,8 @@ services:
       # Izler Alloy'a gider (LOGGING.md §12). Bu satirlar yoksa servis iz uretmez.
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
       - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+      # Dev Redis'i sifrelidir (asagidaki redis blogu); ana dosyadaki sifresiz adresi ezer
+      - ConnectionStrings__Redis=redis:6379,password=${REDIS_PASSWORD}
     ports:
       - "5002:5002"
     # BIST endeks dosyasi icin lokal klasor (konteyner host diskini goremez). BIST_DATA_DIR yoksa .bist/
@@ -37,11 +39,16 @@ services:
     volumes: !override []
   redis:
     # Event'ler (Redis Streams) yeniden baslatmada kaybolmasin: her yazma diske de eklenir (AOF).
-    command: redis-server --appendonly yes
+    # Sifre: Redis'e yazabilen, odeme olayi da yazabilir. REDIS_PASSWORD bossa compose baslamaz.
+    # Bellek siniri ana dosyadakiyle ayni; bu komut oradakini ezdigi icin burada da yazilir.
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy volatile-lru --requirepass "${REDIS_PASSWORD:?REDIS_PASSWORD .env dosyasinda tanimli olmali}"
+    environment:
+      # "docker compose exec redis redis-cli ..." komutlari sifre sormadan calisir
+      - REDISCLI_AUTH=${REDIS_PASSWORD}
     volumes:
       - redis-data:/data
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"   # yalniz bu makineden erisilir
   kratos:
     # --dev: HTTP'de guvenli (Secure) cookie zorunlulugunu gevsetir; yalnizca yerelde.
     command: serve -c /etc/config/kratos/kratos.yml --dev --watch-courier
@@ -69,7 +76,7 @@ services:
     logging: *dev-logging
     restart: unless-stopped
     ports:
-      - "5003:5003"
+      - "127.0.0.1:5003:5003"   # yalniz bu makineden (Vite); /internal uclari kimlik istemez
     environment:
       - ASPNETCORE_URLS=http://0.0.0.0:5003
       - ASPNETCORE_ENVIRONMENT=Production
@@ -79,8 +86,9 @@ services:
       - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
       - Kratos__BaseUrl=http://kratos:4433
       - Auth__RequiredAal=${AUTH_REQUIRED_AAL:-highest_available}
-      - ConnectionStrings__Redis=redis:6379
+      - ConnectionStrings__Redis=redis:6379,password=${REDIS_PASSWORD}
       - ServiceUrls__MarketService=http://market-service:5002
+      - Internal__ApiKey=${INTERNAL_API_KEY}
       - ServiceUrls__PaymentGateway=http://payment-gateway:5005
       - ConnectionStrings__PaymentDb=${PAYMENT_DB_CONNECTION_STRING}
     depends_on:
@@ -102,8 +110,9 @@ services:
       - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
       - Kratos__BaseUrl=http://kratos:4433
       - Auth__RequiredAal=${AUTH_REQUIRED_AAL:-highest_available}
-      - ConnectionStrings__Redis=redis:6379
+      - ConnectionStrings__Redis=redis:6379,password=${REDIS_PASSWORD}
       - ServiceUrls__MarketService=http://market-service:5002
+      - Internal__ApiKey=${INTERNAL_API_KEY}
       - ConnectionStrings__TradingDb=${TRADING_DB_CONNECTION_STRING}
       - Trading__PriceDelayMinutes=${TRADING_PRICE_DELAY_MINUTES:-15}
     depends_on:
@@ -114,8 +123,7 @@ services:
     build: ./payment-gateway
     logging: *dev-logging
     restart: unless-stopped
-    ports:
-      - "5005:5005"
+    # Port yayinlanmaz: gateway'i yalniz payment-service ve mock-provider ic agdan cagirir.
     environment:
       - ASPNETCORE_URLS=http://0.0.0.0:5005
       - ASPNETCORE_ENVIRONMENT=Production
@@ -131,7 +139,7 @@ services:
     logging: *dev-logging
     restart: unless-stopped
     ports:
-      - "5010:5010"
+      - "127.0.0.1:5010:5010"   # kontrol sayfasi; odemeyi elle onaylayabildigi icin yalniz bu makineden
     environment:
       - ASPNETCORE_URLS=http://0.0.0.0:5010
       - ASPNETCORE_ENVIRONMENT=Production

@@ -54,3 +54,5 @@ Gerekli ortam değişkenleri (`.env`):
 | `DB_CONNECTION_STRING` | Portfolio verisinin tutulduğu Neon PostgreSQL bağlantısı |
 | `KRATOS_DSN` | Kratos kimlik verisinin tutulduğu Neon PostgreSQL bağlantısı |
 | `TWELVEDATA_API_KEY` | Twelve Data API anahtarı (sembol arama) |
+| `INTERNAL_API_KEY` | Servisler arası anahtar; market-service yalnız bu anahtarı gönderen servisi kabul eder. Zorunlu |
+| `REDIS_PASSWORD` | Dev Redis şifresi. Yalnız dev'de zorunlu |

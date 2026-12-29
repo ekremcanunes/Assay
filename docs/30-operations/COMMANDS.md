@@ -112,8 +112,8 @@ curl -X DELETE http://localhost:4434/admin/identities/<identity-id>   # kullanı
 curl -b "ory_session=<token>" http://localhost:5001/api/portfolios
 curl -b "ory_session=<token>" http://localhost:5001/api/dashboard
 
-# Market servisi (session cookie gerekir)
-curl -b "ory_session=<token>" "http://localhost:5002/api/market/prices?symbols=USD,AAPL,BTC"
+# Market servisi (session cookie ve servisler arası anahtar gerekir)
+curl -b "ory_session=<token>" -H "X-Internal-Key: <INTERNAL_API_KEY>" "http://localhost:5002/api/market/prices?symbols=USD,AAPL,BTC"
 ```
 
 ## EF Core Migration
@@ -170,6 +170,8 @@ sudo systemctl status actions.runner.*   # runner servisi çalışıyor mu?
 ## Hata Ayıklama Sırası
 
 Bir şey çalışmıyorsa bu sırayı takip et:
+
+> `.env` içinde `INTERNAL_API_KEY` (dev ve prod) ya da `REDIS_PASSWORD` (yalnız dev) yoksa bütün `docker compose` komutları (`ps`, `logs` dahil) "required variable ... is missing a value" hatası verir. Prod'da her komut `docker compose -f docker-compose.yml ...` biçiminde yazılır; `-f` verilmezse aynı hata çıkar.
 
 ```bash
 # 1. Container'lar ayakta mı?

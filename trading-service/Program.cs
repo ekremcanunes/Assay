@@ -27,6 +27,8 @@ builder.Services.AddHttpClient("Kratos", c => c.Timeout = TimeSpan.FromSeconds(1
 builder.Services.AddHttpClient<MarketClient>(c =>
 {
     c.BaseAddress = new Uri(builder.Configuration["ServiceUrls:MarketService"]!);
+    // market-service çağıran servisi bu anahtarla tanır; anahtar yanlışsa ya da boşsa 401 döner.
+    c.DefaultRequestHeaders.TryAddWithoutValidation("X-Internal-Key", builder.Configuration["Internal:ApiKey"] ?? "");
     c.Timeout = TimeSpan.FromSeconds(15);
 });
 

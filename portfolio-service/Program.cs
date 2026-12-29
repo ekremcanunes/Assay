@@ -63,6 +63,8 @@ builder.Services.AddScoped<RequestStats>();
 builder.Services.AddHttpClient<IMarketServiceClient, MarketServiceClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["ServiceUrls:MarketService"] ?? "http://localhost:5002");
+    // market-service çağıran servisi bu anahtarla tanır; anahtar yanlışsa ya da boşsa 401 döner.
+    client.DefaultRequestHeaders.TryAddWithoutValidation("X-Internal-Key", builder.Configuration["Internal:ApiKey"] ?? "");
 }).AddHttpMessageHandler(Timed("Market"));
 
 builder.Services.AddHttpClient("Kratos").AddHttpMessageHandler(Timed("Kratos"));

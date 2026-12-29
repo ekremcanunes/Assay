@@ -70,7 +70,9 @@ builder.Services.AddDbContext<MarketDbContext>(options =>
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<RequestStats>();
-builder.Services.AddHttpClient<IFrankfurterClient, FrankfurterClient>().AddHttpMessageHandler(Timed("Frankfurter"));
+// Süre sınırı: Frankfurter cevapsız kalırsa hisse fiyatı isteği 100 saniye (varsayılan) beklemez.
+builder.Services.AddHttpClient<IFrankfurterClient, FrankfurterClient>(client => client.Timeout = TimeSpan.FromSeconds(10))
+    .AddHttpMessageHandler(Timed("Frankfurter"));
 builder.Services.AddHttpClient<ITwelveDataClient, TwelveDataClient>();
 builder.Services.AddTransient<YahooGate>();
 // Sıra: YahooGate dışta (sınır, süre, yeniden deneme), süre ölçümü içte (her deneme ayrı sayılır).
@@ -131,6 +133,10 @@ if (app.Environment.IsDevelopment())
 app.UseSerilogRequestLogging(options => options.EnrichDiagnosticContext = (diagnosticContext, context) =>
     context.RequestServices.GetRequiredService<RequestStats>().WriteTo(diagnosticContext));
 app.UseCors();
+if (string.IsNullOrEmpty(app.Configuration["Internal:ApiKey"]))
+    app.Logger.LogWarning("Internal:ApiKey is empty; every request will be rejected");
+// Sıra: önce çağıran servis (anahtar), sonra kullanıcı (oturum).
+app.UseMiddleware<InternalKeyMiddleware>();
 app.UseMiddleware<KratosMiddleware>();
 app.UseMiddleware<CacheLifetimeMiddleware>();
 app.MapControllers();

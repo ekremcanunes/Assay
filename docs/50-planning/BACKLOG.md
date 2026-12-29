@@ -214,6 +214,8 @@ Portföy kartında değer ve yüzde kullanıcının, hemen altındaki grafik end
 
 *Eklendi: 2026-10-19 · Bağlam: servisler arası iletişim incelemesi*
 
+**Güncelleme (2026-12-29).** İki önlem uygulandı. (a) market-service çağıran servisi `X-Internal-Key` başlığıyla tanır (`INTERNAL_API_KEY`; `/internal` yolları dahil). Kullanıcı oturumu kontrolü aynen durur. "İstek süreleri yüksek" maddesindeki 3. seçeneğin ön koşulu market-service için karşılandı. (b) Önlem 2 (Redis şifresi) yalnız dev'de uygulandı; prod'da açık. Aşağıdaki "Durum" metni bu iki değişiklikten öncesini anlatır; öteki servislerin `/internal` uçları ve önlem 1, 3, 4 hâlâ açık.
+
 **Durum.** Bütün container'lar tek Docker ağında; dışarıya yalnız nginx açık (prod'da 443, yalnız Cloudflare). İçeride servis kimliği yok: nginx → portfolio-service, portfolio-service → market-service, servisler → Kratos `whoami` kullanıcı çerezini iletip kullanıcı düzeyinde doğrulanıyor; servisin kendisi kanıtlanmıyor. Compose'taki `expose` bir kısıtlama değildir — ağdaki her container her porta ulaşır.
 
 **Neden önemli.** Bugün doğrudan açık yok; risk bir container ele geçirilirse (ör. bağımlılık açığı) **yanal hareket**: içeriden Kratos yönetim API'si (4434, kimlik doğrulaması yok — kullanıcıları listeleme/silme/değiştirme) ve şifresiz Redis (sahte fiyat yazma). Kodda 4434'ü kullanan hiçbir servis yok.
@@ -554,3 +556,31 @@ Veri Redis'te hazırken bile `GET /api/market/overview` 902 ms sürdü; 888 ms's
 **Neden önemli.** BIST'te yeni halka arzlar aramaya hiç girmez ve kimse fark etmez.
 
 **Öneri.** Önce doğrula: bir sonraki senkronun `Instrument sync completed ... sources:` log satırında `BIST stock: ok(655)` mı yoksa `failed` mı yazıyor bak. Başarısızsa nedeni bul. Kalıcı çözüm için kaynak başına "son başarılı senkron" zamanı tut; bir kaynak N gündür başarısızsa Error logla.
+
+---
+
+## Backend'de test projesi ve CI test kapısı yok
+
+*Eklendi: 2026-12-29 · Bağlam: backend incelemesi (2026-12-28), yüksek önemli bulgu*
+
+**Sorun.** Depoda `.sln` ve test projesi yok. `build-push.yml` yalnız `docker build` çalıştırır. Para ve adet hesaplayan kodun (emir kuralları, defter, bölünme düzeltmesi, fiyat alarmı) tek bir birim testi yok.
+
+**Neden önemli.** Yuvarlama ya da koşul değişikliği yalnız elle denemeyle fark edilir. `main-prod` dalına giden kod, imaj derlenebiliyorsa ECR'a ve EC2'ye gider; arada test kapısı yok.
+
+**Seçenekler.**
+
+| | Seçenek | Kapsam | İş |
+|---|---|---|---|
+| **A** | Tek xUnit projesi (`tests/Assay.Tests`), yalnız saf sınıflar | `TradingRules`, `YahooSymbol`, `PriceAlert`, `RiskReturnService.Calculate`, `SplitAdjuster.MarketDay`. Üretim kodu değişmez | Küçük (yaklaşık 1 saat, 18-20 test) |
+| **B** | A + CI test kapısı | `build-push.yml` içine `test` işi, `build` işine `needs: test`. `test` dalı için ayrı `test.yml` (yoksa hata prod birleştirmesine kadar görünmez) | Küçük-orta (yaklaşık 2 saat) |
+| **C** | B + test için küçük kod düzenlemeleri | `FxController` makas hesabı ayrı fonksiyona çıkar, `YahooGate` sahte işleyiciyle test edilir | Orta (yaklaşık 1 gün) |
+| **D** | C + gerçek veritabanıyla entegrasyon testi | Testcontainers (PostgreSQL + Redis): `Ledger.PostAsync`, `OrderService.FillAsync`, outbox/inbox, idempotency | Büyük (3-5 gün) |
+
+**Öneri.** B, iki ayrı commit: önce test projesi, sonra CI işi. C ve D sonra.
+
+**Açık kararlar.**
+
+- Kırmızı test prod yayınını kesin durdursun mu (`PIPELINE-SECURITY.md` kapı politikası hâlâ karar bekliyor).
+- CI'da SDK kaynağı: SHA ile sabitlenmiş `actions/setup-dotnet` ya da `docker run mcr.microsoft.com/dotnet/sdk:9.0`.
+- Tek test projesi üç web projesine başvurur. Derlemede dosya çakışması çıkarsa servis başına projeye geçilir; bu ilk `dotnet test` sonucuna göre belli olur.
+- `main-prod` dal koruması ve `test` işinin zorunlu denetim yapılması repo ayarıdır, koddan yapılamaz.

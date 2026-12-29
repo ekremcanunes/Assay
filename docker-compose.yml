@@ -52,6 +52,9 @@ services:
 
   redis:
     image: redis:alpine
+    # Bellek sınırı: dolunca yalnız süresi olan kayıtlar (önbellek) atılır, en uzun süredir okunmayandan başlanır.
+    # docker-compose.override.yml bu komutu ezer; sınır orada da yazılıdır.
+    command: redis-server --maxmemory 256mb --maxmemory-policy volatile-lru
     logging: *default-logging
     restart: unless-stopped
     expose:
@@ -80,6 +83,8 @@ services:
       - BorsaIstanbul__Cron=${BIST_SYNC_CRON}
       - BorsaIstanbul__MaxAgeDays=${BIST_MAX_AGE_DAYS}
       - ConnectionStrings__Redis=redis:6379
+      # Servisler arasi anahtar: market-service yalniz bu anahtari gonderen servisi kabul eder. Bossa compose baslamaz.
+      - Internal__ApiKey=${INTERNAL_API_KEY:?INTERNAL_API_KEY .env dosyasinda tanimli olmali}
       - Kratos__BaseUrl=http://kratos:4433
       - Auth__RequiredAal=${AUTH_REQUIRED_AAL:-highest_available}
       # Log satırlarındaki version alanı (LOGGING.md §2)
@@ -107,6 +112,7 @@ services:
       - DEPLOY_REGION=${DEPLOY_REGION:-}
       - APP_VERSION=${IMAGE_TAG:-dev}
       - ServiceUrls__MarketService=http://market-service:5002
+      - Internal__ApiKey=${INTERNAL_API_KEY}
       - Kratos__BaseUrl=http://kratos:4433
       # Kratos'a giden AUTH_REQUIRED_AAL ile ayni deger: /api/auth/options frontend'e 2. adim seceneklerini soyler.
       - Auth__RequiredAal=${AUTH_REQUIRED_AAL:-highest_available}
