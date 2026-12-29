@@ -136,7 +136,7 @@ export default function AssetDetail() {
               <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
                 <Stat label={t('assets.quantity')} value={formatQuantity(holding.quantity)} />
                 <Stat label={t('assets.avgCost')} value={formatMoney(holding.avgCostBasis, holding.currency)} />
-                <Stat label={t('assets.currentValue')} value={formatMoney(holding.priceAvailable ? holding.valueInTry : null)} sub={holding.priceAvailable && holding.currency === 'USD' ? formatMoney(holding.quantity * holding.priceInUsd, 'USD') : null} />
+                <Stat label={t('assets.currentValue')} value={formatMoney(holding.priceAvailable ? holding.valueInTry : null)} sub={holding.priceAvailable && holding.currency === 'USD' && holding.priceInUsd != null ? formatMoney(holding.quantity * holding.priceInUsd, 'USD') : null} />
                 <Stat
                   label={t('assets.profitLoss')}
                   value={formatSignedMoney(holding.unrealizedProfitLoss, holding.currency)}

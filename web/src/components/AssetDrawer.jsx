@@ -157,7 +157,7 @@ export default function AssetDrawer({ holding, onClose, onSell }) {
       <div className="divide-y divide-border border-y border-border">
       <Row label={cfg.qtyLabel} value={formatQuantity(holding.quantity)} />
       <Row label={cfg.avgLabel} value={formatMoney(holding.avgCostBasis, holding.currency)} />
-      <Row label={t('assets.currentValue')} value={<>{formatMoney(holding.priceAvailable ? holding.valueInTry : null)}{holding.priceAvailable && holding.currency === 'USD' && <span className="block text-micro font-normal text-muted-foreground">{formatMoney(holding.quantity * holding.priceInUsd, 'USD')}</span>}</>} />
+      <Row label={t('assets.currentValue')} value={<>{formatMoney(holding.priceAvailable ? holding.valueInTry : null)}{holding.priceAvailable && holding.currency === 'USD' && holding.priceInUsd != null && <span className="block text-micro font-normal text-muted-foreground">{formatMoney(holding.quantity * holding.priceInUsd, 'USD')}</span>}</>} />
       <Row
         label={t('assets.profitLoss')}
         valueClass={pctCls(pl)}

@@ -84,12 +84,13 @@ public class PriceHistoryService : IPriceHistoryService
         var history = await _cache.GetOrSetAsync(CacheKeys.History(assetType, market, symbol, range), async () =>
         {
             var h = await FetchAsync(market, symbol, assetType, spec);
+            if (h.Candles.Count == 0) return null;   // boş seri uzun süre saklanmaz; yalnız kısa süre hatırlanır
             h.Symbol = symbol;
             h.Range = range;
             return h;
-        }, _ => ttl);
+        }, _ => ttl, CacheTtl.Failure);
 
-        // null: kaynağa ulaşılamadı. Boş seri döner ama önbelleğe yazılmaz; sonraki istek yeniden dener.
+        // null: kaynak veri vermedi ya da kaynağa ulaşılamadı. Boş seri döner.
         return history ?? new PriceHistory { Symbol = symbol, Range = range };
     }
 

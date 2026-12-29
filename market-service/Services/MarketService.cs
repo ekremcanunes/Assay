@@ -136,12 +136,17 @@ public class MarketService : IMarketService
         var quote = await _yahooClient.GetQuoteAsync(YahooSymbol.ToYahoo(market, symbol));
         if (quote == null) return null;
 
-        // Kur yoksa hisse "yok" sayılmaz: geçici durumdur, önbelleğe yazılmaz.
-        var usdTryRate = await UsdTryRateAsync()
-            ?? throw new SourceUnavailableException("USD/TRY rate unavailable");
+        var usdTryRate = await UsdTryRateAsync();
 
         // Fiyat native para biriminde gelir (BIST=TRY, US=USD) — TRY ve USD karşılıklarını üret
-        var (priceInUsd, priceInTry) = await ConvertPriceAsync(quote.Price, quote.Currency, usdTryRate);
+        decimal? priceInUsd = null, priceInTry;
+        if (usdTryRate is { } rate)
+            (priceInUsd, priceInTry) = await ConvertPriceAsync(quote.Price, quote.Currency, rate);
+        else if (quote.Currency.Equals("TRY", StringComparison.OrdinalIgnoreCase))
+            priceInTry = quote.Price;   // TL fiyat kursuz bilinir; kur yalnız dolar karşılığı için gerekir
+        else
+            // Kur yoksa hisse "yok" sayılmaz: geçici durumdur, önbelleğe yazılmaz.
+            throw new SourceUnavailableException("USD/TRY rate unavailable");
         if (priceInTry == null) throw new SourceUnavailableException($"{quote.Currency}/TRY rate unavailable");
 
         return new MarketPrice

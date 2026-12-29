@@ -13,6 +13,9 @@ public partial class MarketController(IMarketServiceClient marketServiceClient) 
     [GeneratedRegex(@"^[A-Za-z0-9.\-]{1,15}$")]
     private static partial Regex SymbolPart();
 
+    // Grafikte sunulan aralıklar. market-service 10y de verir ama o yalnız sunucu içi hesap içindir.
+    private static readonly HashSet<string> ChartRanges = new(StringComparer.OrdinalIgnoreCase) { "1d", "1w", "1mo", "3mo", "1y", "5y" };
+
     [HttpGet("search")]
     public async Task<ActionResult<List<SymbolSearchResponse>>> Search([FromQuery] string? q)
     {
@@ -70,7 +73,7 @@ public partial class MarketController(IMarketServiceClient marketServiceClient) 
     public async Task<ActionResult<PriceHistoryResponse>> History(string symbol,
         [FromQuery] string assetType = "Stock", [FromQuery] string range = "1mo", [FromQuery] string? market = null)
     {
-        if (string.IsNullOrWhiteSpace(symbol)) return BadRequest();
+        if (string.IsNullOrWhiteSpace(symbol) || !ChartRanges.Contains(range)) return BadRequest();
         return await ForwardAsync(() => marketServiceClient.GetHistoryAsync(market ?? string.Empty, symbol.Trim(), assetType, range));
     }
 
