@@ -21,7 +21,7 @@ const GENERAL = ['ask.q.percent', 'ask.q.source']
 // Sağdaki "Sor" paneli: bütün ekranlarda ortak, sayfa başlığındaki düğmeyle açılır ve kapanır.
 // 2xl+ ekranda içeriğin yanında sütundur, md ile 2xl arasında içeriğin üstünde durur, telefonda alttan açılan penceredir.
 // API anahtarı tanımlı değilse (system.ask false) pasiftir ve "Yakında" yazar; örnek cevap gösterilmez (VR-02).
-// Sorular yalnız bellekte durur: panel kapanınca kalır, sayfa yenilenince silinir. Her soru bağımsızdır.
+// Sorular yalnız bellekte durur: panel kapanınca kalır, "Temizle" ile ya da sayfa yenilenince silinir. Her soru bağımsızdır.
 export default function AskPanel() {
   const { t, lang } = useLanguage()
   const { open, close, symbol } = useAskPanel()
@@ -72,7 +72,15 @@ export default function AskPanel() {
   const soon = system && !enabled && <span className="chip-neutral rounded-sm px-2 py-0.5 text-micro font-semibold">{t('market.soon')}</span>
   const body = (
     <>
-      <p className="mt-2 text-ui text-muted-foreground">{t('ask.hint')}</p>
+      <div className="mt-2 flex items-start justify-between gap-3">
+        <p className="text-ui text-muted-foreground">{t('ask.hint')}</p>
+        {turns.length > 0 && (
+          // Telefonda dokunma alanı 44px; eksi pay satırı uzatmaz. Cevap beklenirken silinmez.
+          <button type="button" disabled={request.isPending} onClick={() => setTurns([])} className="-my-3 inline-flex min-h-11 shrink-0 items-center text-ui font-semibold text-primary hover:underline disabled:opacity-50 md:my-0 md:min-h-0">
+            {t('ask.clear')}
+          </button>
+        )}
+      </div>
 
       {enabled ? (
         <div className="scroll-quiet my-4 max-h-[40dvh] min-h-32 flex-1 space-y-4 overflow-y-auto overscroll-contain md:max-h-none" aria-live="polite">
