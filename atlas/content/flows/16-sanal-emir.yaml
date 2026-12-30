@@ -20,7 +20,7 @@ lanes:
   - { id: ext, label: "MARKET-SERVICE", tone: ext }
 
 nodes:
-  - { id: form, lane: client, col: 0, title: "Emir formu", sub: "OrderForm.jsx", icon: browser }
+  - { id: form, lane: client, col: 0, title: "Emir penceresi", sub: "OrderDialog.jsx", icon: browser }
   - { id: ctrl, lane: trade, col: 0, title: "OrderService", sub: "emri yazar", icon: server }
   - { id: outbox, lane: trade, col: 1, title: "Outbox", sub: "tablo · gidecek event", icon: db }
   - { id: tconsumer, lane: trade, col: 2, title: "EventConsumer", sub: "payment-events okur", icon: gear }

@@ -1,6 +1,7 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { assetPath, tradePath } from '@/lib/assetPath'
+import { useOpenOrder } from '@/contexts/OrderContext'
+import { assetPath } from '@/lib/assetPath'
 import { ArrowUpRight, Plus } from 'lucide-react'
 import { Tooltip } from '@/components/ui/tooltip'
 import { formatMoney } from '@/lib/format'
@@ -17,14 +18,15 @@ import { StockStats } from './StockStats'
 // indexLabel: hacim sırasının hangi listede olduğu ("BIST 30").
 export default function StockDetail({ stock: s, volumeRank, indexLabel, onClose }) {
   const { t } = useLanguage()
-  const navigate = useNavigate()
+  const openOrder = useOpenOrder()
   const rc = rangeChange('1d', s.price, s.previousClose)
 
   const buy = (className) => (
     <Button
       type="button"
       className={className}
-      onClick={() => navigate(tradePath(s.symbol))}
+      // Telefonda bu kart da penceredir; önce o kapanır, iki pencere üst üste kalmaz
+      onClick={() => { onClose?.(); openOrder('Buy', s.symbol) }}
     >
       <Plus className="h-4 w-4" aria-hidden="true" />
       {t('trade.buy')}

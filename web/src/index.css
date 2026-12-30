@@ -271,6 +271,50 @@ body {
 .modal-in { animation: modal-in .16s ease-out; }
 @media (prefers-reduced-motion: reduce) { .modal-in { animation: none; } }
 
+/* Emir penceresinin arka planı: sayfa bulanıklaşır, emir ilerledikçe bulanıklık artar. Tik çizilirken tikten (--x, --y)
+   dışa bir halka yayılır; halkanın geçtiği yerde perde açılır ve sayfa bir an net görünür. */
+@property --wave { syntax: '<length>'; inherits: false; initial-value: -140px; }
+@keyframes veil-in { from { backdrop-filter: blur(0) saturate(1); background-color: transparent; } }
+@keyframes veil-wave { from { --wave: -140px; } to { --wave: 160vmax; } }
+.order-veil {
+  background-color: hsl(var(--shadow-color) / .32);
+  backdrop-filter: blur(9px) saturate(1.2);
+  mask-image: radial-gradient(circle at var(--x, 50%) var(--y, 50%), #000 calc(var(--wave) - 130px), rgb(0 0 0 / .08) var(--wave), #000 calc(var(--wave) + 130px));
+  transition: backdrop-filter .6s cubic-bezier(.2,.8,.2,1);
+  animation: veil-in .4s cubic-bezier(.2,.8,.2,1);
+}
+.order-veil[data-phase="wait"] { backdrop-filter: blur(16px) saturate(1.2); }
+.order-veil[data-phase="done"] { backdrop-filter: blur(16px) saturate(1.2); animation: veil-wave 1.4s .55s cubic-bezier(.25,.6,.35,1) both; }
+
+/* Emir işareti (OrderSeal). Sıra: halka kapanır → daire dolar, harfler söner → tik çizilir → dalga ve çizgiler dağılır. */
+@keyframes seal-spin { to { transform: rotate(360deg); } }
+@keyframes seal-close { from { stroke-dasharray: 25 75; } to { stroke-dasharray: 100 0; } }
+@keyframes seal-fill { from { transform: scale(0); } 70% { transform: scale(1.06); } to { transform: scale(1); } }
+@keyframes seal-fade { to { opacity: 0; transform: scale(.7); } }
+@keyframes seal-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes seal-ripple { from { transform: scale(1); opacity: .5; } to { transform: scale(2.1); opacity: 0; } }
+@keyframes seal-ray { 0% { stroke-dashoffset: 1; opacity: 1; } 55% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
+.seal circle, .seal text { transform-box: fill-box; transform-origin: center; }
+.seal-ring { stroke-dasharray: 100 0; }
+.seal[data-phase="wait"] .seal-ring { stroke-dasharray: 25 75; animation: seal-spin 1s linear infinite; }
+.seal[data-phase="done"] .seal-ring { animation: seal-close .35s cubic-bezier(.2,.8,.2,1) both; }
+.seal-fill { animation: seal-fill .35s .3s cubic-bezier(.2,.8,.2,1) both; }
+.seal[data-phase="done"] .seal-text { animation: seal-fade .2s .3s both; }
+.seal-mark { stroke-dasharray: 1; animation: seal-draw .3s .5s cubic-bezier(.2,.8,.2,1) both; }
+.seal-ripple { animation: seal-ripple .9s .6s cubic-bezier(.2,.8,.2,1) both; }
+.seal-ripple-late { animation-delay: .78s; }
+.seal-ray { stroke-dasharray: 1; animation: seal-ray .55s .6s cubic-bezier(.2,.8,.2,1) both; }
+.seal-lines > * { animation: rise .4s cubic-bezier(.2,.8,.2,1) both; }
+.seal-lines[data-phase="done"] > * { animation-delay: .65s; }
+.seal-lines[data-phase="done"] > :nth-child(2) { animation-delay: .73s; }
+.seal-lines[data-phase="done"] > :nth-child(3) { animation-delay: .81s; }
+.seal-lines[data-phase="done"] > :nth-child(4) { animation-delay: .89s; }
+@media (prefers-reduced-motion: reduce) {
+  .order-veil, .order-veil[data-phase="done"] { animation: none; transition: none; }
+  .seal *, .seal[data-phase] .seal-ring, .seal[data-phase] .seal-text, .seal-lines > * { animation: none; }
+  .seal-ripple, .seal-ray, .seal[data-phase="done"] .seal-text { opacity: 0; }
+}
+
 /* Kaydırma çubukları: ince, tema token'ında (--input); iki temada da sakin. */
 * { scrollbar-width: thin; scrollbar-color: hsl(var(--input)) transparent; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }

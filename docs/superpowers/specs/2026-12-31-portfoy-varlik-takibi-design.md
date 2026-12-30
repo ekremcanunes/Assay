@@ -52,7 +52,7 @@ Genel              Keşfet             Kendi kayıtların
 
 - Bugünkü Sanal borsa ekranının içeriği ve davranışı değişmeden taşınır.
 - Alt başlık: "Sanal parayla al ve sat. Gerçek para kullanılmaz."
-- Adres emir formunu doldurabilir: `/portfolio?symbol=THYAO`. Form alış yönünde ve hisse seçili açılır.
+- Emir, bulunulan sayfada açılan pencereden verilir. Formun yerinde "Hisse bul" kartı durur (ilk denemeden sonra değişti; ayrıntı `SCREENS.md`).
 
 ### Genel bakış (`/overview`)
 
@@ -85,7 +85,7 @@ Genel bakış                                      [+ Al]
 | Yer | Düğme | Gittiği yer |
 |---|---|---|
 | Genel bakış | "Al" | Portföy |
-| Piyasalar'daki BIST hissesi, BIST hisse sayfası | "Al" | Portföy, hisse seçili |
+| Piyasalar'daki BIST hissesi, BIST hisse sayfası | "Al" | Emir penceresi, aynı sayfada |
 | ABD hissesinin sayfası, altın ve döviz | "Varlık takibine ekle" | Varlık takibi formu |
 
 - ABD hissesi ve altındaki düğme 2. adımda "Al" olur. Dövizde kalır.
@@ -139,7 +139,7 @@ Denemeyi kullanıcı yapar.
 |---|---|
 | Menüye bak (masaüstü ve telefon) | "Sanal borsa" yok; Portföy, Cüzdan ve Varlık takibi var |
 | Genel bakış ile Portföy'ü karşılaştır | Hesap değeri, bugünkü değişim ve kâr/zarar aynı |
-| Piyasalar'da bir BIST hissesinde "Al" | Portföy açılır, hisse formda seçili |
+| Piyasalar'da bir BIST hissesinde "Al" | Aynı sayfada emir penceresi açılır |
 | ABD hissesinin sayfasında düğmeye bas | Varlık takibi formu açılır, hisse seçili |
 | Varlık takibi'ni aç | Eski kayıtların hepsi, kıyas ve son işlemler duruyor |
 | Varlık takibi'nde alım ekle | Cüzdan, Portföy ve Genel bakış değişmez |

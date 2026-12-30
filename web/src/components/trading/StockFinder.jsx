@@ -1,57 +1,45 @@
 import { useState } from 'react'
-import { LayoutList } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useMarketOverview, useWatchlist } from '@/hooks/queries'
+import InstrumentPicker from '@/components/InstrumentPicker'
+import { Section } from '@/components/Section'
 import { Segment } from '@/components/Segment'
 import { LISTS, rowsOf } from '@/components/market/highlightLists'
 import { formatMoney, formatPct, pctCls } from '@/lib/format'
-import { Button } from '@/components/ui/button'
-import { Modal } from '@/components/ui/modal'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SymbolBadge } from '@/components/SymbolBadge'
 import { cn } from '@/lib/utils'
 
 const COUNT = 10
 
-// Emir formundaki "Hisselere göz at": izlenen BIST hisseleri ve BIST 30'un öne çıkanları pencerede.
-// Satıra basınca hisse forma geçer ve pencere kapanır.
-export default function StockBrowser({ onPick }) {
-  const { t } = useLanguage()
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <Button type="button" variant="outline" className="mt-2 h-11 w-full md:h-9" onClick={() => setOpen(true)}>
-        <LayoutList className="h-4 w-4" aria-hidden="true" />
-        {t('trade.browse')}
-      </Button>
-      {open && <BrowserModal onClose={() => setOpen(false)} onPick={(symbol) => { setOpen(false); onPick(symbol) }} />}
-    </>
-  )
-}
-
-function BrowserModal({ onClose, onPick }) {
+// "Hisse bul": arama, izlenen BIST hisseleri ve BIST 30'un öne çıkanları. Seçilen hisse emir penceresinde açılır (onPick).
+export default function StockFinder({ onPick }) {
   const { t } = useLanguage()
   const watch = useWatchlist()
   const market = useMarketOverview()
-  const [tab, setTab] = useState('watch')
+  const watched = (watch.data ?? []).filter((w) => w.assetType === 'Stock' && w.market === 'BIST')
+  const [chosen, setChosen] = useState(null)
+  // Kullanıcı seçmediyse izleme listesi açılır; liste boşsa yükselenler
+  const tab = chosen ?? (watch.isLoading || watched.length > 0 ? 'watch' : 'up')
 
   const list = LISTS.find((l) => l.key === tab)
   const source = list ? market : watch
   const rows = list
     ? rowsOf(list, market.data?.stocks ?? [], COUNT).map(({ s, v }) => ({ ...s, note: tab === 'volume' ? list.show(v) : null }))
-    : (watch.data ?? []).filter((w) => w.assetType === 'Stock' && w.market === 'BIST')
+    : watched
 
   return (
-    <Modal open onClose={onClose} title={t('trade.browse')} maxWidth="max-w-lg">
+    <Section title={t('trade.find')} bodyClassName="px-4 pb-4">
+      <InstrumentPicker quick={[]} markets={['BIST']} onPick={(i) => onPick(i.symbol)} />
       <Segment
-        className="[&>button]:px-2"
-        label={t('trade.browse')}
+        className="mt-3 [&>button]:px-2"
+        label={t('trade.find')}
         value={tab}
-        onChange={setTab}
+        onChange={setChosen}
         options={[['watch', t('watch.tab')], ...LISTS.map((l) => [l.key, t(l.short)])]}
       />
-      {/* Sekme değişince pencere zıplamasın diye yükseklik sabit */}
-      <div className="scroll-quiet -mx-2 mt-3 h-[50dvh] overflow-y-auto overscroll-contain">
+      {/* Sekme değişince alttaki kart zıplamasın diye yükseklik sabit */}
+      <div className="scroll-quiet -mx-2 mt-2 h-[28rem] overflow-y-auto">
         {source.isLoading ? (
           <div className="space-y-2 px-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}</div>
         ) : rows.length === 0 ? (
@@ -78,7 +66,7 @@ function BrowserModal({ onClose, onPick }) {
           </ul>
         )}
       </div>
-      {list && <p className="mt-3 text-micro text-muted-foreground">{t('trade.browseNote')}</p>}
-    </Modal>
+      {list && <p className="mt-2 text-micro text-muted-foreground">{t('trade.browseNote')}</p>}
+    </Section>
   )
 }

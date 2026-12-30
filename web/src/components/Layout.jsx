@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { ChartPie, LayoutDashboard, CandlestickChart, NotebookPen, Wallet, Menu, PiggyBank, Settings, Star, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -8,7 +8,9 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { AssayMark } from '@/components/AssayMark'
 import { StatusBar } from '@/components/StatusBar'
 import AskPanel from '@/components/AskPanel'
+import OrderDialog from '@/components/trading/OrderDialog'
 import { AskContext } from '@/contexts/AskContext'
+import { OrderContext } from '@/contexts/OrderContext'
 
 // Canlı sistem tarih/saati (durum şeridi)
 function useClock() {
@@ -91,6 +93,9 @@ export default function Layout() {
   const mainRef = useRef(null)
   const { pathname } = useLocation()
   const navType = useNavigationType()
+  // Emir penceresi her sayfada açılır; sayfa değişince (geri tuşu dahil) kapanır
+  const [order, setOrder] = useState(null) // { side, symbol, at }
+  const openOrder = useCallback((side, symbol) => setOrder({ side, symbol, at: pathname }), [pathname])
 
   // Yeni sayfaya geçince en üstten başla (mobilde belge, masaüstünde main kayar).
   // Geri/ileri (POP) dokunulmaz: tarayıcı eski konumu kendisi geri getirir.
@@ -138,6 +143,7 @@ export default function Layout() {
 
   return (
     <AskContext.Provider value={ask}>
+    <OrderContext.Provider value={openOrder}>
     <div className="min-h-dvh text-foreground md:flex md:h-dvh">
       {/* Masaüstü kenar çubuğu — mobilde alt çubuk + menü sayfası devralır */}
       <aside className="hidden w-[224px] shrink-0 flex-col gap-0.5 border-r border-border bg-card px-3 py-3 md:flex">
@@ -181,6 +187,7 @@ export default function Layout() {
       </main>
 
       <AskPanel />
+      {order?.at === pathname && <OrderDialog side={order.side} symbol={order.symbol} onClose={() => setOrder(null)} />}
 
       {/* Mobil alt navigasyon — ana 5 sayfa + ikincil öğeler için menü */}
       <nav className="fixed inset-x-0 bottom-0 z-40 flex items-stretch border-t border-border bg-card backdrop-blur-xl pb-[env(safe-area-inset-bottom)] md:hidden">
@@ -227,6 +234,7 @@ export default function Layout() {
         </div>
       )}
     </div>
+    </OrderContext.Provider>
     </AskContext.Provider>
   )
 }

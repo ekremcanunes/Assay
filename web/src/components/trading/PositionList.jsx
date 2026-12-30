@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 // Sanal hisseler. Maliyet alış komisyonunu içerir; fiyat alınamazsa kâr/zarar yazılmaz.
 // Sütunlar ekranın değil kartın genişliğine göre açılır (container query): kart 768px olunca başlık satırı ile fiyat ve
 // portföy payı, 896px olunca adet · maliyet. Sütun genişlikleri başlık ile satırda aynıdır. Dar kartta adet, maliyet ve portföy payı adın altında yazar.
-// onTrade(yön, hisse): emir formunu doldurur.
+// onTrade(yön, hisse): emir penceresini açar.
 export default function PositionList({ onTrade }) {
   const { t } = useLanguage()
   const { data: positions = [], isLoading, isError } = usePositions()

@@ -61,7 +61,7 @@ Bir değişikliği denetlerken tüm dosyayı okuma. Diff'teki işarete göre yal
 - `RN-01` Bileşende yalnız token sınıfı kullan. Hex, `gray-*`, `text-white` yazma.
 - `RN-02` Sınıf alamayan yerde (SVG, grafik) `hsl(var(--token))` kullan.
 - `RN-03` Dolu renkli zemin üstündeki metinde `text-card` veya `*-foreground` kullan.
-- `RN-04` Modal ve sheet arkasındaki perdede `bg-veil` kullan. `bg-foreground/50` yazma. Neden: koyu temada `foreground` açık renktir.
+- `RN-04` Modal ve sheet arkasındaki perdede `bg-veil` kullan (istisna: `HR-05`). `bg-foreground/50` yazma. Neden: koyu temada `foreground` açık renktir.
 
 ### Yüzey ve mürekkep
 
@@ -210,7 +210,7 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 
 ## §7 Aksan (kobalt)
 
-- `AK-01` `primary`'yi yalnız şuralarda kullan: birincil buton dolgusu, aktif sekme/segment/nav, odak kenarı, seçili hap, metin bağlantısı, logo taban çizgisi.
+- `AK-01` `primary`'yi yalnız şuralarda kullan: birincil buton dolgusu, aktif sekme/segment/nav, odak kenarı, seçili hap, metin bağlantısı, logo taban çizgisi, emir onayı işareti (`HR-04`).
 - `AK-02` Seçili hapta `border-primary/30 bg-primary/10 text-primary` kullan.
 - `AK-03` Sayfada en fazla bir dolu aksan bandı kullan.
 - `AK-04` `primary`'yi uyarı, hata, kâr/zarar veya kategori için kullanma.
@@ -295,6 +295,8 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 - `HR-01` Renk/kenar/opaklık geçişi: `110ms` + `cubic-bezier(0,0,.38,.9)`.
 - `HR-02` Sayfalar arası kart büyümesinde View Transitions API kullan: `navigate(to, { viewTransition: true })` + aynı `view-transition-name`. Süre `420ms` + `cubic-bezier(.2,.8,.2,1)`.
 - `HR-03` Her animasyonu `prefers-reduced-motion` ile kapat.
+- `HR-04` Kutlama hareketini yalnız emir onayında kullan ([`OrderSeal`](../../web/src/components/trading/OrderSeal.jsx)). Tiki sunucu cevabından önce çizme. Hareket 2 saniyede biter.
+- `HR-05` Bulanık arka planı (`.order-veil`) yalnız emir penceresinde kullan. Öteki pencereler düz `bg-veil` perdesini kullanır.
 
 ---
 

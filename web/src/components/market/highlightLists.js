@@ -1,7 +1,7 @@
 import { ArrowDownRight, ArrowUpRight, ChartColumn } from 'lucide-react'
 import { compactAmount, formatPct } from '@/lib/format'
 
-// Öne çıkan hisse listeleri. Piyasa'daki kart ve Portföy'deki hisse penceresi ortak kullanır.
+// Öne çıkan hisse listeleri. Piyasa'daki kart ve Portföy'deki "Hisse bul" kartı ortak kullanır.
 export const LISTS = [
   { key: 'up', label: 'market.gainers', short: 'market.rising', Icon: ArrowUpRight, tone: 'text-up', bar: 'bg-up',
     of: (s) => s.changePercent, keep: (v) => v > 0, sort: (a, b) => b - a, show: formatPct },

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useAskSymbol } from '@/contexts/AskContext'
+import { useOpenOrder } from '@/contexts/OrderContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useInstrument, usePositions, usePriceHistory, useQuote } from '@/hooks/queries'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -17,7 +18,6 @@ import { DeltaChip } from '@/components/DeltaChip'
 import { Button } from '@/components/ui/button'
 import { rangeChange, rangeHint, rangeLabel } from '@/components/market/rangeChange'
 import { Tooltip } from '@/components/ui/tooltip'
-import { tradePath } from '@/lib/assetPath'
 import { trackPath } from '@/lib/portfolioCategories'
 import { cn } from '@/lib/utils'
 
@@ -34,6 +34,7 @@ export default function AssetDetail() {
   const supported = MARKETS.includes(market)
   const { t } = useLanguage()
   const navigate = useNavigate()
+  const openOrder = useOpenOrder()
   const wide = useMediaQuery('(min-width: 48rem)') // md
 
   const quote = useQuote(supported ? market : null, supported ? symbol : null)
@@ -57,7 +58,7 @@ export default function AssetDetail() {
   const position = tradable ? positions.find((p) => p.symbol === symbol) : null
   const value = position?.price == null ? null : position.price * position.quantity
   const profit = value == null ? null : value - position.averageCost * position.quantity
-  const buy = () => navigate(tradable ? tradePath(symbol) : trackPath({ type: 'Stock', symbol, market, name: info?.name }))
+  const buy = () => (tradable ? openOrder('Buy', symbol) : navigate(trackPath({ type: 'Stock', symbol, market, name: info?.name })))
   const buyLabel = t(tradable ? 'trade.buy' : 'track.add')
 
   return (

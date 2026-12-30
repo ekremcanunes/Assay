@@ -803,7 +803,7 @@ cards:
     flow: sanal-emir
     file: trading-service/Models/Order.cs
     in:
-      where: "Portföy'deki emir formu"
+      where: "Emir penceresi"
       text: "Sembol, yön ve adet gönderilir. Fiyat gönderilmez; emir sonraki piyasa fiyatıyla gerçekleşir."
     store:
       where: "Postgres (`trading`, ayrı veritabanı) · `Orders`, `Positions`, `Outbox`, `Inbox`"

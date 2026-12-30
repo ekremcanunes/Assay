@@ -1,38 +1,42 @@
-import { useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { useOpenOrder } from '@/contexts/OrderContext'
 import { useOrders, useTradeSummary } from '@/hooks/queries'
 import { useAccount } from '@/hooks/useAccount'
 import { Page } from '@/components/Page'
 import AlertsButton from '@/components/AlertsButton'
 import AccountCard, { Figure } from '@/components/trading/AccountCard'
-import OrderForm from '@/components/trading/OrderForm'
 import OrderList from '@/components/trading/OrderList'
 import PositionList from '@/components/trading/PositionList'
+import StockFinder from '@/components/trading/StockFinder'
 import { formatMoney } from '@/lib/format'
 
 // Portföy (/portfolio): cüzdandaki sanal parayla BIST hissesi alıp satma.
-// ?symbol=THYAO: başka sayfadaki "Al" düğmesinden gelindi, form o hisse seçili açılır (tradePath).
+// Emir, hisse seçilince açılan pencereden verilir (OrderDialog).
 export default function Portfolio() {
   const { t } = useLanguage()
-  const [params] = useSearchParams()
-  const [draft, setDraft] = useState(() => ({ side: 'Buy', symbol: params.get('symbol')?.toUpperCase() || null }))
-  const formRef = useRef(null)
+  const { state, key } = useLocation()
+  const openOrder = useOpenOrder()
   const ordersRef = useRef(null)
   const account = useAccount()
   const orders = useOrders()
   const { data: summary } = useTradeSummary()
 
-  const trade = (side, symbol) => {
-    setDraft({ side, symbol })
-    formRef.current?.scrollIntoView({ block: 'center' })
-  }
+  const showOrders = () => ordersRef.current?.scrollIntoView({ block: 'center' })
+
+  // Emir onayındaki "Emri gör". Bir kare beklenir: sayfa değişiminde Layout önce en üste kaydırır.
+  useEffect(() => {
+    if (!state?.showOrders) return
+    const id = requestAnimationFrame(() => ordersRef.current?.scrollIntoView({ block: 'center' }))
+    return () => cancelAnimationFrame(id)
+  }, [state, key])
 
   return (
-    <Page title={t('nav.portfolio')} meta={t('trade.meta')} actions={<AlertsButton symbol={draft.symbol} />}>
+    <Page title={t('nav.portfolio')} meta={t('trade.meta')} actions={<AlertsButton />}>
       <div className="space-y-4">
         {/* Ayrılan tutarın hangi emirlere ait olduğu Emirler kartında yazar */}
-        <AccountCard account={account} onHeldClick={() => ordersRef.current?.scrollIntoView({ block: 'center' })}>
+        <AccountCard account={account} onHeldClick={showOrders}>
           <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:flex">
             <Figure label={t('trade.dayChange')} value={account.dayChange} />
             <Figure label={t('trade.openProfit')} value={account.openProfit} />
@@ -44,14 +48,11 @@ export default function Portfolio() {
           </dl>
         </AccountCard>
 
-        <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
-          <div ref={formRef} className="min-w-0 lg:sticky lg:top-28">
-            <OrderForm {...draft} onChange={setDraft} />
-          </div>
-          <div className="min-w-0 space-y-4">
-            <PositionList onTrade={trade} />
-            <div ref={ordersRef}><OrderList query={orders} /></div>
-          </div>
+        {/* Telefonda sıra: hisselerin, hisse bul, emirler. lg+ ekranda hisse bul solda sabit kalır. */}
+        <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start">
+          <div className="min-w-0 lg:col-start-2"><PositionList onTrade={openOrder} /></div>
+          <div className="min-w-0 lg:sticky lg:top-28 lg:col-start-1 lg:row-span-2 lg:row-start-1"><StockFinder onPick={(symbol) => openOrder('Buy', symbol)} /></div>
+          <div ref={ordersRef} className="min-w-0 lg:col-start-2"><OrderList query={orders} /></div>
         </div>
       </div>
     </Page>
