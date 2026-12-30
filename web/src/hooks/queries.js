@@ -268,6 +268,7 @@ export const useDeleteAsset = () => useAssetMutation((id) => assetApi.delete(id)
 
 // --- Sanal cüzdan ve sanal borsa ---
 // Sonuçlar arka planda oluşur (banka, emir eşleştirme); açık iş varken liste kendini tazeler.
+const MOVEMENT_KEYS = [queryKeys.movements]
 const WALLET_KEYS = [queryKeys.wallet, queryKeys.movements]
 const TRADE_KEYS = [...WALLET_KEYS, queryKeys.positions, queryKeys.tradeSummary]
 const OPEN_DEPOSITS = ['Pending', 'Processing', 'Review']
@@ -290,7 +291,14 @@ function useRefreshOnChange(signature, keys) {
 const signatureOf = (rows) => rows?.map((r) => `${r.id}:${r.status}`).join()
 
 export function useWallet() {
-  return useQuery({ queryKey: queryKeys.wallet, queryFn: () => walletApi.get().then((r) => r.data) })
+  const query = useQuery({
+    queryKey: queryKeys.wallet,
+    queryFn: () => walletApi.get().then((r) => r.data),
+    // Ayrılan para bir emrin sonucunu bekler ve sonuç event ile gecikmeli gelir; ayrılan para varken bakiye yeniden okunur.
+    refetchInterval: (q) => (q.state.data?.some((b) => b.held > 0) ? 10_000 : false),
+  })
+  useRefreshOnChange(query.data?.map((b) => `${b.currency}:${b.available}:${b.held}`).join(), MOVEMENT_KEYS)
+  return query
 }
 
 // Piyasa özetindeki USD/TRY; Piyasa sayfasıyla aynı sorgu, ek istek gitmez.
