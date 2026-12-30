@@ -13,17 +13,15 @@ import { formatDate } from '@/lib/date'
 import { headRowCls, tdCls, thCls } from '@/lib/tableStyles'
 import { cn } from '@/lib/utils'
 import { SymbolBadge } from '@/components/SymbolBadge'
-import { Pill } from '@/components/ui/pill'
-import { ArrowRight, Lock, MessageCircle, Plus } from 'lucide-react'
+import { ArrowRight, Plus } from 'lucide-react'
 
 const formatTry = (v) => formatMoney(v, 'TRY', 0)
 
 const CATEGORY_LABELS = { Stock: 'assets.stock', Currency: 'assets.currency', Gold: 'assets.gold' }
 const TOP_HOLDINGS = 5
 
-// Genel Bakış (A · Pano): solda 2×2 bilgi kartı (net varlık + dağılım, piyasa, en büyük varlıklar,
-// son işlemler), xl+ ekranda sağda tam boy "Portföyüne sor" sütunu (yerel model gelene kadar pasif).
-// Amaç: masaüstünde sayfa kaydırılmadan tek ekrana sığsın. xl altında sohbet alta iner, lg altında tek sütun.
+// Genel Bakış (A · Pano): 2×2 bilgi kartı (net varlık + dağılım, piyasa, en büyük varlıklar, son işlemler).
+// Amaç: masaüstünde sayfa kaydırılmadan tek ekrana sığsın. lg altında tek sütun. Soru sorma AskPanel'dedir.
 // Hepsi mevcut uçlardan gelir. Günlük değişim ve toplam K/Z için dashboard API'sinde alan yok (sonraki adım).
 export default function Overview() {
   const { t } = useLanguage()
@@ -44,8 +42,9 @@ export default function Overview() {
       meta={t('overview.meta')}
       actions={
         <>
-          <GhostAction onClick={() => navigate('/assets')} aria-label={t('overview.allAssets')}>
-            <span className="hidden sm:inline">{t('overview.allAssets')}</span>
+          {/* Telefonda yok: alt çubuktaki Portföy aynı sayfayı açar, başlığa yer kalır */}
+          <GhostAction className="hidden sm:inline-flex" onClick={() => navigate('/assets')}>
+            {t('overview.allAssets')}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </GhostAction>
           <PrimaryAction onClick={() => navigate('/assets/buy')}>
@@ -61,43 +60,39 @@ export default function Overview() {
           <Skeleton className="h-72 w-full" />
         </div>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="grid content-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            {/* Ana KPI: net varlık + dağılım (renk yalnızca ayırt eder) */}
-            <section className="rounded-xl border border-border bg-card p-4 shadow-card">
-              <div className="label text-muted-foreground">{t('overview.netWorth')}</div>
-              <div className="tabular my-1 text-title font-bold text-foreground">{formatTry(total)}</div>
-              <div className="tabular text-micro font-medium text-muted-foreground">
-                {count} {t('overview.assetCount')}
-              </div>
+        <div className="grid content-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          {/* Ana KPI: net varlık + dağılım (renk yalnızca ayırt eder) */}
+          <section className="rounded-xl border border-border bg-card p-4 shadow-card">
+            <div className="label text-muted-foreground">{t('overview.netWorth')}</div>
+            <div className="tabular my-1 text-title font-bold text-foreground">{formatTry(total)}</div>
+            <div className="tabular text-micro font-medium text-muted-foreground">
+              {count} {t('overview.assetCount')}
+            </div>
 
-              <div className="mt-5 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-secondary">
-                {cats.filter((c) => c.share > 0).map((c) => (
-                  <div key={c.key} className={`h-full ${c.dot}`} style={{ width: `${c.share * 100}%` }} />
-                ))}
-              </div>
-              <div className="mt-3 grid grid-cols-3 gap-4">
-                {cats.map((c) => (
-                  <div key={c.key} className="min-w-0">
-                    <div className="tabular flex items-center gap-1.5 text-micro text-muted-foreground">
-                      <span className={`h-2 w-2 shrink-0 rounded-full ${c.dot}`} />
-                      <span className="truncate">{c.label} · {formatShare(c.share * 100)}</span>
-                    </div>
-                    <div className="tabular truncate text-body font-semibold text-foreground">{formatTry(c.value)}</div>
-                    {c.changePct != null && (
-                      <div className={`tabular text-micro font-semibold ${pctCls(c.changePct)}`}>{formatPct(c.changePct)}</div>
-                    )}
+            <div className="mt-5 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-secondary">
+              {cats.filter((c) => c.share > 0).map((c) => (
+                <div key={c.key} className={`h-full ${c.dot}`} style={{ width: `${c.share * 100}%` }} />
+              ))}
+            </div>
+            <div className="mt-3 grid grid-cols-3 gap-4">
+              {cats.map((c) => (
+                <div key={c.key} className="min-w-0">
+                  <div className="tabular flex items-center gap-1.5 text-micro text-muted-foreground">
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${c.dot}`} />
+                    <span className="truncate">{c.label} · {formatShare(c.share * 100)}</span>
                   </div>
-                ))}
-              </div>
-            </section>
+                  <div className="tabular truncate text-body font-semibold text-foreground">{formatTry(c.value)}</div>
+                  {c.changePct != null && (
+                    <div className={`tabular text-micro font-semibold ${pctCls(c.changePct)}`}>{formatPct(c.changePct)}</div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
 
-            <MarketCard />
-            <TopHoldings holdings={holdings} total={total} />
-            <RecentTransactions />
-          </div>
-
-          <AskPlaceholder />
+          <MarketCard />
+          <TopHoldings holdings={holdings} total={total} />
+          <RecentTransactions />
         </div>
       )}
     </Page>
@@ -246,60 +241,5 @@ function RecentTransactions() {
         )}
       </div>
     </Section>
-  )
-}
-
-// Yerel model ile soru-cevap: henüz yok. Yalnız yer tutucu; örnek cevap gösterilmez.
-// xl+ ekranda sağ sütunu boydan boya kaplar: üstte başlık, ortada boş sohbet alanı, altta sorular + alan.
-function AskPlaceholder() {
-  const { t } = useLanguage()
-  const questions = ['overview.askQ1', 'overview.askQ2', 'overview.askQ3']
-
-  return (
-    <section className="flex flex-col rounded-xl border border-dashed border-border p-4">
-      <div className="flex items-start gap-2.5">
-        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
-          <MessageCircle className="h-4 w-4" />
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-body font-semibold text-foreground">{t('overview.ask')}</h2>
-          <p className="text-ui text-muted-foreground">{t('overview.askHint')}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="chip-neutral inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-micro font-semibold">
-              <Lock className="h-3 w-3" />
-              {t('overview.localModel')}
-            </span>
-            <span className="chip-neutral rounded-sm px-2 py-0.5 text-micro font-semibold">{t('market.soon')}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Boş sohbet alanı: cevaplar ileride burada akar */}
-      <div className="xl:flex-1" />
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        {questions.map((k) => (
-          <Pill key={k} size="sm" disabled>{t(k)}</Pill>
-        ))}
-      </div>
-
-      <form className="mt-3 flex gap-2" onSubmit={(e) => e.preventDefault()}>
-        <label htmlFor="overview-ask" className="sr-only">{t('overview.ask')}</label>
-        <input
-          id="overview-ask"
-          type="text"
-          disabled
-          autoComplete="off"
-          inputMode="text"
-          placeholder={t('overview.askPlaceholder')}
-          className="h-12 min-w-0 flex-1 cursor-not-allowed rounded-[10px] border border-field bg-card px-3.5 text-body text-foreground placeholder:text-muted-foreground"
-        />
-        <button type="submit" disabled className="h-12 cursor-not-allowed rounded-[10px] bg-secondary px-4 text-ui font-semibold text-muted-foreground">
-          {t('overview.askSend')}
-        </button>
-      </form>
-
-      <div className="mt-4 border-t border-border pt-3 text-micro text-muted-foreground">{t('overview.askNote')}</div>
-    </section>
   )
 }

@@ -43,9 +43,10 @@ function avgTurnover(candles) {
 // tam cümle ipucunda (dokunmatikte ipucu açılmaz, anlam görünür satırda kalır).
 // s: { price, dayHigh, dayLow, week52High, week52Low, volume }; currency: fiyatın para birimi.
 // Dönem getirisi grafik rozetiyle aynı tabanı kullanır (rangeChange): aynı ekranda "1 ay" tek değerdir.
-// Piyasa paneli (StockDetail), varlık sayfası ve alım özeti aynı bloğu kullanır.
-// volumeRank / rankIndex: hacim sırası ve hangi listede olduğu ("BIST 30") — yalnız Piyasa paneli verir.
-export function StockStats({ market, symbol, s, volumeRank, rankIndex, currency = 'TRY' }) {
+// Piyasa'daki hisse kartı (StockDetail), varlık sayfası ve alım özeti aynı bloğu kullanır.
+// volumeRank / rankIndex: hacim sırası ve hangi listede olduğu ("BIST 30") — yalnız Piyasa verir.
+// lead: verilirse düzen yataydır; solda lead ve dönem getirisi, sağda kutucuklar. Dar kapsayıcıda alt alta iner.
+export function StockStats({ market, symbol, s, volumeRank, rankIndex, currency = 'TRY', lead }) {
   const { t } = useLanguage()
   const { data: month } = usePriceHistory(market, symbol, 'Stock', '1mo')
   const { data: quarter } = usePriceHistory(market, symbol, 'Stock', '3mo')
@@ -144,42 +145,56 @@ export function StockStats({ market, symbol, s, volumeRank, rankIndex, currency 
     })
   }
 
+  const returnsBlock = returns.some(([, v]) => v != null) && (
+    <div className="mt-4 border-t border-border pt-4">
+      <div className="label mb-2 text-muted-foreground">{t('market.returns')}</div>
+      <div className="grid grid-cols-3 divide-x divide-border">
+        {returns.map(([range, v]) => (
+          <div key={range} className="px-2 text-center">
+            <div className="text-micro text-muted-foreground">{t(`change.period.${range}`)}</div>
+            <div className={cn('tabular mt-0.5 text-ui font-bold', pctCls(v))}>{formatPct(v)}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+
+  // Sütun sayısı kapsayıcı genişliğine göre (dar panel 2, geniş sayfa 3)
+  const tileGrid = tiles.length > 0 && (
+    <div className="grid grid-cols-2 gap-x-4 gap-y-4 @lg:grid-cols-3">
+      {tiles.map((tile) => (
+        <Tooltip key={tile.key} content={tile.hint}>
+          <div
+            tabIndex={0}
+            className="min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <div className="label text-muted-foreground">{tile.label}</div>
+            <div className="tabular mt-1 text-figure font-bold text-foreground">{tile.value}</div>
+            <div className="tabular mt-0.5 text-micro text-muted-foreground">{tile.sub}</div>
+          </div>
+        </Tooltip>
+      ))}
+    </div>
+  )
+
+  // En az yükseklik: hisse değişince geçmiş yüklenirken
+  // kart kısalıp alttaki liste zıplamasın.
+  if (lead) {
+    return (
+      <div className="@container mt-4 border-t border-border pt-4">
+        <div className="grid gap-y-4 @xl:min-h-40 @xl:grid-cols-[232px_minmax(0,1fr)]">
+          <div className="@xl:pr-4">{lead}{returnsBlock}</div>
+          <div className="@container border-t border-border pt-4 @xl:border-l @xl:border-t-0 @xl:pl-4 @xl:pt-0">{tileGrid}</div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <>
       {/* Kart içinde kart yok (BL-14): bloklar ince ayırıcıyla ayrılır */}
-      {returns.some(([, v]) => v != null) && (
-        <div className="mt-4 border-t border-border pt-4">
-          <div className="label mb-2 text-muted-foreground">{t('market.returns')}</div>
-          <div className="grid grid-cols-3 divide-x divide-border">
-            {returns.map(([range, v]) => (
-              <div key={range} className="px-2 text-center">
-                <div className="text-micro text-muted-foreground">{t(`change.period.${range}`)}</div>
-                <div className={cn('tabular mt-0.5 text-ui font-bold', pctCls(v))}>{formatPct(v)}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tiles.length > 0 && (
-        // Sütun sayısı kapsayıcı genişliğine göre (dar Piyasa paneli 2, geniş sayfa 3)
-        <div className="@container mt-4 border-t border-border pt-4">
-          <div className="grid grid-cols-2 gap-x-4 gap-y-4 @lg:grid-cols-3">
-            {tiles.map((tile) => (
-              <Tooltip key={tile.key} content={tile.hint}>
-                <div
-                  tabIndex={0}
-                  className="min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  <div className="label text-muted-foreground">{tile.label}</div>
-                  <div className="tabular mt-1 text-figure font-bold text-foreground">{tile.value}</div>
-                  <div className="tabular mt-0.5 text-micro text-muted-foreground">{tile.sub}</div>
-                </div>
-              </Tooltip>
-            ))}
-          </div>
-        </div>
-      )}
+      {returnsBlock}
+      {tileGrid && <div className="@container mt-4 border-t border-border pt-4">{tileGrid}</div>}
     </>
   )
 }

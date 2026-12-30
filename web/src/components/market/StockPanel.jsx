@@ -1,16 +1,13 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { assetPath } from '@/lib/assetPath'
 import { WatchStar } from '@/components/WatchButton'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useSymbolSearch } from '@/hooks/queries'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import AssetDrawer from '@/components/AssetDrawer'
-import { AreaSpark } from '@/components/AreaSpark'
 import { Tooltip } from '@/components/ui/tooltip'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
-import { catOf } from '@/lib/assetColors'
 import { pulse as computePulse } from '@/lib/marketPulse'
 import { cn } from '@/lib/utils'
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
@@ -38,20 +35,13 @@ const VIEWS = ['list', 'map', 'risk']
 
 const moodCls = { strongUp: 'text-up', up: 'text-up', flat: 'text-muted-foreground', down: 'text-down', strongDown: 'text-down' }
 
-// Kayan detay paneli (AssetDrawer) piyasa modu için veri şekli
-const toQuote = (s) => ({
-  symbol: s.symbol, name: s.name, market: 'BIST', isMarketQuote: true, assetType: 'Stock', exchange: 'BIST', nativeCurrency: 'TRY',
-  nativePrice: s.price, previousClose: s.previousClose, dayHigh: s.dayHigh, dayLow: s.dayLow,
-  week52High: s.week52High, week52Low: s.week52Low, volume: s.volume, priceAvailable: true,
-})
-
-// Borsa bölümü: nabız kartı (BIST 100, yorum, dağılım) + öne çıkanlar + seçili endeksin tablosu ya da ısı haritası.
+// Borsa bölümü: tek satır piyasa özeti + seçili hissenin kartı (detail) + öne çıkanlar + seçili endeksin tablosu ya da ısı haritası.
 // Endeks segmenti (indexes: { kod: ad }) tablo başlığındadır; yorum, dağılım ve öne çıkanlar da seçili listeden hesaplanır.
-// lg+ ekranda satıra tıklamak sağdaki sabit paneli seçer (onSelect); daha darda kayan panel açılır.
-export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode, onIndexChange, loading, selected, onSelect }) {
+// lg+ ekranda satıra tıklamak hisse kartını değiştirir (onSelect); daha darda aynı içerik pencerede açılır (onOpenSheet).
+export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode, onIndexChange, loading, selected, onSelect, detail, onOpenSheet }) {
   const { t } = useLanguage()
   const wide = useMediaQuery('(min-width: 64rem)')
-  const [drawer, setDrawer] = useState(null)
+  const detailRef = useRef(null)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('gainers')
   const [viewPref, setView] = useState(() => (VIEWS.includes(localStorage.getItem(VIEW_KEY)) ? localStorage.getItem(VIEW_KEY) : 'list'))
@@ -86,66 +76,19 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
   const wantsWideSearch = !loading && q.length >= 2 && filtered.length === 0
   const { data: wideResults = [], isFetching: wideSearching } = useSymbolSearch(wantsWideSearch ? query.trim() : null)
 
-  const open = (s) => (wide && onSelect ? onSelect(s.symbol) : setDrawer(toQuote(s)))
+  const open = (s) => {
+    onSelect(s.symbol)
+    if (!wide) return onOpenSheet()
+    detailRef.current?.scrollIntoView({ block: 'nearest' })
+  }
   const isSel = (s) => wide && selected === s.symbol
 
   return (
     <div className="space-y-4">
-      {/* Nabız kartı */}
-      <section className="rounded-xl border border-border bg-card p-4 shadow-card">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="label text-muted-foreground">
-              {t('market.pulse')}
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="tabular text-title font-bold text-foreground">{bist100 ? num(bist100.price) : '—'}</span>
-              <span className="text-ui font-medium text-muted-foreground">BIST 100</span>
-            </div>
-          </div>
-          <DeltaChip value={bist100?.changePercent} size="md" />
-        </div>
+      <MarketLine pulse={p} quotes={[['BIST 100', bist100], ['BIST 30', bist30]]} />
 
-        {bist100?.spark?.length > 1 && (
-          <div className="mt-4">
-            <div className="label mb-1.5 text-muted-foreground">{t('market.seriesStocks')}</div>
-            <AreaSpark values={bist100.spark} color={catOf('Index').color} className="h-20 w-full md:h-24" />
-          </div>
-        )}
-
-        <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-t border-border pt-4">
-          <p className="text-ui text-foreground">
-            {t('market.moodLead')}{' '}
-            <b className={cn('font-semibold', p.mood ? moodCls[p.mood] : 'text-muted-foreground')}>
-              {p.mood ? t(`market.mood.${p.mood}`) : '—'}
-            </b>
-          </p>
-          {bist30 && (
-            <span className="whitespace-nowrap text-micro text-muted-foreground">
-              {t('market.bist30Index')}{' '}
-              <span className="tabular font-semibold text-foreground">{num(bist30.price)}</span>
-              {' · '}
-              <span className={`tabular font-semibold ${pctCls(bist30.changePercent)}`}>{formatPct(bist30.changePercent)}</span>
-            </span>
-          )}
-        </div>
-
-        {/* Yükselen / değişmeyen / düşen: dağılım çubuğu + sayılar */}
-        {p.total > 0 && (
-          <div className="mt-3 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-secondary">
-            {[['up', 'bg-up'], ['flat', 'bg-input'], ['down', 'bg-down']].map(([k, bg]) =>
-              p[k] > 0 && <span key={k} className={bg} style={{ width: `${(p[k] / p.total) * 100}%` }} />)}
-          </div>
-        )}
-        <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
-          {[['up', 'bg-up', 'market.rose'], ['flat', 'bg-input', 'market.unchanged'], ['down', 'bg-down', 'market.fell']].map(([k, dot, label]) => (
-            <span key={k} className="inline-flex items-center gap-1.5 text-micro text-muted-foreground">
-              <i className={`h-2 w-2 rounded-full ${dot}`} />
-              <span className="tabular font-semibold text-foreground">{p.total ? p[k] : '—'}</span> {t(label)}
-            </span>
-          ))}
-        </div>
-      </section>
+      {/* Seçili hisse. Kart ekranın dışındaysa seçince görünür alana kayar; pay, yapışık başlığın yüksekliğidir */}
+      {detail && <div ref={detailRef} className="scroll-mt-40">{detail}</div>}
 
       {!loading && stocks.length > 0 && (
         <Highlights stocks={stocks} indexLabel={indexes[indexCode]} isSelected={isSel} onOpen={open} />
@@ -296,9 +239,47 @@ export default function StockPanel({ stocks, bist30, bist100, indexes, indexCode
           </div>
         )}
       </section>
-
-      {drawer && <AssetDrawer holding={drawer} onClose={() => setDrawer(null)} onSell={() => {}} />}
     </div>
+  )
+}
+
+// Piyasanın tek satırlık özeti: yorum, endeksler, yükselen / değişmeyen / düşen sayısı; altında ince dağılım çizgisi.
+function MarketLine({ pulse: p, quotes }) {
+  const { t } = useLanguage()
+  return (
+    <section aria-label={t('market.pulse')}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5 text-ui text-foreground">
+          <p>
+            {t('market.moodLead')}{' '}
+            <b className={cn('font-semibold', p.mood ? moodCls[p.mood] : 'text-muted-foreground')}>
+              {p.mood ? t(`market.mood.${p.mood}`) : '—'}
+            </b>
+          </p>
+          {quotes.map(([name, q]) => q && (
+            <span key={name} className="whitespace-nowrap text-muted-foreground">
+              {name}{' '}
+              <span className="tabular font-semibold text-foreground">{num(q.price)}</span>{' '}
+              <span className={cn('tabular font-semibold', pctCls(q.changePercent))}>{formatPct(q.changePercent)}</span>
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {[['up', 'bg-up', 'market.rose'], ['flat', 'bg-input', 'market.unchanged'], ['down', 'bg-down', 'market.fell']].map(([k, dot, label]) => (
+            <span key={k} className="inline-flex items-center gap-1.5 text-micro text-muted-foreground">
+              <i className={`h-2 w-2 rounded-full ${dot}`} aria-hidden="true" />
+              <span className="tabular font-semibold text-foreground">{p.total ? p[k] : '—'}</span> {t(label)}
+            </span>
+          ))}
+        </div>
+      </div>
+      {p.total > 0 && (
+        <div className="mt-2.5 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+          {[['up', 'bg-up'], ['flat', 'bg-input'], ['down', 'bg-down']].map(([k, bg]) =>
+            p[k] > 0 && <span key={k} className={bg} style={{ width: `${(p[k] / p.total) * 100}%` }} />)}
+        </div>
+      )}
+    </section>
   )
 }
 

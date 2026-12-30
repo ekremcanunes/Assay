@@ -6,13 +6,13 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), textare
 /*
   Ortak modal. Mobilde alttan açılan sheet (20px üst köşe + tutamak), md+ ortada pencere.
   Açılınca odak pencereye geçer ve Tab ile dışarı çıkmaz, arka sayfa kaymaz; kapanınca odak açan düğmeye döner (MB-08).
-  Props: open, onClose, title, subtitle, children, actions.
+  Props: open, onClose, title, subtitle, children, actions. label: başlıksız pencerenin ekran okuyucudaki adı.
 */
 export function Modal({ open, ...props }) {
   return open ? <ModalPanel {...props} /> : null
 }
 
-function ModalPanel({ onClose, title, subtitle, children, actions, maxWidth = 'max-w-md' }) {
+function ModalPanel({ onClose, title, subtitle, children, actions, label, maxWidth = 'max-w-md' }) {
   const panelRef = useRef(null)
   const titleId = useId()
   // İlk çizimde okunur: autoFocus alanı odağı aldıktan sonra açan düğme bilinemez
@@ -59,7 +59,8 @@ function ModalPanel({ onClose, title, subtitle, children, actions, maxWidth = 'm
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
-        className={`modal-in max-h-dvh w-full ${maxWidth} overflow-y-auto overscroll-contain rounded-t-sheet border border-border bg-popover p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-sheet outline-none md:rounded-2xl md:pb-6 md:shadow-float`}
+        aria-label={title ? undefined : label}
+        className={`modal-in max-h-[92dvh] w-full ${maxWidth} overflow-y-auto overscroll-contain rounded-t-sheet border border-border bg-popover p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-sheet outline-none md:rounded-2xl md:pb-6 md:shadow-float`}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={keepFocus}
       >

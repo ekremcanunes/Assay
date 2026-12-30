@@ -42,7 +42,7 @@ export default function AccountSummary({ label, parts, loading, note, children }
             </dt>
             <dd className="tabular mt-0.5 text-body font-semibold text-foreground">
               {loading ? '—' : p.text ?? formatMoney(p.value)}
-              {!loading && p.hint && <span className="text-micro font-normal text-muted-foreground"> · {p.hint}</span>}
+              {!loading && p.hint && <span className="block text-micro font-normal text-muted-foreground sm:inline"><span className="hidden sm:inline"> · </span>{p.hint}</span>}
             </dd>
           </div>
         ))}

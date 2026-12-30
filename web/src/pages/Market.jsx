@@ -12,16 +12,16 @@ import GoldFxPanel from '@/components/market/GoldFxPanel'
 import ComparePanel from '@/components/market/ComparePanel'
 import WorldPanel from '@/components/market/WorldPanel'
 import WatchlistPanel from '@/components/market/WatchlistPanel'
-import { formatMoney, formatPct, num, pctCls } from '@/lib/format'
+import { formatMoney, formatPct, pctCls } from '@/lib/format'
 import { sessionOf, formatAsOf } from '@/lib/marketSession'
 
 // Başlıktaki mini gösterge (md+)
-function Ticker({ label, quote, money = false }) {
+function Ticker({ label, quote }) {
   if (!quote) return null
   return (
     <span className="chip-neutral tabular hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-micro md:inline-flex">
       <span className="font-medium">{label}</span>
-      <span className="font-semibold text-foreground">{money ? formatMoney(quote.price) : num(quote.price)}</span>
+      <span className="font-semibold text-foreground">{formatMoney(quote.price)}</span>
       <span className={`font-semibold ${pctCls(quote.changePercent)}`}>{formatPct(quote.changePercent)}</span>
     </span>
   )
@@ -35,13 +35,15 @@ const INDEXES = { XU030: 'BIST 30', XU100: 'BIST 100' }
 // NASDAQ/NYSE sekmeleri kaldırıldı (ücretsiz ABD listesi kaynağı yok); ABD hisse sayfası ve izleme çalışır.
 // Borsa'da endeks segmenti (BIST 30 · BIST 100) de adreste (?index=xu100); BIST 30 piyasa özetiyle gelir,
 // BIST 100 yalnız seçilince ayrı istekle yüklenir.
-// Borsa'da lg+ ekranda sağda seçili hissenin sabit paneli; ilk açılışta en çok yükselen seçilidir.
+// Borsa'da lg+ ekranda seçili hissenin yatay kartı öne çıkanların üstündedir; ilk açılışta en çok yükselen seçilidir.
+// Daha dar ekranda satıra basınca aynı içerik pencerede açılır.
 export default function Market() {
   const { t, lang } = useLanguage()
   const wide = useMediaQuery('(min-width: 64rem)')
   const { data, isLoading } = useMarketOverview()
   const [params, setParams] = useSearchParams()
   const [selectedSymbol, setSelectedSymbol] = useState(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
   const tab = ['goldfx', 'world', 'watch', 'compare'].includes(params.get('tab')) ? params.get('tab') : 'stocks'
   const setTab = (next) => setParams(next === 'stocks' ? {} : { tab: next }, { replace: true })
   const indexCode = params.get('index') === 'xu100' ? 'XU100' : 'XU030'
@@ -54,7 +56,7 @@ export default function Market() {
   const usd = data?.strip?.find((q) => q.symbol === 'USD')
   const topGainer = stocks.reduce((b, s) => ((s.changePercent ?? -Infinity) > (b?.changePercent ?? -Infinity) ? s : b), null)
   const selected = stocks.find((s) => s.symbol === selectedSymbol) ?? topGainer
-  // Hacim sırası (1 = en çok işlem gören) — panelde "BIST 30 içinde 3. hisse"
+  // Hacim sırası (1 = en çok işlem gören) — kartta "BIST 30 içinde 3. hisse"
   const volumeRank = selected ? [...stocks].sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1)).indexOf(selected) + 1 : null
 
   // Backend'in verdiği gerçek son işlem zamanı (tarayıcının veriyi aldığı an değil)
@@ -73,8 +75,7 @@ export default function Market() {
       meta={meta}
       actions={
         <>
-          <Ticker label="BIST 100" quote={bist100} />
-          <Ticker label="USD/TRY" quote={usd} money />
+          <Ticker label="USD/TRY" quote={usd} />
           <AlertsButton symbol={wide && tab === 'stocks' ? selected?.symbol : null} />
         </>
       }
@@ -101,31 +102,21 @@ export default function Market() {
           <Skeleton className="h-64 w-full" />
         </div>
       ) : tab === 'stocks' ? (
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-4">
-          <div className="min-w-0">
-            <StockPanel
-              stocks={stocks}
-              bist30={bist30}
-              bist100={bist100}
-              indexes={INDEXES}
-              indexCode={indexCode}
-              onIndexChange={setIndexCode}
-              loading={indexCode === 'XU100' && bist100Query.isLoading}
-              selected={selected?.symbol}
-              onSelect={setSelectedSymbol}
-            />
-          </div>
-          {/* Sağ panel: başlığın altında yapışık kalır, uzunsa kendi içinde kayar. Kaydıran öğe kartın kendisidir:
-              çubuk kartın içinde kalır, kartın kenarı sayfanın kenarıyla hizalı durur */}
-          {wide && selected && (
-            <StockDetail
-              stock={selected}
-              volumeRank={volumeRank}
-              indexLabel={INDEXES[indexCode]}
-              className="scroll-quiet sticky top-40 max-h-[calc(100dvh-11rem)] overflow-y-auto overscroll-contain"
-            />
+        <StockPanel
+          stocks={stocks}
+          bist30={bist30}
+          bist100={bist100}
+          indexes={INDEXES}
+          indexCode={indexCode}
+          onIndexChange={setIndexCode}
+          loading={indexCode === 'XU100' && bist100Query.isLoading}
+          selected={selected?.symbol}
+          onSelect={setSelectedSymbol}
+          onOpenSheet={() => setSheetOpen(true)}
+          detail={selected && (wide || sheetOpen) && (
+            <StockDetail stock={selected} volumeRank={volumeRank} indexLabel={INDEXES[indexCode]} onClose={wide ? undefined : () => setSheetOpen(false)} />
           )}
-        </div>
+        />
       ) : (
         <>
           <p className="mb-4 text-ui text-muted-foreground">{t('goldfx.sourceNote')}</p>

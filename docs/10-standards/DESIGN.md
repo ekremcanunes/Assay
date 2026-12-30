@@ -264,7 +264,7 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 
 - `BL-18` Her panel sayfasını [`Page`](../../web/src/components/Page.jsx) ile yaz. Ayrı `<h1>` yazma.
 - `BL-19` Modal için [`ui/modal`](../../web/src/components/ui/modal.jsx) kullan. `window.confirm` kullanma. Silme penceresinin başlığı varlığın adını yazar ("GARAN silinsin mi?").
-- `BL-20` Liste içinden hızlı bakış için [`AssetDrawer`](../../web/src/components/AssetDrawer.jsx) kullan. Varlığın tam sayfası [`AssetDetail`](../../web/src/pages/AssetDetail.jsx) (`/market/:market/:symbol`); drawer ve panel ona bağlantı verir.
+- `BL-20` Liste içinden hızlı bakış için [`AssetDrawer`](../../web/src/components/AssetDrawer.jsx) kullan. Varlığın tam sayfası [`AssetDetail`](../../web/src/pages/AssetDetail.jsx) (`/market/:market/:symbol`); drawer ve panel ona bağlantı verir. İstisna: Piyasalar'daki BIST hissesi [`StockDetail`](../../web/src/components/market/StockDetail.jsx) kartını gösterir; lg altında aynı içerik `ui/modal` içindedir.
 - `BL-21` Tam ekran yükleme için [`PageLoader`](../../web/src/components/PageLoader.jsx) kullan. Metni yalnız `sr-only` yaz.
 - `BL-22` Kenar çubuğunda aktif öğe: `.nav-active text-primary`. Koyu temada `.nav-active` yazıyı `foreground`, ikonu `primary` yapar (`index.css`). Neden: kobalt yazı `secondary` zeminde 4.3:1 kalır.
 - `BL-23` Logoyu [`AssayMark`](../../web/src/components/AssayMark.jsx) ile ekle. `<img>` kullanma. Neden: koyu temada görünmez olur.
@@ -276,6 +276,7 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 - `BL-30` Kesilen (`truncate`) metnin tamamını göstermek için [`ui/tooltip`](../../web/src/components/ui/tooltip.jsx) kullan. Bunun için `title` özniteliği kullanma. Görünüm: `bg-popover`, `border-border`, `shadow-float`, `rounded-lg`, `text-ui`; 300ms gecikme. İpucuna eylem veya bağlantı koyma.
   - Bir rakamın neye göre hesaplandığını açıklamak için de `ui/tooltip` kullanılabilir (ör. değişim çipinde taban kapanış). Koşul: rakamın yanında görünür bir etiket olur ("Bugün", "1 ay"). Neden: dokunmatik ekranda ipucu açılmaz; anlam yalnız ipucunda kalmamalı. Tetikleyici `tabIndex={0}` ve `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring` alır; klavyeyle de açılır ve odak görünür.
 - `BL-31` Bir sayfada aynı işi yapan tek düğme olsun. Alarmın yeri sayfa başlığıdır: listeli sayfada (İzleme listesi, Piyasa, Sanal borsa) [`AlertsButton`](../../web/src/components/AlertsButton.jsx), varlık sayfasında [`AlertButton`](../../web/src/components/AlertButton.jsx) (mobilde alt çubukta). Karta veya panele ikinci alarm düğmesi koyma; seçili varlığı `AlertsButton`'a `symbol` ile ver. Liste satırındaki eylem (ör. izleme yıldızı, Al/Sat) tekrar sayılmaz.
+- `BL-35` "Sor" düğmesini [`Page`](../../web/src/components/Page.jsx) başlığa kendisi koyar (en sağda; telefonda yalnız ikon). Sayfada ayrı soru düğmesi veya kutusu yazma. Panel 2xl+ ekranda içeriğin yanında sütun, md ile 2xl arasında içeriğin üstünde (`bg-popover`), telefonda `ui/modal` penceresidir.
 
 ### Yardımcı sınıflar — [`index.css`](../../web/src/index.css)
 
@@ -315,7 +316,7 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 ## §11 Veri dürüstlüğü
 
 - `VR-01` Elimizde olmayan piyasa verisini gösterme: sektör, F/K, PD/DD, piyasa değeri, temettü, emir defteri, haber, duyarlılık skoru. Tasarım girdisinde olsa da gösterme.
-- `VR-02` Yapay zekâ özeti kartı gösterme. Servis gelince kartı "yatırım tavsiyesi değildir" notuyla ekle. İstisna: servis gelmeden önce pasif "Yakında" yer tutucusu gösterebilirsin (Genel Bakış'taki "Portföyüne sor"). Kenarı kesikli olur, alan ve butonlar `disabled` olur, içinde örnek cevap veya örnek metin olmaz. Pasif örnek soru hapları gösterilebilir: hap bir soru önerir, veri veya cevap göstermez.
+- `VR-02` Yapay zekâ özeti kartı gösterme. Servis gelince kartı "yatırım tavsiyesi değildir" notuyla ekle. İstisna: servis gelmeden önce pasif "Yakında" yer tutucusu gösterebilirsin: bütün ekranlarda ortak "Ekrana sor" paneli ([`AskPanel`](../../web/src/components/AskPanel.jsx)). Boş sohbet alanının kenarı kesikli olur, alan ve butonlar `disabled` olur, içinde örnek cevap veya örnek metin olmaz. Pasif örnek soru hapları gösterilebilir: hap bir soru önerir, veri veya cevap göstermez.
 - `VR-03` Canlandırmayı gerçek veri gibi sunma. Üstüne "Canlandırma · gerçek istek değil" yaz.
 - `VR-04` Rastgele üretilip canlı log gibi akan kutu kullanma.
 - `VR-05` Temsilci seriyi (BIST 100, USD/TRY, gram altın) portföy değeri gibi gösterme. Altına etiketini yaz.

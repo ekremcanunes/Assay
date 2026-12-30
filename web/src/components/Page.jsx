@@ -1,4 +1,6 @@
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, MessageCircle } from 'lucide-react'
+import { useAsk } from '@/contexts/AskContext'
+import { useLanguage } from '@/contexts/LanguageContext'
 import { cn } from '@/lib/utils'
 
 // Her sayfanın iskeleti: tuvale yapışık başlık çubuğu + padding'li gövde.
@@ -8,7 +10,7 @@ export function Page({ title, meta, actions, tabs, back, children }) {
   return (
     <>
       <header className="sticky top-0 z-20 border-b border-border bg-background/90 px-4 pt-4 backdrop-blur md:px-8 md:pt-5">
-        <div className={cn('mx-auto flex max-w-screen-2xl items-end gap-3 md:flex-wrap md:pb-4', tabs ? 'pb-1' : 'pb-3')}>
+        <div className={cn('mx-auto flex max-w-screen-2xl items-end gap-1 md:flex-wrap md:gap-3 md:pb-4', tabs ? 'pb-1' : 'pb-3')}>
           {back && (
             <button
               type="button"
@@ -21,16 +23,32 @@ export function Page({ title, meta, actions, tabs, back, children }) {
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-head font-bold text-foreground md:text-title">{title}</h1>
+            <h1 className="font-display text-head font-bold text-foreground md:truncate md:text-title">{title}</h1>
             {meta && <div className="mt-1.5 text-ui text-muted-foreground">{meta}</div>}
           </div>
-          {actions && <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>}
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2">
+            {actions}
+            <AskToggle />
+          </div>
         </div>
         {/* Sekmeler dar ekranda taşarsa yatay kaydırılır — sayfa gövdesi kaymaz. "!": index.css'teki genel çubuk kuralını ezer */}
         {tabs && <div className="mx-auto flex max-w-screen-2xl gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden">{tabs}</div>}
       </header>
       <div className="px-4 py-4 md:px-8 md:py-6"><div className="mx-auto max-w-screen-2xl">{children}</div></div>
     </>
+  )
+}
+
+// "Sor" panelini açar ve kapatır; her sayfanın başlığında en sağdadır. Telefonda yalnız ikon.
+function AskToggle() {
+  const { t } = useLanguage()
+  const ask = useAsk()
+  if (!ask) return null
+  return (
+    <GhostAction className="min-w-11 justify-center" onClick={ask.toggle} aria-expanded={ask.open} aria-controls={ask.open ? 'ask-panel' : undefined} aria-label={t('ask.title')}>
+      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+      <span className="hidden sm:inline">{t('ask.open')}</span>
+    </GhostAction>
   )
 }
 

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
 import { ArrowLeftRight, CreditCard, LayoutDashboard, CandlestickChart, Wallet, Menu, PiggyBank, Settings, Star, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -7,6 +7,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { AssayMark } from '@/components/AssayMark'
 import { StatusBar } from '@/components/StatusBar'
+import AskPanel from '@/components/AskPanel'
+import { AskContext } from '@/contexts/AskContext'
 import { useSystemStatus } from '@/hooks/queries'
 
 // Canlı sistem tarih/saati (durum şeridi)
@@ -17,6 +19,20 @@ function useClock() {
     return () => clearInterval(id)
   }, [])
   return now
+}
+
+// Panelin açık olması sayfalar ve oturumlar arası kalıcıdır. Panel yalnız içeriğin yanında durduğu 2xl+ ekranda
+// açık başlar; daha dar ekranda içeriği örterdi.
+const ASK_KEY = 'askOpen'
+function useAskState() {
+  const [open, setOpen] = useState(() => localStorage.getItem(ASK_KEY) === '1' && window.matchMedia('(min-width: 96rem)').matches)
+  return useMemo(() => {
+    const set = (next) => {
+      setOpen(next)
+      localStorage.setItem(ASK_KEY, next ? '1' : '0')
+    }
+    return { open, toggle: () => set(!open), close: () => set(false) }
+  }, [open])
 }
 
 const sectionCls = 'px-2.5 pb-1.5 pt-4 label text-muted-foreground'
@@ -71,6 +87,7 @@ export default function Layout() {
   const { t } = useLanguage()
   const now = useClock()
   const [menuOpen, setMenuOpen] = useState(false)
+  const ask = useAskState()
   const mainRef = useRef(null)
   const { pathname } = useLocation()
   const navType = useNavigationType()
@@ -123,6 +140,7 @@ export default function Layout() {
   )
 
   return (
+    <AskContext.Provider value={ask}>
     <div className="min-h-dvh text-foreground md:flex md:h-dvh">
       {/* Masaüstü kenar çubuğu — mobilde alt çubuk + menü sayfası devralır */}
       <aside className="hidden w-[224px] shrink-0 flex-col gap-0.5 border-r border-border bg-card px-3 py-3 md:flex">
@@ -164,6 +182,8 @@ export default function Layout() {
         <StatusBar now={now} />
         <Outlet />
       </main>
+
+      <AskPanel />
 
       {/* Mobil alt navigasyon — ana 5 sayfa + ikincil öğeler için menü */}
       <nav className="fixed inset-x-0 bottom-0 z-40 flex items-stretch border-t border-border bg-card backdrop-blur-xl pb-[env(safe-area-inset-bottom)] md:hidden">
@@ -211,5 +231,6 @@ export default function Layout() {
         </div>
       )}
     </div>
+    </AskContext.Provider>
   )
 }

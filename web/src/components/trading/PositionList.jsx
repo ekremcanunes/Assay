@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 
 // Sanal hisseler. Maliyet alış komisyonunu içerir; fiyat alınamazsa kâr/zarar yazılmaz.
 // Sütunlar ekranın değil kartın genişliğine göre açılır (container query): kart 768px olunca başlık satırı ile fiyat ve
-// portföy payı, 896px olunca adet · maliyet. Sütun genişlikleri başlık ile satırda aynıdır. Dar kartta adet ve maliyet adın altında yazar.
+// portföy payı, 896px olunca adet · maliyet. Sütun genişlikleri başlık ile satırda aynıdır. Dar kartta adet, maliyet ve portföy payı adın altında yazar.
 // onTrade(yön, hisse): emir formunu doldurur.
 export default function PositionList({ onTrade }) {
   const { t } = useLanguage()
@@ -52,7 +52,10 @@ export default function PositionList({ onTrade }) {
                     <span className="min-w-0">
                       <span className="block text-body font-semibold text-foreground">{p.symbol}</span>
                       {names[p.symbol] && <span className="block truncate text-micro text-foreground">{names[p.symbol]}</span>}
-                      <span className="tabular block text-micro text-muted-foreground @4xl:sr-only">{line}</span>
+                      <span className="tabular block text-micro text-muted-foreground @4xl:sr-only">
+                        {line}
+                        {share != null && <span className="@3xl:hidden"> · {t('trade.share')} {formatShare(share)}</span>}
+                      </span>
                       {p.lockedQuantity > 0 && <span className="tabular block text-micro text-muted-foreground">{t('trade.locked').replace('{n}', num(p.lockedQuantity, 0))}</span>}
                     </span>
                   </Link>
