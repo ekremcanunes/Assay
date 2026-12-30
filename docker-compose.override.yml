@@ -27,9 +27,7 @@ services:
       # Izler Alloy'a gider (LOGGING.md §12). Bu satirlar yoksa servis iz uretmez.
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
       - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
-      # Cuzdan ve sanal borsa menusu: servisleri yalniz bu dosyada oldugu icin yalniz dev'de acik
-      - Features__VirtualMoney=true
-      # "Ekrana sor" Sanal borsa ekraninin sayilarini buradan okur
+      # "Ekrana sor" Portfoy, Genel bakis ve Cuzdan sayilarini buradan okur
       - ServiceUrls__TradingService=http://trading-service:5004
       - ServiceUrls__PaymentService=http://payment-service:5003
     ports:
@@ -73,7 +71,7 @@ services:
     ports:
       - "8025:8025"
 
-  # --- Odeme ve sanal borsa (yalniz dev; bkz. docs/20-modules/PAYMENT-MODULE.md) ---
+  # --- Cuzdan ve Portfoy emirleri (yalniz dev; bkz. docs/20-modules/PAYMENT-MODULE.md) ---
   payment-service:
     build: ./payment-service
     logging: *dev-logging

@@ -6,16 +6,9 @@ namespace portfolio_service.Controllers;
 
 [ApiController]
 [Route("api/dashboard")]
-public class DashboardController(IAssetService assetService, PortfolioComparer comparer) : ControllerBase
+public class DashboardController(PortfolioComparer comparer) : ControllerBase
 {
-    [HttpGet]
-    public async Task<ActionResult<DashboardDto>> GetDashboard()
-    {
-        var userId = HttpContext.Items["UserId"]?.ToString()!;
-        return Ok(await assetService.GetDashboardAsync(userId));
-    }
-
-    // Portföy, aynı parayla alınmış altın, dolar ve BIST 100 ile kıyaslanır.
+    // Varlık takibi'ndeki kayıtlar, aynı parayla alınmış altın, dolar ve BIST 100 ile kıyaslanır.
     [HttpGet("compare")]
     public async Task<ActionResult<PortfolioComparisonDto>> Compare()
     {

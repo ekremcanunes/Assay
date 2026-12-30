@@ -40,7 +40,6 @@ public class SystemController(AppDbContext db, IConfiguration configuration, IOp
             DatabaseProvider: ProviderOf(db.Database.GetConnectionString()),
             DatabaseOk: dbOk,
             DatabaseMs: dbOk ? (int)sw.ElapsedMilliseconds : null,
-            VirtualMoney: configuration.GetValue("Features:VirtualMoney", false),
             Ask: askOptions.Value.Enabled));
     }
 
@@ -60,7 +59,5 @@ public record SystemStatusResponse(
     string DatabaseProvider,
     bool DatabaseOk,
     int? DatabaseMs,
-    // Cüzdan ve sanal borsa servisleri bu ortamda kurulu mu? Web menüyü buna göre gösterir.
-    bool VirtualMoney,
     // "Ekrana sor" açık mı (API anahtarı tanımlı mı)? Kapalıysa panel "Yakında" gösterir.
     bool Ask);

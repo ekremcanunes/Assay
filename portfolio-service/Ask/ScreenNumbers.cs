@@ -15,25 +15,26 @@ public record VirtualBalance(string Currency, decimal Available, decimal Held);
 public record VirtualFunding(decimal NetIn);
 
 // Sorulan ekranın sayıları, ekrandaki yazılışıyla. Tarayıcı sayı göndermez: gelen metin değiştirilebilir ve içine talimat yazılabilir.
-// Hesaplar ekrandakiyle aynıdır (web: Trading.jsx, PositionList.jsx, marketPulse.js, portfolioCategories.js, Wallet.jsx).
+// Hesaplar ekrandakiyle aynıdır (web: useAccount.js, PositionList.jsx, marketPulse.js, portfolioCategories.js, Wallet.jsx).
 // Simülatör yoktur: seçimi ve hesabı tarayıcıdadır.
 public partial class ScreenNumbers(IMarketServiceClient market, VirtualMoneyClient virtualMoney, IAssetService assets,
     PortfolioComparer comparer, AppDbContext db, ConceptCatalog catalog)
 {
     // symbol: Piyasalar'da seçili hisse. null: bu ekranın sayıları modele verilmiyor.
-    // concepts: seçilen kavramlar; pahalı hesap (portföy kıyası) yalnız sorulunca yapılır.
+    // concepts: seçilen kavramlar; pahalı hesap (varlık kıyası) yalnız sorulunca yapılır.
     public async Task<string?> ReadAsync(string screen, IReadOnlyCollection<string> concepts, string userId, string? symbol, string lang, CancellationToken ct) => screen switch
     {
-        "trading" when virtualMoney.Enabled => await TradingAsync(lang, ct),
+        "portfolio" when virtualMoney.Enabled => await PortfolioAsync(lang, ct),
         "wallet" when virtualMoney.Enabled => await WalletAsync(lang, ct),
         "market" => await MarketAsync(symbol, lang),
-        "overview" => await PortfolioAsync(userId, compare: false, lang) + Quotes(await market.GetOverviewAsync(), lang),
-        "assets" => await PortfolioAsync(userId, concepts.Contains("portfolio-compare"), lang),
+        "overview" when virtualMoney.Enabled => await PortfolioAsync(lang, ct) + Quotes(await market.GetOverviewAsync(), lang),
+        "tracking" => await TrackingAsync(userId, concepts.Contains("portfolio-compare"), lang),
         "watchlist" => await WatchlistAsync(userId, lang, ct),
         _ => null,
     };
 
-    private async Task<string> PortfolioAsync(string userId, bool compare, string lang)
+    // Varlık takibi: elle tutulan kayıtlar. Sanal hesabın sayıları buraya karışmaz.
+    private async Task<string> TrackingAsync(string userId, bool compare, string lang)
     {
         var holdings = await assets.GetHoldingsAsync(userId);
         var total = holdings.Sum(h => h.ValueInTry);
@@ -48,7 +49,7 @@ public partial class ScreenNumbers(IMarketServiceClient market, VirtualMoneyClie
             var value = rated.Sum(h => h.ValueInTry);
             var cost = rated.Sum(h => h.ValueInTry / (1 + h.UnrealizedProfitLossPercent!.Value / 100));
             text.AppendLine($"{label}: {NumberText.Money(group.Sum(h => h.ValueInTry))}"
-                + (total > 0 ? $"; {Name("portfolio-share", lang)} %{NumberText.Number(group.Sum(h => h.ValueInTry) / total * 100, 0)}" : "")
+                + (total > 0 ? $"; {Name("allocation-share", lang)} %{NumberText.Number(group.Sum(h => h.ValueInTry) / total * 100, 0)}" : "")
                 + $"; {Name("holding-profit", lang)} {NumberText.Percent(cost > 0 ? (value - cost) / cost * 100 : null)}");
         }
         foreach (var h in holdings.OrderByDescending(h => h.ValueInTry).Take(MaxRows))
@@ -56,7 +57,7 @@ public partial class ScreenNumbers(IMarketServiceClient market, VirtualMoneyClie
                 + (h.PriceAvailable ? NumberText.Money(h.ValueInTry) : "—")
                 + $"; {Name("holding-cost", lang)} {NumberText.Money(h.AvgCostBasis, h.Currency)}"
                 + $"; {Name("holding-profit", lang)} {NumberText.SignedMoney(h.UnrealizedProfitLoss, h.Currency)} ({NumberText.Percent(h.UnrealizedProfitLossPercent)})"
-                + (total > 0 && h.PriceAvailable ? $"; {Name("portfolio-share", lang)} %{NumberText.Number(h.ValueInTry / total * 100, 0)}" : ""));
+                + (total > 0 && h.PriceAvailable ? $"; {Name("allocation-share", lang)} %{NumberText.Number(h.ValueInTry / total * 100, 0)}" : ""));
 
         if (compare)
         {
@@ -112,7 +113,8 @@ public partial class ScreenNumbers(IMarketServiceClient market, VirtualMoneyClie
 
     private string Name(string id, string lang) => catalog.Find(id)?.In(lang).Name ?? id;
 
-    private async Task<string> TradingAsync(string lang, CancellationToken ct)
+    // Portföy ve Genel bakış: sanal hesap
+    private async Task<string> PortfolioAsync(string lang, CancellationToken ct)
     {
         var positionsTask = virtualMoney.PositionsAsync(ct);
         var ordersTask = virtualMoney.OrdersAsync(ct);

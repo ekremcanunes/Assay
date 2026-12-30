@@ -169,19 +169,6 @@ public class AssetService(AppDbContext db, IMarketServiceClient marketClient, Sp
         return true;
     }
 
-    public async Task<DashboardDto> GetDashboardAsync(string userId)
-    {
-        var holdings = await GetHoldingsAsync(userId);
-
-        return new DashboardDto
-        {
-            TotalValueInTry = holdings.Sum(h => h.ValueInTry),
-            AssetCount = holdings.Count,
-            CashValueInTry = holdings.Where(h => h.AssetType == AssetType.Currency).Sum(h => h.ValueInTry),
-            StockValueInTry = holdings.Where(h => h.AssetType == AssetType.Stock).Sum(h => h.ValueInTry)
-        };
-    }
-
     // Fiyatlar (Market, Symbol) kimliğiyle istenir ve eşlenir: LINK · BIST ve LINK · US ayrı fiyatlanır.
     private async Task<Dictionary<string, MarketPriceResponse>> GetPriceMapAsync(IEnumerable<Asset> assets)
     {

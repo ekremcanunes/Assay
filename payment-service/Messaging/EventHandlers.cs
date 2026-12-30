@@ -6,7 +6,7 @@ using payment_service.Services;
 
 namespace payment_service.Messaging;
 
-// Sanal borsanın para istekleri. EventConsumer'ın açtığı DB işleminde çalışır.
+// Portföy emirlerinin para istekleri. EventConsumer'ın açtığı DB işleminde çalışır.
 public class EventHandlers(PaymentDbContext db, Ledger ledger, ILogger<EventHandlers> logger)
 {
     public Task HandleAsync(string type, string payload, CancellationToken ct) => type switch

@@ -1,6 +1,6 @@
 namespace portfolio_service.Ask;
 
-// Sanal borsa ekranının sayıları: trading-service ve payment-service'in tarayıcıya açık uçları, kullanıcının kendi oturumuyla.
+// Portföy ve Cüzdan ekranlarının sayıları: trading-service ve payment-service'in tarayıcıya açık uçları, kullanıcının kendi oturumuyla.
 // Yetkiyi o servisler denetler; burada başka kullanıcının verisi istenemez.
 public class VirtualMoneyClient(IHttpClientFactory factory, IHttpContextAccessor accessor, IConfiguration configuration)
 {

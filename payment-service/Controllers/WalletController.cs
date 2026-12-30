@@ -29,7 +29,7 @@ public class WalletController(PaymentDbContext db) : ControllerBase
     }
 
     // Cüzdana giren net TL: yüklemelerin ve döviz çevirmelerinin TL hesabındaki toplamı.
-    // Sanal borsanın başlangıç parasıdır; hesap değeri eksi bu tutar, açık ve gerçekleşen kâr/zararın toplamıdır.
+    // Portföy'ün başlangıç parasıdır; hesap değeri eksi bu tutar, açık ve gerçekleşen kâr/zararın toplamıdır.
     [HttpGet("funding")]
     public async Task<FundingDto> Funding(CancellationToken ct) =>
         new(await db.LedgerEntries.AsNoTracking()

@@ -11,7 +11,7 @@ public record AskRequest(string? Question, string? Screen, string? Symbol, strin
 [Route("api/ask")]
 public class AskController(AskService ask, AskLimiter limiter, IOptions<AskOptions> options, ILogger<AskController> logger) : ControllerBase
 {
-    private static readonly string[] Screens = ["overview", "assets", "market", "trading", "wallet", "watchlist", "simulator"];
+    private static readonly string[] Screens = ["overview", "portfolio", "wallet", "market", "watchlist", "simulator", "tracking"];
 
     [HttpPost]
     [RequestSizeLimit(4 * 1024)]

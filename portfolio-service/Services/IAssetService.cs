@@ -9,5 +9,4 @@ public interface IAssetService
     Task<AssetHoldingDto?> SellAsync(Guid assetId, SellAssetDto dto, string userId);
     Task<AssetHoldingDto?> UpdateAsync(Guid assetId, UpdateAssetDto dto, string userId);
     Task<bool> DeleteAsync(Guid assetId, string userId);
-    Task<DashboardDto> GetDashboardAsync(string userId);
 }
