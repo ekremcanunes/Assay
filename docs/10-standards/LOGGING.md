@@ -159,6 +159,8 @@ using (LogContext.PushProperty("UserId", userId))
 |------|--------|--------|
 | `KratosMs`, `KratosCalls` | ikisi | Oturum kontrolü |
 | `MarketMs`, `MarketCalls` | portfolio-service | market-service çağrıları |
+| `ClaudeMs`, `ClaudeCalls` | portfolio-service | "Ekrana sor"un Claude API çağrıları. Soru ve cevap metni loglanmaz |
+| `VirtualMoneyMs`, `VirtualMoneyCalls` | portfolio-service | "Ekrana sor"un trading-service ve payment-service çağrıları |
 | `YahooMs`, `YahooCalls` | market-service | Yahoo çağrıları |
 | `FrankfurterMs`, `FrankfurterCalls` | market-service | Kur çağrıları |
 | `CacheHits`, `CacheMisses` | market-service | Redis'ten gelen ve kaynaktan çekilen kayıt sayısı |

@@ -29,6 +29,9 @@ services:
       - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
       # Cuzdan ve sanal borsa menusu: servisleri yalniz bu dosyada oldugu icin yalniz dev'de acik
       - Features__VirtualMoney=true
+      # "Ekrana sor" Sanal borsa ekraninin sayilarini buradan okur
+      - ServiceUrls__TradingService=http://trading-service:5004
+      - ServiceUrls__PaymentService=http://payment-service:5003
     ports:
       - "5001:5001"
   web:

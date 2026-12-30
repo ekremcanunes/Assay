@@ -128,6 +128,9 @@ services:
       - Invite__OwnerEmail=${OWNER_EMAIL:-}
       - Invite__AdminToken=${INVITE_ADMIN_TOKEN:-}
       - Invite__AppUrl=${APP_URL:-http://localhost}
+      # "Ekrana sor": anahtar bossa ozellik kapalidir, panel "Yakinda" gosterir.
+      - Ask__ApiKey=${ANTHROPIC_API_KEY:-}
+      - Ask__DailyLimit=${ASK_DAILY_LIMIT:-30}
     depends_on:
       - market-service
       - kratos

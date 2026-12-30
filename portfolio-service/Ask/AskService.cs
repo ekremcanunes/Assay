@@ -1,0 +1,58 @@
+using System.Threading.RateLimiting;
+using Microsoft.Extensions.Options;
+
+namespace portfolio_service.Ask;
+
+// Kind: answer (Text dolu) | concepts (yalnız katalog metni) | out_of_scope (web sabit ret metnini yazar)
+public record AskAnswer(string Kind, string? Text, List<ConceptText> Concepts);
+
+// Kullanıcı başına günlük soru sayacı (singleton).
+public sealed class AskLimiter(IOptions<AskOptions> options) : IDisposable
+{
+    private readonly PartitionedRateLimiter<string> _limiter = PartitionedRateLimiter.Create<string, string>(userId =>
+        RateLimitPartition.GetFixedWindowLimiter(userId, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = options.Value.DailyLimit, Window = TimeSpan.FromDays(1), QueueLimit = 0,
+        }));
+
+    public bool TryTake(string userId)
+    {
+        using var lease = _limiter.AttemptAcquire(userId);
+        return lease.IsAcquired;
+    }
+
+    public void Dispose() => _limiter.Dispose();
+}
+
+// "Ekrana sor" akışı: kavramı seç → ekranın sayılarını oku → cevabı yazdır → denetle (PLATFORM-ROADMAP §4.5).
+public class AskService(ClaudeClient claude, ConceptCatalog catalog, ScreenNumbers screenNumbers, ILogger<AskService> logger)
+{
+    public async Task<AskAnswer> AskAsync(string question, string screen, string? symbol, string lang, CancellationToken ct)
+    {
+        var concepts = (await claude.SelectAsync(question, screen, lang, ct)).Select(id => catalog.Find(id)!).ToList();
+        if (concepts.Count == 0) return new AskAnswer("out_of_scope", null, []);
+
+        var texts = concepts.Select(c => c.In(lang)).ToList();
+        // "Sen kimsin?" sorusuna model cevap yazmaz; metin katalogdadır.
+        if (concepts[0].Id == ConceptCatalog.AssistantId) return new AskAnswer("concepts", null, [texts[0]]);
+
+        string? numbers = null;
+        try
+        {
+            numbers = await screenNumbers.ReadAsync(screen, symbol, lang, ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Screen numbers are unavailable for {Screen}; answering from definitions only", screen);
+        }
+
+        var definitions = string.Join("\n\n", texts.Select(t => $"{t.Name}\n{t.Plain}\n{t.Technical}"));
+        var answer = await claude.AnswerAsync(question, definitions, numbers, lang, ct);
+        var problem = answer == null ? "no_answer" : AnswerCheck.Problem(answer, definitions, numbers, question);
+        if (problem == null) return new AskAnswer("answer", answer, texts);
+
+        // Denetimden geçmeyen cevap gösterilmez, yerine tanımlar gösterilir. Metin loglanmaz, yalnız nedeni yazılır.
+        logger.LogWarning("Answer rejected: {Problem}; concepts {Concepts}", problem, string.Join(",", concepts.Select(c => c.Id)));
+        return new AskAnswer("concepts", null, texts);
+    }
+}

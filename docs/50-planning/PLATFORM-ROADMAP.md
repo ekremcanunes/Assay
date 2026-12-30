@@ -78,7 +78,7 @@ Terraform ve prod'dan sonra. Neden: Kubernetes'in çalışacağı sunucuyu da Te
 
 *Karar: 2026-12-30*
 
-Bütün ekranlardaki ortak "Ekrana sor" paneli Claude API ile çalışacak. Panelin arayüzü hazır ve pasiftir; kalan iş sunucu tarafıdır. Panel yalnız eldeki veriyi anlatır; çıkarım yapmaz (İlke 2).
+Bütün ekranlardaki ortak "Ekrana sor" paneli Claude API ile çalışacak. Kod yazıldı (2026-12-30); `ANTHROPIC_API_KEY` tanımlanınca açılır. Panel yalnız eldeki veriyi anlatır; çıkarım yapmaz (İlke 2).
 
 **Kurallar:**
 
@@ -86,21 +86,33 @@ Bütün ekranlardaki ortak "Ekrana sor" paneli Claude API ile çalışacak. Pane
 - Model tavsiye, tahmin ve değer yargısı yazmaz. Neden: kişiye özel ve yönlendirici yorum yatırım danışmanlığı sayılabilir (§9).
 - Sınırı kod uygular; talimat tek başına yeterli sayılmaz. Cevap gösterilmeden önce denetlenir: cevaptaki her sayı verilen sayılarda olmalıdır, yönlendirici söz olmamalıdır. Denetimden geçmeyen cevap yerine sabit metin gösterilir.
 - API anahtarı yalnız sunucuda durur.
-- Modele yalnız sorulan ekranın sayıları gider. Sayıları tarayıcı göndermez, sunucu kendisi okur. Panel bunu kullanıcıya yazar.
+- Modele yalnız sorulan ekranın sayıları gider. Sayıları tarayıcı göndermez, sunucu kendisi okur.
+- Kavramın tanımı katalogdan gelir ([`concepts.json`](../../portfolio-service/Ask/concepts.json)); model tanım uydurmaz.
+- Yardımcının adı "Assay yardımcısı"dır. "Sen kimsin?" sorusuna katalogdaki `assistant` kaydıyla cevap verir. Model ya da sağlayıcı adı söylemez, ama yapay zekâ olduğunu gizlemez.
 - Her soru bağımsızdır; önceki sorular modele gönderilmez.
 - Soru uzunluğu, kullanıcı başına günlük soru sayısı, cevap uzunluğu ve aylık harcama sınırlıdır.
 - Cevabın altında "yatırım tavsiyesi değildir" yazar.
 
-**Sıra:**
+**Akış** (`POST /api/ask`, [`AskService`](../../portfolio-service/Ask/AskService.cs)):
 
-| # | Adım | İçerik |
-|---|---|---|
-| 1 | Üç hazır soru | Veriyi kod hazırlar, model anlatır, çıktı denetlenir. Serbest yazı alanı kapalıdır |
-| 2 | Serbest yazı | Model önce soru türünü seçer (yapılandırılmış çıktı). Listede olmayan soruya sabit ret metni gösterilir |
+1. Kod oturumu, soru uzunluğunu (200 karakter) ve günlük sınırı denetler.
+2. Küçük model soruyu katalogdaki kavramlara bağlar. Çıktısı şemayla kilitlidir; cümle yazamaz ve sayıları görmez. Kavram yoksa sabit ret metni gösterilir.
+3. Kod, sorulan ekranın sayılarını kullanıcının kendi oturumuyla okur.
+4. Büyük model tanımlara ve sayılara dayanarak cevabı yazar.
+5. Kod cevabı denetler: her sayı kaynakta olmalı; yönlendirme, tahmin ya da model adı olmamalı. Geçmeyen cevap yerine katalog tanımı gösterilir.
+
+**Kalan işler:**
+
+| İş | Not |
+|---|---|
+| Öteki ekranların kavramları ve sayıları | Bugün Piyasalar ve Sanal borsa var |
+| Piyasalar'da dönem getirisi, en büyük düşüş ve oynaklık değerleri | Tarayıcıda hesaplandığı için modele gitmez; bugün yalnız tanımı anlatılır |
+| **Atlas güncellemesi** | Bu iş bitince tek seferde: "Ekrana sor"un mimarisi ile Atlas'ın gerisinde kaldığı bütün yeni özellikler ve servisler |
 
 **Açık konular:**
 
-- Kodun yeri (mevcut servis ya da ayrı servis), model seçimi ve sınır değerleri belirlenmedi.
+- Soruların ve ekrandaki sayıların Anthropic'e gittiği panelde yazmaz (karar: 2026-12-30). Sohbet başka kullanıcılara açılmadan önce bu bilgi Ayarlar'da ya da davet metninde verilmelidir.
+- Prod'a çıkmadan önce `ANTHROPIC_API_KEY` Secrets Manager'daki sırra eklenmelidir. Sanal borsa prod'da kurulu değildir.
 
 ## 5. Altyapı hattı
 

@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using portfolio_service.Ask;
 using portfolio_service.Clients;
 using portfolio_service.Data;
 using portfolio_service.Middleware;
@@ -103,6 +104,16 @@ builder.Services.AddRateLimiter(options =>
         });
     }
 });
+
+// "Ekrana sor": katalog açılışta okunur; dosya bozuksa servis başlamaz.
+builder.Services.Configure<AskOptions>(builder.Configuration.GetSection("Ask"));
+builder.Services.AddSingleton(new ConceptCatalog(Path.Combine(AppContext.BaseDirectory, "Ask", "concepts.json")));
+builder.Services.AddSingleton<AskLimiter>();
+builder.Services.AddSingleton<ClaudeClient>();
+builder.Services.AddHttpClient("VirtualMoney", client => client.Timeout = TimeSpan.FromSeconds(10)).AddHttpMessageHandler(Timed("VirtualMoney"));
+builder.Services.AddScoped<VirtualMoneyClient>();
+builder.Services.AddScoped<ScreenNumbers>();
+builder.Services.AddScoped<AskService>();
 
 builder.Services.AddScoped<PriceAlertChecker>();
 builder.Services.AddHostedService<PriceAlertJob>();

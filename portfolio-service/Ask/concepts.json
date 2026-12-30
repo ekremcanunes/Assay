@@ -1,0 +1,222 @@
+[
+  {
+    "id": "assistant", "type": "concept", "screens": [], "code": null,
+    "tr": { "name": "Assay yardımcısı", "plain": "Ben Assay'in yardımcısıyım. Ekrandaki sayıların ve kavramların ne anlama geldiğini anlatırım.", "technical": "Yapay zekâ ile çalışırım. Sayıları Assay hesaplar; ben yalnız açıklarım. Al, sat ya da tut demem, fiyat tahmini yapmam." },
+    "en": { "name": "Assay assistant", "plain": "I am Assay's assistant. I explain what the numbers and terms on the screen mean.", "technical": "I run on artificial intelligence. Assay calculates the numbers; I only explain them. I do not say buy, sell or hold, and I do not predict prices." }
+  },
+  {
+    "id": "share", "type": "concept", "screens": ["market", "trading"], "code": null,
+    "tr": { "name": "Hisse", "plain": "Bir şirketin küçük bir parçası. Hisse alan kişi o şirkete ortak olur.", "technical": "Hissenin fiyatı borsadaki alış ve satışla oluşur ve gün içinde değişir." },
+    "en": { "name": "Share", "plain": "A small part of a company. Whoever buys a share becomes a part-owner of that company.", "technical": "The price is set by buying and selling on the exchange and changes during the day." }
+  },
+  {
+    "id": "symbol", "type": "concept", "screens": ["market", "trading"], "code": null,
+    "tr": { "name": "Sembol", "plain": "Bir hissenin borsadaki kısa adı. Örnek: THYAO, Türk Hava Yolları'dır.", "technical": "Aynı sembol başka bir ülkenin borsasında başka bir şirketi gösterebilir. Bu yüzden Assay sembolü borsasıyla birlikte tutar." },
+    "en": { "name": "Symbol", "plain": "The short name of a share on the exchange. Example: THYAO is Turkish Airlines.", "technical": "The same symbol can mean another company on another country's exchange, so Assay stores the symbol together with its exchange." }
+  },
+  {
+    "id": "bist", "type": "concept", "screens": ["market", "trading"], "code": null,
+    "tr": { "name": "BIST (Borsa İstanbul)", "plain": "Türkiye'deki şirketlerin hisselerinin alınıp satıldığı borsa.", "technical": "Assay seansı hafta içi 10.00–18.00 sayar. Seans kapalıyken ekranda son işlem gününün fiyatı görünür." },
+    "en": { "name": "BIST (Borsa Istanbul)", "plain": "The exchange where shares of companies in Türkiye are bought and sold.", "technical": "Assay counts the session as 10:00–18:00 on weekdays. While it is closed, the screen shows prices from the last trading day." }
+  },
+  {
+    "id": "index", "type": "concept", "screens": ["market"], "code": null,
+    "tr": { "name": "Endeks", "plain": "Bir grup hissenin genel yönünü tek sayıyla gösterir. Tek başına satın alınan bir şey değildir.", "technical": "Hisselerin ağırlıklı ortalamasıdır; büyük şirketin etkisi daha fazladır. Endeks yükselirken içindeki bazı hisseler düşebilir. Endeksin yüzdesi, içindeki en çok yükselen hissenin yüzdesini geçemez." },
+    "en": { "name": "Index", "plain": "Shows the overall direction of a group of shares as one number. It is not something you buy by itself.", "technical": "It is a weighted average of the shares, so large companies count more. Some shares can fall while the index rises. The index cannot rise by more than its best share." }
+  },
+  {
+    "id": "bist-100", "type": "concept", "screens": ["market", "overview"], "code": "market-service/Services/MarketOverviewService.cs",
+    "tr": { "name": "BIST 100", "plain": "Borsa İstanbul'un seçtiği 100 büyük hissenin endeksi. Borsanın genel yönü için en çok ona bakılır.", "technical": "Listeyi Borsa İstanbul belirler ve üç ayda bir yeniler. Ağırlık, halka açık payların değerine göredir. BIST 30'daki hisseler bu listede de vardır. Senin portföyünün değeri değildir." },
+    "en": { "name": "BIST 100", "plain": "The index of 100 large shares chosen by Borsa Istanbul. It is the usual measure of the market's overall direction.", "technical": "Borsa Istanbul sets the list and renews it every three months. Weights follow the value of publicly traded shares. The BIST 30 shares are also in this list. It is not the value of your portfolio." }
+  },
+  {
+    "id": "bist-30", "type": "concept", "screens": ["market"], "code": "market-service/Services/MarketOverviewService.cs",
+    "tr": { "name": "BIST 30", "plain": "Borsa İstanbul'un seçtiği 30 büyük hissenin endeksi. BIST 100'ün en büyük şirketlerini gösterir.", "technical": "BIST 100 ile farkı kapsamıdır: 30 hisse daha dar bir gruptur ve büyük şirketlerin hareketini yansıtır. Listeyi Borsa İstanbul belirler ve üç ayda bir yeniler." },
+    "en": { "name": "BIST 30", "plain": "The index of 30 large shares chosen by Borsa Istanbul. It shows the largest companies of the BIST 100.", "technical": "It differs from the BIST 100 in scope: 30 shares are a narrower group and reflect the moves of large companies. Borsa Istanbul sets the list and renews it every three months." }
+  },
+  {
+    "id": "previous-close", "type": "figure", "screens": ["market", "trading"], "code": "market-service/Clients/YahooFinanceClient.cs",
+    "tr": { "name": "Önceki kapanış", "plain": "Fiyatın bir önceki işlem gününü bitirdiği değer.", "technical": "\"Bugün\" yazan yüzdelerin tabanıdır. Pazartesi günü önceki kapanış cuma günününkidir." },
+    "en": { "name": "Previous close", "plain": "The price at the end of the previous trading day.", "technical": "It is the base of every percentage labelled \"Today\". On Monday the previous close is Friday's." }
+  },
+  {
+    "id": "price-delay", "type": "concept", "screens": ["market", "trading"], "code": "trading-service/Services/TradingRules.cs",
+    "tr": { "name": "Gecikmeli fiyat", "plain": "Fiyatlar canlı değildir; piyasadan dakikalar sonra gelir.", "technical": "Kaynak gecikmelidir ve Assay aldığı fiyatı en çok 5 dakika saklar. Sanal borsa emir kuralında gecikmeyi 15 dakika sayar." },
+    "en": { "name": "Delayed price", "plain": "Prices are not live; they arrive minutes after the market.", "technical": "The source is delayed and Assay keeps a price for up to 5 minutes. The virtual exchange counts the delay as 15 minutes in its order rule." }
+  },
+  {
+    "id": "change-today", "type": "figure", "screens": ["market", "trading"], "code": "web/src/components/market/rangeChange.js",
+    "tr": { "name": "Bugünkü değişim", "plain": "Fiyatın önceki kapanışa göre yüzde kaç değiştiği. Ne zaman aldığına bağlı değildir.", "technical": "(fiyat − önceki kapanış) ÷ önceki kapanış × 100. Bir hisse bugün yükselmiş olsa da senin alış maliyetinin altında olabilir." },
+    "en": { "name": "Change today", "plain": "How much the price has changed against the previous close, in percent. It does not depend on when you bought.", "technical": "(price − previous close) ÷ previous close × 100. A share can be up today and still be below your purchase cost." }
+  },
+  {
+    "id": "period-return", "type": "figure", "screens": ["market"], "code": "web/src/components/market/StockStats.jsx",
+    "tr": { "name": "Dönem getirisi (1 ay, 3 ay, 1 yıl)", "plain": "Fiyatın o sürenin başından bugüne yüzde kaç değiştiği.", "technical": "(fiyat − dönem başındaki kapanış) ÷ dönem başındaki kapanış × 100. Süre bugünden geriye sayılır: \"1 ay\" ayın birinden değil, bir ay öncesinden başlar. Temettü dahil değildir. Geçmişi yetmeyen yeni hissede yazılmaz." },
+    "en": { "name": "Returns (1 month, 3 months, 1 year)", "plain": "How much the price has changed since the start of that period, in percent.", "technical": "(price − close at the start) ÷ close at the start × 100. The period counts back from today: \"1 month\" starts one month ago, not on the first of the month. Dividends are not included. It is not shown for new shares with too little history." }
+  },
+  {
+    "id": "day-range", "type": "figure", "screens": ["market"], "code": "web/src/components/market/StockStats.jsx",
+    "tr": { "name": "Gün aralığı", "plain": "Fiyatın bugün gördüğü en düşük ve en yüksek değer.", "technical": "\"Günün ortalarında\" gibi notlar, şimdiki fiyatın bu iki değer arasındaki yerini söyler: alttaki üçte bir, orta ya da üstteki üçte bir." },
+    "en": { "name": "Day range", "plain": "The lowest and highest price seen today.", "technical": "Notes such as \"mid-range\" say where the current price stands between the two: the lower third, the middle or the upper third." }
+  },
+  {
+    "id": "week-52", "type": "figure", "screens": ["market"], "code": "web/src/components/market/StockStats.jsx",
+    "tr": { "name": "52 hafta", "plain": "Fiyatın son bir yılda gördüğü en düşük ve en yüksek değer.", "technical": "\"Zirvenin %4 altında\" = (en yüksek − fiyat) ÷ en yüksek × 100. Fark binde beşten azsa \"zirvede\" yazar." },
+    "en": { "name": "52 weeks", "plain": "The lowest and highest price seen in the last year.", "technical": "\"%4 below the peak\" = (highest − price) ÷ highest × 100. If the gap is under half a percent, it is shown as at its peak." }
+  },
+  {
+    "id": "invested-year-ago", "type": "figure", "screens": ["market"], "code": "web/src/components/market/StockStats.jsx",
+    "tr": { "name": "1 yıl önce ₺10.000", "plain": "Bir yıl önce bu hisseye ₺10.000 koyulsaydı bugün kaç lira olurdu.", "technical": "10.000 × fiyat ÷ bir yıl önceki kapanış. Temettü, komisyon ve enflasyon dahil değildir. Geçmişi anlatır, geleceği göstermez." },
+    "en": { "name": "₺10,000 a year ago", "plain": "What ₺10,000 put into this share a year ago would be worth today.", "technical": "10,000 × price ÷ close one year ago. Dividends, commission and inflation are not included. It describes the past, not the future." }
+  },
+  {
+    "id": "max-drawdown", "type": "figure", "screens": ["market"], "code": "web/src/components/market/StockStats.jsx",
+    "tr": { "name": "En büyük düşüş", "plain": "Son bir yılda fiyatın bir zirveden sonra en fazla ne kadar düştüğü.", "technical": "Her gün için o güne kadarki en yüksek kapanışa olan uzaklık hesaplanır; en büyüğü yazılır. Günlük kapanışlar kullanılır, gün içi dipler sayılmaz." },
+    "en": { "name": "Largest drop", "plain": "The most the price fell after a peak in the last year.", "technical": "For each day, the distance from the highest close so far is calculated and the largest one is shown. Daily closes are used; lows within the day are not counted." }
+  },
+  {
+    "id": "daily-volatility", "type": "figure", "screens": ["market"], "code": "web/src/components/market/StockStats.jsx",
+    "tr": { "name": "Günlük oynaklık", "plain": "Fiyatın tipik bir günde yukarı ya da aşağı ne kadar oynadığı.", "technical": "Son bir yılın günlük yüzde değişimlerinin standart sapmasıdır. Büyük sayı, fiyatın daha sert hareket ettiğini söyler; yön söylemez." },
+    "en": { "name": "Daily swing", "plain": "How much the price moves up or down on a typical day.", "technical": "The standard deviation of the daily percentage changes over the last year. A larger number means sharper moves; it does not tell the direction." }
+  },
+  {
+    "id": "turnover", "type": "figure", "screens": ["market"], "code": "web/src/components/market/StockStats.jsx",
+    "tr": { "name": "İşlem hacmi", "plain": "Bugün el değiştiren hisselerin toplam tutarı.", "technical": "İşlem gören adet × son fiyat; bu yüzden yaklaşıktır. \"Normalin 0,5 katı\", bugünkü tutarın son bir yılın günlük ortalamasının yarısı olduğunu söyler. Tablodaki Hacim sütunu tutar değil, adettir." },
+    "en": { "name": "Turnover", "plain": "The total value of the shares traded today.", "technical": "Number of shares traded × last price, so it is approximate. \"0.5× the usual\" means today's value is half of the daily average of the last year. The Volume column in the table is a number of shares, not a value." }
+  },
+  {
+    "id": "market-summary", "type": "section", "screens": ["market"], "code": "web/src/lib/marketPulse.js",
+    "tr": { "name": "Bugün borsa (piyasa özeti)", "plain": "Seçili listedeki hisselerin bugün genel olarak yükselip yükselmediğini söyler. Altındaki çizgi yükselen, değişmeyen ve düşen hisselerin payını gösterir.", "technical": "Hisselerin günlük yüzdelerinin düz ortalamasıdır; her hisse eşit sayılır. Ortalama %1'i geçerse \"güçlü yükselişte\", %0,05 ile %1 arasındaysa \"hafif yükselişte\" yazar; düşüşte de aynı sınırlar geçerlidir. Endeks ağırlıklı olduğu için ondan farklı çıkabilir." },
+    "en": { "name": "The market today (summary)", "plain": "Says whether the shares in the selected list are generally up today. The line below shows how many rose, stayed unchanged or fell.", "technical": "It is the plain average of the shares' daily percentages; every share counts equally. Above 1% it says \"rallying\", between 0.05% and 1% \"slightly up\"; the same limits apply to falls. It can differ from the index, which is weighted." }
+  },
+  {
+    "id": "highlights", "type": "section", "screens": ["market"], "code": "web/src/components/market/highlightLists.js",
+    "tr": { "name": "Öne çıkan hisseler", "plain": "Seçili listede bugün en çok yükselen, en çok düşen ve en çok işlem gören beşer hisse.", "technical": "İlk iki liste bugünkü yüzdeye, üçüncüsü işlem tutarına göre sıralanır. Çubuk, listedeki birinciye göre uzunluktur. Bir öneri listesi değildir." },
+    "en": { "name": "Featured stocks", "plain": "The five shares that rose most, fell most and traded most today in the selected list.", "technical": "The first two lists are sorted by today's percentage, the third by traded value. The bar length is relative to the first in the list. It is not a list of recommendations." }
+  },
+  {
+    "id": "heat-map", "type": "section", "screens": ["market"], "code": "web/src/components/market/HeatMap.jsx",
+    "tr": { "name": "Harita (ısı haritası)", "plain": "Her hisse bir kutudur. Rengi bugün yükseldiğini ya da düştüğünü, koyuluğu ne kadar değiştiğini gösterir.", "technical": "Renk %5 değişimde en koyu hâline gelir; daha büyük değişim aynı renkte kalır. Kutuların boyu eşittir ve şirketin büyüklüğünü göstermez." },
+    "en": { "name": "Map (heat map)", "plain": "Each share is a box. Its colour shows whether it rose or fell today; the strength shows by how much.", "technical": "The colour is strongest at a 5% change; larger changes keep the same colour. All boxes are the same size and do not show company size." }
+  },
+  {
+    "id": "risk-view", "type": "section", "screens": ["market"], "code": "market-service/Services/RiskReturnService.cs",
+    "tr": { "name": "Risk görünümü", "plain": "BIST 30 hisselerinin son bir yılda ne kadar kazandırdığını ve bunu ne kadar inişli çıkışlı yaptığını birlikte gösterir.", "technical": "Yukarı çıktıkça 1 yıllık getiri, sağa gittikçe oynaklık artar. Oynaklık, günlük değişimlerin standart sapmasının yıllığa çevrilmiş hâlidir (× √252). Bir yılı dolmayan hisse gösterilmez. Geçmiş sonuç geleceği göstermez." },
+    "en": { "name": "Risk view", "plain": "Shows how much the BIST 30 shares gained in the last year together with how bumpy the way was.", "technical": "Higher means a larger 1-year return; further right means more volatility. Volatility is the standard deviation of daily changes turned into a yearly figure (× √252). Shares with less than a year of history are not shown. Past results do not show the future." }
+  },
+  {
+    "id": "one-year-return", "type": "figure", "screens": ["market"], "code": "market-service/Services/RiskReturnService.cs",
+    "tr": { "name": "1 yıllık getiri (Risk görünümü)", "plain": "Hissenin fiyatının son bir yılda yüzde kaç değiştiği.", "technical": "(son kapanış ÷ bir yıllık serinin ilk kapanışı − 1) × 100. Temettü ve enflasyon dahil değildir. Simülatördeki \"Yıllık getiri\" başka bir hesaptır: her ay yapılan alımların bekleme süresini de sayar." },
+    "en": { "name": "1-year return (Risk view)", "plain": "How much the share price changed in the last year, in percent.", "technical": "(last close ÷ first close of the one-year series − 1) × 100. Dividends and inflation are not included. The simulator's yearly return is a different calculation: it also counts how long each monthly purchase was held." }
+  },
+  {
+    "id": "usd-try", "type": "figure", "screens": ["market", "overview"], "code": "market-service/Services/MarketOverviewService.cs",
+    "tr": { "name": "USD/TRY (döviz kuru)", "plain": "1 doların kaç lira ettiği. Euro ve sterlin için de aynı biçimde yazılır.", "technical": "Kur Frankfurter kaynağından gelir ve günlük bir referans kurdur. Bankanın alış ve satış kuru farklıdır. Yüzde, bir önceki iş gününün kuruna göredir." },
+    "en": { "name": "USD/TRY (exchange rate)", "plain": "How many liras one dollar is worth. The euro and the pound are written the same way.", "technical": "The rate comes from the Frankfurter source and is a daily reference rate. A bank's buying and selling rates differ. The percentage is against the previous business day's rate." }
+  },
+  {
+    "id": "gram-gold", "type": "figure", "screens": ["market", "overview"], "code": "market-service/Services/MarketService.cs",
+    "tr": { "name": "Gram altın", "plain": "1 gram 24 ayar altının lira karşılığı.", "technical": "Ons fiyatı (dolar) ÷ 31,1 × dolar kuru. Günlük yüzde yalnız ons fiyatındaki değişimi gösterir; dolar kurunun o günkü değişimi dahil değildir. Kuyumcu fiyatı farklı olabilir." },
+    "en": { "name": "Gram gold", "plain": "The value of 1 gram of 24-carat gold in lira.", "technical": "Ounce price (dollars) ÷ 31.1 × dollar rate. The daily percentage shows only the change in the ounce price; that day's change in the dollar rate is not included. A jeweller's price can differ." }
+  },
+  {
+    "id": "gold-coins", "type": "section", "screens": ["market"], "code": "web/src/components/market/GoldFxPanel.jsx",
+    "tr": { "name": "Sarrafiye (çeyrek, yarım, tam, Cumhuriyet)", "plain": "Altın ürünlerinin içindeki altının yaklaşık lira değeri.", "technical": "Gram altın × ürünün ağırlığı × 0,916 (22 ayar). Çeyrek 1,75 g, yarım 3,5 g, tam 7 g, Cumhuriyet 7,216 g sayılır. İşçilik ve kuyumcu farkı dahil değildir." },
+    "en": { "name": "Gold coins (quarter, half, full, Republic)", "plain": "The approximate lira value of the gold inside each coin.", "technical": "Gram gold × weight × 0.916 (22 carat). A quarter counts as 1.75 g, a half 3.5 g, a full 7 g and a Republic coin 7.216 g. Workmanship and the jeweller's margin are not included." }
+  },
+  {
+    "id": "month-change", "type": "section", "screens": ["market"], "code": "web/src/components/market/GoldFxPanel.jsx",
+    "tr": { "name": "30 günlük değişim (altın ve döviz)", "plain": "Altın ve kurların son 30 günde yüzde kaç değiştiğini aynı grafikte gösterir.", "technical": "Her çizgi kendi ilk gününe göre yüzdedir ve sıfırdan başlar. Altın çizgisi ons fiyatını izler; dolar kurunun değişimi ona dahil değildir." },
+    "en": { "name": "30-day change (gold and currencies)", "plain": "Shows how much gold and the exchange rates changed in the last 30 days on one chart.", "technical": "Each line is a percentage of its own first day and starts at zero. The gold line follows the ounce price; the change in the dollar rate is not included in it." }
+  },
+  {
+    "id": "world-indices", "type": "section", "screens": ["market"], "code": "web/src/components/market/WorldPanel.jsx",
+    "tr": { "name": "Dünya endeksleri", "plain": "Başka ülkelerin borsa endeksleri ve o borsaların Türkiye saatiyle açık olduğu saatler.", "technical": "Değerler kendi para birimindedir ve lirayla karşılaştırılamaz. Yüzde, o borsanın kendi önceki kapanışına göredir. Dikey çizgi şu anki saati gösterir." },
+    "en": { "name": "World indices", "plain": "Stock indices of other countries and the hours those exchanges are open, in Türkiye time.", "technical": "Values are in their own currency and cannot be compared with lira. The percentage is against that exchange's own previous close. The vertical line shows the current time." }
+  },
+  {
+    "id": "compare", "type": "section", "screens": ["market"], "code": "web/src/components/market/ComparePanel.jsx",
+    "tr": { "name": "Karşılaştır", "plain": "İki ile dört varlığı, aynı gün aynı tutar koyulmuş gibi yan yana gösterir.", "technical": "Her varlığın fiyatı ortak ilk güne göre orantılanır. Temettü dahil değildir. Lira ve dolar varlıkları birlikteyse kur değişimi hesaba girmez; bu yüzden para yerine \"birim\" yazar." },
+    "en": { "name": "Compare", "plain": "Shows two to four assets side by side, as if the same amount had been put into each on the same day.", "technical": "Each price is scaled to the common first day. Dividends are not included. If lira and dollar assets are mixed, the exchange-rate change is not counted, so it says \"units\" instead of money." }
+  },
+  {
+    "id": "relative-to", "type": "section", "screens": ["market"], "code": "web/src/components/market/RelativeSection.jsx",
+    "tr": { "name": "Neye göre?", "plain": "BIST 100'ün son 5 yılını lira, dolar ve gram altın ile ayrı ayrı ölçer. Lirayla yükselen endeks, dolarla ya da altınla düşmüş olabilir.", "technical": "Endeks o günün dolar kuruna ya da gram altın fiyatına bölünür. Üç çizgi de aynı günde 100 ile başlar. Haftalık kapanışlar kullanılır." },
+    "en": { "name": "Relative to what?", "plain": "Measures the last 5 years of the BIST 100 in lira, dollars and gram gold. An index that rose in lira may have fallen in dollars or gold.", "technical": "The index is divided by that day's dollar rate or gram gold price. All three lines start at 100 on the same day. Weekly closes are used." }
+  },
+  {
+    "id": "virtual-exchange", "type": "section", "screens": ["trading"], "code": "web/src/pages/Trading.jsx",
+    "tr": { "name": "Sanal borsa", "plain": "Sanal parayla hisse alıp satma ekranı. Gerçek para kullanılmaz ve gerçek portföyün değişmez.", "technical": "Fiyatlar gerçektir, para ve emirler sanaldır. Yalnız BIST hisseleri alınıp satılır." },
+    "en": { "name": "Virtual exchange", "plain": "A screen for buying and selling shares with virtual money. No real money is used and your real portfolio does not change.", "technical": "Prices are real; the money and the orders are virtual. Only BIST shares can be traded." }
+  },
+  {
+    "id": "account-value", "type": "figure", "screens": ["trading"], "code": "web/src/pages/Trading.jsx",
+    "tr": { "name": "Hesap değeri", "plain": "Sanal hesabındaki her şeyin toplamı.", "technical": "Kullanılabilir + Emirler için ayrılan + Hisseler. Dolar bakiyesi dahil değildir. Bir hissenin fiyatı alınamazsa toplam yazılmaz." },
+    "en": { "name": "Account value", "plain": "The total of everything in your virtual account.", "technical": "Available + Held for orders + Shares. The dollar balance is not included. If a share's price cannot be read, the total is not shown." }
+  },
+  {
+    "id": "starting-money", "type": "figure", "screens": ["trading"], "code": "payment-service/Controllers/WalletController.cs",
+    "tr": { "name": "Başlangıç", "plain": "Sanal hesabına koyduğun toplam lira.", "technical": "Lira yüklemeleri − dolar almak için harcanan lira + dolar bozdurunca gelen lira. Yanındaki kâr/zarar = hesap değeri − başlangıç; yüzdesi başlangıca bölünür." },
+    "en": { "name": "Starting money", "plain": "The total lira you have put into your virtual account.", "technical": "Lira deposits − lira spent on dollars + lira received for dollars. The profit/loss next to it = account value − starting money; its percentage is divided by the starting money." }
+  },
+  {
+    "id": "available-cash", "type": "figure", "screens": ["trading"], "code": "payment-service/Controllers/WalletController.cs",
+    "tr": { "name": "Kullanılabilir", "plain": "Yeni bir emir için hemen kullanabileceğin sanal lira.", "technical": "Cüzdandaki liradan, bekleyen alış emirleri için ayrılan para çıkarılmış hâlidir." },
+    "en": { "name": "Available", "plain": "The virtual lira you can use for a new order right now.", "technical": "The lira in your wallet after taking out the money held for waiting buy orders." }
+  },
+  {
+    "id": "held-for-orders", "type": "figure", "screens": ["trading"], "code": "trading-service/Services/TradingRules.cs",
+    "tr": { "name": "Emirler için ayrılan", "plain": "Bekleyen alış emirlerin için kenara konan para. Hâlâ senindir.", "technical": "Her emir için: fiyat × adet × 1,10 + %0,2 komisyon. %10 fazlası, fiyat bekleme sırasında yükselirse yetsin diye ayrılır. Emir gerçekleşince artan para, iptal olunca paranın tamamı geri döner. Satış emri para değil, hisse ayırır." },
+    "en": { "name": "Held for orders", "plain": "Money set aside for your waiting buy orders. It is still yours.", "technical": "For each order: price × quantity × 1.10 + 0.2% commission. The extra 10% covers a price rise while the order waits. The unused part returns when the order fills, and all of it returns if the order is cancelled. A sell order holds shares, not money." }
+  },
+  {
+    "id": "shares-value", "type": "figure", "screens": ["trading"], "code": "web/src/pages/Trading.jsx",
+    "tr": { "name": "Hisseler", "plain": "Elindeki sanal hisselerin şimdiki toplam değeri.", "technical": "Her hisse için fiyat × adet, sonra hepsinin toplamı." },
+    "en": { "name": "Shares", "plain": "The current total value of the virtual shares you hold.", "technical": "Price × quantity for each share, then the sum of all." }
+  },
+  {
+    "id": "account-change-today", "type": "figure", "screens": ["trading"], "code": "web/src/pages/Trading.jsx",
+    "tr": { "name": "Bugün (hesap özeti)", "plain": "Elindeki hisselerin değerinin bugün kaç lira değiştiği.", "technical": "Her hisse için (fiyat − önceki kapanış) × adet, sonra hepsinin toplamı. Hisseyi bugün aldıysan bile önceki kapanışa göre hesaplanır." },
+    "en": { "name": "Today (account summary)", "plain": "How many liras the value of your shares changed today.", "technical": "(price − previous close) × quantity for each share, then the sum of all. It is measured from the previous close even if you bought the share today." }
+  },
+  {
+    "id": "open-profit", "type": "figure", "screens": ["trading"], "code": "web/src/pages/Trading.jsx",
+    "tr": { "name": "Açık kâr/zarar", "plain": "Henüz satmadığın hisselerde şu ana kadar oluşan kâr ya da zarar.", "technical": "Her hisse için (fiyat − ortalama maliyet) × adet, sonra hepsinin toplamı. Fiyat değiştikçe değişir; satınca kesinleşir. Satış komisyonu dahil değildir. \"Bugün\" ile farkı tabanıdır: bu, senin maliyetine bakar; \"Bugün\" önceki kapanışa bakar." },
+    "en": { "name": "Open profit/loss", "plain": "The profit or loss so far on shares you have not sold yet.", "technical": "(price − average cost) × quantity for each share, then the sum of all. It moves with the price and becomes final when you sell. The selling commission is not included. It differs from \"Today\" in its base: this one uses your cost, \"Today\" uses the previous close." }
+  },
+  {
+    "id": "realized-profit", "type": "figure", "screens": ["trading"], "code": "trading-service/Services/OrderService.cs",
+    "tr": { "name": "Gerçekleşen kâr/zarar", "plain": "Sattığın hisselerden kesinleşen kâr ya da zarar. Fiyat değişse de artık değişmez.", "technical": "Satış tutarı − satış komisyonu − ortalama maliyet × satılan adet. Hiç satış yapmadıysan sıfırdır." },
+    "en": { "name": "Realised profit/loss", "plain": "The final profit or loss from shares you have sold. It no longer changes with the price.", "technical": "Sale amount − selling commission − average cost × quantity sold. It is zero if you have not sold anything." }
+  },
+  {
+    "id": "commission", "type": "figure", "screens": ["trading"], "code": "trading-service/Services/TradingRules.cs",
+    "tr": { "name": "Komisyon", "plain": "Her alış ve satışta kesilen işlem ücreti.", "technical": "İşlem tutarının %0,2'si. \"Ödenen komisyon\" gerçekleşen bütün emirlerin toplamıdır. İptal edilen emirden komisyon alınmaz." },
+    "en": { "name": "Commission", "plain": "The fee taken on every purchase and sale.", "technical": "0.2% of the trade amount. \"Commission paid\" is the total for all filled orders. A cancelled order has no commission." }
+  },
+  {
+    "id": "average-cost", "type": "figure", "screens": ["trading"], "code": "trading-service/Services/OrderService.cs",
+    "tr": { "name": "Maliyet", "plain": "Bir hisse için ortalama kaç lira ödediğin.", "technical": "Alışların komisyon dahil toplam tutarı ÷ adet. Yeni alış ortalamayı değiştirir, satış değiştirmez. Komisyon dahil olduğu için aldığın fiyattan biraz yüksektir." },
+    "en": { "name": "Cost", "plain": "How many liras you paid per share on average.", "technical": "Total of purchases including commission ÷ quantity. A new purchase changes the average; a sale does not. It is slightly above the price you bought at because commission is included." }
+  },
+  {
+    "id": "portfolio-share", "type": "figure", "screens": ["trading", "overview"], "code": "web/src/components/trading/PositionList.jsx",
+    "tr": { "name": "Portföy payı", "plain": "Bir varlığın, elindeki varlıkların toplam değeri içindeki oranı. Şirketteki ortaklık payın değildir.", "technical": "Varlığın değeri ÷ toplam değer × 100. Sanal borsada toplam yalnız sanal hisselerdir, nakit dahil değildir. Kâr ya da zarar göstermez." },
+    "en": { "name": "Portfolio share", "plain": "How large one asset is within the total value of what you hold. It is not your ownership share in the company.", "technical": "Value of the asset ÷ total value × 100. On the virtual exchange the total is only the virtual shares, without cash. It does not show profit or loss." }
+  },
+  {
+    "id": "position-value", "type": "figure", "screens": ["trading"], "code": "web/src/components/trading/PositionList.jsx",
+    "tr": { "name": "Değer ve kâr/zarar (hisse satırı)", "plain": "Üstte o hisseden elindekilerin şimdiki değeri, altında alıştan bugüne kâr ya da zararın yazar.", "technical": "Değer = fiyat × adet. Kâr/zarar = değer − ortalama maliyet × adet. Parantezdeki yüzde, fiyatın ortalama maliyete göre farkıdır." },
+    "en": { "name": "Value and profit/loss (share row)", "plain": "The top line is the current value of what you hold in that share; below it is your profit or loss since buying.", "technical": "Value = price × quantity. Profit/loss = value − average cost × quantity. The percentage in brackets is the price against the average cost." }
+  },
+  {
+    "id": "order-fill", "type": "concept", "screens": ["trading"], "code": "trading-service/Services/TradingRules.cs",
+    "tr": { "name": "Bekleyen emir", "plain": "Verdiğin ama henüz gerçekleşmemiş alış ya da satış isteği. Verdiğin andaki fiyatla değil, sonraki fiyatla gerçekleşir.", "technical": "Fiyat gecikmeli geldiği için emir en az 15 dakika bekler. Borsa kapalıysa sonraki seansı bekler; resmî tatiller hesaba katılmaz. Fiyat, alış için ayrılan parayı aşarsa emir iptal olur ve para geri döner." },
+    "en": { "name": "Waiting order", "plain": "A purchase or sale you asked for that has not happened yet. It fills at a later price, not at the price of the moment you placed it.", "technical": "Because prices are delayed, the order waits at least 15 minutes. If the exchange is closed it waits for the next session; public holidays are not taken into account. If the price goes above the money held for a purchase, the order is cancelled and the money returns." }
+  },
+  {
+    "id": "max-quantity", "type": "figure", "screens": ["trading"], "code": "web/src/lib/orderEstimate.js",
+    "tr": { "name": "En çok alabileceğin adet", "plain": "Kullanılabilir paranla en fazla kaç hisse alabileceğin.", "technical": "%10 fazlası ve komisyon ayrılacağı için, parayı fiyata bölünce çıkan sayıdan daha azdır." },
+    "en": { "name": "Most you can buy", "plain": "The largest number of shares your available money can buy.", "technical": "It is lower than your money divided by the price, because an extra 10% and the commission are held." }
+  }
+]

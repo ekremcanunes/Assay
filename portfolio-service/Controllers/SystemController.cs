@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
+using portfolio_service.Ask;
 using portfolio_service.Data;
 
 namespace portfolio_service.Controllers;
@@ -10,7 +12,7 @@ namespace portfolio_service.Controllers;
 // Değerler gerçek: ortam/bölge/sürüm env'den, DB süresi her istekte ölçülür. Host adı dışarı verilmez.
 [ApiController]
 [Route("api/system")]
-public class SystemController(AppDbContext db, IConfiguration configuration, ILogger<SystemController> logger) : ControllerBase
+public class SystemController(AppDbContext db, IConfiguration configuration, IOptions<AskOptions> askOptions, ILogger<SystemController> logger) : ControllerBase
 {
     [HttpGet("status")]
     public async Task<ActionResult<SystemStatusResponse>> Status(CancellationToken ct)
@@ -38,7 +40,8 @@ public class SystemController(AppDbContext db, IConfiguration configuration, ILo
             DatabaseProvider: ProviderOf(db.Database.GetConnectionString()),
             DatabaseOk: dbOk,
             DatabaseMs: dbOk ? (int)sw.ElapsedMilliseconds : null,
-            VirtualMoney: configuration.GetValue("Features:VirtualMoney", false)));
+            VirtualMoney: configuration.GetValue("Features:VirtualMoney", false),
+            Ask: askOptions.Value.Enabled));
     }
 
     // Yalnız sağlayıcı adı: Neon host'ları "*.neon.tech" ile biter
@@ -58,4 +61,6 @@ public record SystemStatusResponse(
     bool DatabaseOk,
     int? DatabaseMs,
     // Cüzdan ve sanal borsa servisleri bu ortamda kurulu mu? Web menüyü buna göre gösterir.
-    bool VirtualMoney);
+    bool VirtualMoney,
+    // "Ekrana sor" açık mı (API anahtarı tanımlı mı)? Kapalıysa panel "Yakında" gösterir.
+    bool Ask);
