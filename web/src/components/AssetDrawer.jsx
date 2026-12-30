@@ -5,7 +5,7 @@ import { assetPath } from '@/lib/assetPath'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useAssetTransactions } from '@/hooks/queries'
 import PriceChart from './PriceChart'
-import { buyPath } from '@/lib/portfolioCategories'
+import { trackPath } from '@/lib/portfolioCategories'
 import { splitQuantities } from '@/lib/split'
 import { formatDate } from '@/lib/date'
 import { formatMoney, formatMoneyRange, formatPct, formatQuantity, formatSignedMoney, pctCls } from '@/lib/format'
@@ -209,10 +209,10 @@ export default function AssetDrawer({ holding, onClose, onSell }) {
     <Button
       size="lg"
       className="w-full"
-      onClick={() => navigate(buyPath({ type: holding.assetType, symbol: holding.symbol, market: holding.market, name: holding.name }))}
+      onClick={() => navigate(trackPath({ type: holding.assetType, symbol: holding.symbol, market: holding.market, name: holding.name }))}
     >
       <Plus className="h-4 w-4" aria-hidden="true" />
-      {t('assets.buy')}
+      {t('track.add')}
     </Button>
   ) : (
     <Button variant="outline" size="lg" className="w-full" onClick={() => onSell(holding)}>

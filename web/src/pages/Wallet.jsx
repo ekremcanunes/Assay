@@ -32,7 +32,7 @@ export default function Wallet() {
             { key: 'usd', label: t('wallet.dollar'), value: !wallet ? null : dollars === 0 ? 0 : usdRate ? dollars * usdRate : null, text: formatMoney(dollars, 'USD'), dot: 'bg-cat-fx' },
           ]}
         >
-          <Link to="/trading" className="inline-flex min-h-11 items-center text-ui font-semibold text-primary hover:underline">{t('wallet.goTrade')} →</Link>
+          <Link to="/portfolio" className="inline-flex min-h-11 items-center text-ui font-semibold text-primary hover:underline">{t('wallet.goPortfolio')} →</Link>
         </AccountSummary>
 
         <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start">

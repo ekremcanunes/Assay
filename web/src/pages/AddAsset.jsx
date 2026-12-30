@@ -155,7 +155,7 @@ export default function AddAsset() {
         // auto: fiyat sistemden doldu ve dokunulmadı; manual: kullanıcı yazdı/değiştirdi
         priceSource: priceSource === 'auto' ? 'Market' : 'Manual',
       })
-      navigate(`/assets/${slugOf(assetType)}`)
+      navigate(`/tracking/${slugOf(assetType)}`)
     } catch (err) {
       setError(apiErrorMessage(err, t))
     }
@@ -167,8 +167,8 @@ export default function AddAsset() {
     <Page
       title={t('assets.buyAsset')}
       meta={t('buy.meta')}
-      // Geri = geldiği sayfa (Piyasa, kategori…); doğrudan açıldıysa Portföy
-      back={{ label: t('common.back'), onClick: () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/assets')) }}
+      // Geri = geldiği sayfa (Piyasa, kategori…); doğrudan açıldıysa Varlık takibi
+      back={{ label: t('common.back'), onClick: () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/tracking')) }}
     >
       {/* lg+: sağdaki boş alan seçili varlığın özeti olur */}
       <div className="lg:grid lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] lg:items-start lg:gap-4">

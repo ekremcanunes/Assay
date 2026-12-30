@@ -12,13 +12,13 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 
 // Ekrana göre örnek sorular; listede olmayan ekranda genel sorular görünür.
 const QUESTIONS = {
-  '/overview': ['ask.q.netWorth', 'ask.q.share', 'ask.q.gramGold'],
-  '/assets': ['ask.q.avgCost', 'ask.q.compare', 'ask.q.netWorth'],
+  '/overview': ['ask.q.accountValue', 'ask.q.todayVsProfit', 'ask.q.gramGold'],
+  '/portfolio': ['ask.q.held', 'ask.q.todayVsProfit', 'ask.q.share'],
+  '/tracking': ['ask.q.avgCost', 'ask.q.compare', 'ask.q.netWorth'],
   '/market': ['ask.q.indices', 'ask.q.usHours', 'ask.q.week52'],
   '/wallet': ['ask.q.spread', 'ask.q.deposit'],
   '/watchlist': ['ask.q.sinceAdded', 'ask.q.alert'],
   '/simulator': ['ask.q.xirr', 'ask.q.lump'],
-  '/trading': ['ask.q.held', 'ask.q.todayVsProfit', 'ask.q.share'],
 }
 const GENERAL = ['ask.q.percent', 'ask.q.source']
 

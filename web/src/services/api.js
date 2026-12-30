@@ -24,7 +24,6 @@ export const assetApi = {
 }
 
 export const dashboardApi = {
-  get: () => api.get('/api/dashboard'),
   compare: () => api.get('/api/dashboard/compare'),
 }
 
@@ -66,7 +65,7 @@ export const walletApi = {
   acceptQuote: (id) => api.post(`/api/payments/fx/quotes/${id}/accept`),
 }
 
-// Sanal borsa (trading-service)
+// Portföy emirleri (trading-service)
 export const tradingApi = {
   positions: () => api.get('/api/trading/positions'),
   orders: () => api.get('/api/trading/orders'),

@@ -1,100 +1,50 @@
 import { useNavigate } from 'react-router-dom'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { useDashboard, useHoldings, useMarketOverview, useRecentTransactions } from '@/hooks/queries'
+import { isActiveOrder, useInstrumentNames, useMarketOverview, useOrders, usePositions } from '@/hooks/queries'
+import { useAccount } from '@/hooks/useAccount'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Page, GhostAction, PrimaryAction } from '@/components/Page'
+import { Page, PrimaryAction } from '@/components/Page'
 import { Section, SectionLink } from '@/components/Section'
 import { AreaSpark } from '@/components/AreaSpark'
+import AccountCard, { Figure } from '@/components/trading/AccountCard'
 import { catOf } from '@/lib/assetColors'
-import { summarizeCategories, CATEGORY_TYPES } from '@/lib/portfolioCategories'
-import { splitQuantities } from '@/lib/split'
-import { formatMoney, formatPct, formatQuantity, formatShare, formatSignedMoney, num, pctCls } from '@/lib/format'
+import { formatMoney, formatPct, formatShare, formatSignedMoney, num, pctCls } from '@/lib/format'
 import { formatDate } from '@/lib/date'
 import { headRowCls, tdCls, thCls } from '@/lib/tableStyles'
 import { cn } from '@/lib/utils'
 import { SymbolBadge } from '@/components/SymbolBadge'
-import { ArrowRight, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 
-const formatTry = (v) => formatMoney(v, 'TRY', 0)
+const TOP_POSITIONS = 5
+const RECENT_ORDERS = 5
 
-const CATEGORY_LABELS = { Stock: 'assets.stock', Currency: 'assets.currency', Gold: 'assets.gold' }
-const TOP_HOLDINGS = 5
-
-// Genel Bakış (A · Pano): 2×2 bilgi kartı (net varlık + dağılım, piyasa, en büyük varlıklar, son işlemler).
+// Genel bakış: sanal hesabın özeti, 2×2 bilgi kartı (hesap değeri + dağılım, piyasa, en büyük hisseler, son emirler).
 // Amaç: masaüstünde sayfa kaydırılmadan tek ekrana sığsın. lg altında tek sütun. Soru sorma AskPanel'dedir.
-// Hepsi mevcut uçlardan gelir. Günlük değişim ve toplam K/Z için dashboard API'sinde alan yok (sonraki adım).
+// Sayılar Portföy ile aynı hesaptan gelir (useAccount). Varlık takibi'nin sayıları buraya girmez.
 export default function Overview() {
   const { t } = useLanguage()
   const navigate = useNavigate()
-  const { data: dashboard, isLoading } = useDashboard()
-  const { data: holdings = [], isLoading: holdingsLoading } = useHoldings()
-
-  const total = dashboard?.totalValueInTry ?? 0
-  const count = dashboard?.assetCount ?? 0
-  // Kategoriler Portföy sayfasıyla aynı hesaptan: değer, pay, K/Z %
-  const cats = summarizeCategories(holdings, CATEGORY_TYPES)
-    .map((c) => ({ ...c, ...catOf(c.key), label: t(CATEGORY_LABELS[c.key]) }))
-    .sort((a, b) => b.value - a.value)
+  const account = useAccount()
 
   return (
     <Page
       title={t('overview.title')}
       meta={t('overview.meta')}
       actions={
-        <>
-          {/* Telefonda yok: alt çubuktaki Portföy aynı sayfayı açar, başlığa yer kalır */}
-          <GhostAction className="hidden sm:inline-flex" onClick={() => navigate('/assets')}>
-            {t('overview.allAssets')}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </GhostAction>
-          <PrimaryAction onClick={() => navigate('/assets/buy')}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {t('assets.buy')}
-          </PrimaryAction>
-        </>
+        <PrimaryAction onClick={() => navigate('/portfolio')}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          {t('trade.buy')}
+        </PrimaryAction>
       }
     >
-      {isLoading || holdingsLoading ? (
-        <div className="space-y-4">
-          <Skeleton className="h-44 w-full" />
-          <Skeleton className="h-72 w-full" />
-        </div>
-      ) : (
-        <div className="grid content-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          {/* Ana KPI: net varlık + dağılım (renk yalnızca ayırt eder) */}
-          <section className="rounded-xl border border-border bg-card p-4 shadow-card">
-            <div className="label text-muted-foreground">{t('overview.netWorth')}</div>
-            <div className="tabular my-1 text-title font-bold text-foreground">{formatTry(total)}</div>
-            <div className="tabular text-micro font-medium text-muted-foreground">
-              {count} {t('overview.assetCount')}
-            </div>
-
-            <div className="mt-5 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-secondary">
-              {cats.filter((c) => c.share > 0).map((c) => (
-                <div key={c.key} className={`h-full ${c.dot}`} style={{ width: `${c.share * 100}%` }} />
-              ))}
-            </div>
-            <div className="mt-3 grid grid-cols-3 gap-4">
-              {cats.map((c) => (
-                <div key={c.key} className="min-w-0">
-                  <div className="tabular flex items-center gap-1.5 text-micro text-muted-foreground">
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${c.dot}`} />
-                    <span className="truncate">{c.label} · {formatShare(c.share * 100)}</span>
-                  </div>
-                  <div className="tabular truncate text-body font-semibold text-foreground">{formatTry(c.value)}</div>
-                  {c.changePct != null && (
-                    <div className={`tabular text-micro font-semibold ${pctCls(c.changePct)}`}>{formatPct(c.changePct)}</div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <MarketCard />
-          <TopHoldings holdings={holdings} total={total} />
-          <RecentTransactions />
-        </div>
-      )}
+      <div className="grid content-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <AccountCard account={account}>
+          <dl><Figure label={t('trade.dayChange')} value={account.dayChange} /></dl>
+        </AccountCard>
+        <MarketCard />
+        <TopPositions />
+        <RecentOrders />
+      </div>
     </Page>
   )
 }
@@ -140,53 +90,58 @@ function MarketCard() {
   )
 }
 
-// En büyük varlıklar (değere göre ilk 5). K/Z alış para birimindedir (USD ile alınan USD gösterir).
-function TopHoldings({ holdings, total }) {
+// En büyük hisseler (değere göre ilk 5). Pay, Portföy'deki gibi hisselerin toplamına göredir; nakit dahil değildir.
+function TopPositions() {
   const { t } = useLanguage()
-  const top = [...holdings].sort((a, b) => (b.valueInTry ?? 0) - (a.valueInTry ?? 0)).slice(0, TOP_HOLDINGS)
+  const { data: positions = [], isLoading, isError } = usePositions()
+  const valueOf = (p) => (p.price == null ? null : p.price * p.quantity)
+  const total = positions.reduce((sum, p) => sum + (valueOf(p) ?? 0), 0)
+  const top = [...positions].sort((a, b) => (valueOf(b) ?? 0) - (valueOf(a) ?? 0)).slice(0, TOP_POSITIONS)
+  const names = useInstrumentNames('BIST', top.map((p) => p.symbol))
 
   return (
     <Section
-      title={t('overview.holdings')}
+      title={t('trade.stocks')}
       meta={t('overview.byValue')}
-      action={<SectionLink to="/assets">{t('overview.all')}</SectionLink>}
+      action={<SectionLink to="/portfolio">{t('overview.all')}</SectionLink>}
     >
-      {top.length === 0 ? (
-        <p className="px-4 pb-4 text-ui text-muted-foreground">{t('portfolio.empty')}</p>
+      {isLoading ? (
+        <div className="px-4 pb-4"><Skeleton className="h-40 w-full" /></div>
+      ) : top.length === 0 ? (
+        <p className="px-4 pb-4 text-ui text-muted-foreground">{t(isError ? 'trade.loadError' : 'trade.positionsEmpty')}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="tabular w-full text-ui">
             <thead>
               <tr className={cn(headRowCls, 'text-right')}>
-                <th className={cn(thCls, 'text-left')}>{t('overview.colAsset')}</th>
-                <th className={cn(thCls, 'hidden md:table-cell')}>{t('overview.colQty')}</th>
+                <th className={cn(thCls, 'text-left')}>{t('trade.colStock')}</th>
+                <th className={cn(thCls, 'hidden md:table-cell')}>{t('trade.quantity')}</th>
                 <th className={thCls}>{t('overview.colValue')}</th>
-                <th className={cn(thCls, 'hidden sm:table-cell')}>{t('overview.colShare')}</th>
+                <th className={cn(thCls, 'hidden sm:table-cell')}>{t('trade.share')}</th>
                 <th className={thCls}>{t('overview.colPl')}</th>
               </tr>
             </thead>
             <tbody className="text-right">
-              {top.map((h) => {
-                const pl = h.unrealizedProfitLoss
+              {top.map((p) => {
+                const value = valueOf(p)
+                const profit = value == null ? null : value - p.averageCost * p.quantity
                 return (
-                  <tr key={h.id} className="border-t border-border">
+                  <tr key={p.symbol} className="border-t border-border">
                     <td className={cn(tdCls, 'text-left')}>
                       <div className="flex items-center gap-2.5">
-                        <SymbolBadge symbol={h.symbol} assetType={h.assetType} size="sm" />
+                        <SymbolBadge symbol={p.symbol} size="sm" />
                         <div className="min-w-0">
-                          <div className="truncate font-semibold text-foreground">{h.symbol}</div>
-                          <div className="truncate text-micro text-foreground">{t(CATEGORY_LABELS[h.assetType] ?? 'assets.currency')}</div>
+                          <div className="truncate font-semibold text-foreground">{p.symbol}</div>
+                          {names[p.symbol] && <div className="max-w-28 truncate text-micro text-foreground sm:max-w-48">{names[p.symbol]}</div>}
                         </div>
                       </div>
                     </td>
-                    <td className={cn(tdCls, 'hidden text-foreground md:table-cell')}>{formatQuantity(h.quantity)}</td>
-                    <td className={cn(tdCls, 'font-semibold text-foreground')}>{h.priceAvailable ? formatTry(h.valueInTry) : '—'}</td>
+                    <td className={cn(tdCls, 'hidden text-foreground md:table-cell')}>{num(p.quantity, 0)}</td>
+                    <td className={cn(tdCls, 'font-semibold text-foreground')}>{formatMoney(value, 'TRY', 0)}</td>
                     <td className={cn(tdCls, 'hidden text-muted-foreground sm:table-cell')}>
-                      {total > 0 && h.priceAvailable ? formatShare((h.valueInTry / total) * 100) : '—'}
+                      {value == null || total === 0 ? '—' : formatShare((value / total) * 100)}
                     </td>
-                    <td className={cn(tdCls, 'font-semibold', pl > 0 ? 'text-up' : pl < 0 ? 'text-down' : 'text-muted-foreground')}>
-                      {formatSignedMoney(pl, h.currency)}
-                    </td>
+                    <td className={cn(tdCls, 'font-semibold', pctCls(profit))}>{formatSignedMoney(profit)}</td>
                   </tr>
                 )
               })}
@@ -198,44 +153,36 @@ function TopHoldings({ holdings, total }) {
   )
 }
 
-const TX_LABELS = { AssetBuy: 'overview.txBuy', AssetSell: 'overview.txSell', AssetSplit: 'overview.txSplit' }
-const splitText = (tx) => {
-  const { before, after } = splitQuantities(tx)
-  return `${formatQuantity(before)} → ${formatQuantity(after)}`
-}
-
-// Son işlemler: en yeni 5 alış/satış/bölünme
-function RecentTransactions() {
+// Son emirler: en yeni 5 emir. Gerçekleşende tutar, ötekilerde durum yazar.
+function RecentOrders() {
   const { t, lang } = useLanguage()
-  const { data: items = [], isLoading } = useRecentTransactions(5)
+  const { data: orders = [], isLoading, isError } = useOrders()
 
   return (
     <Section
-      title={t('overview.recent')}
-      action={<SectionLink to="/assets">{t('overview.all')}</SectionLink>}
+      title={t('overview.recentOrders')}
+      action={<SectionLink to="/portfolio">{t('overview.all')}</SectionLink>}
     >
       <div className="px-4 pb-2">
         {isLoading ? (
           <Skeleton className="mb-2 h-40 w-full" />
-        ) : items.length === 0 ? (
-          <p className="pb-2 text-ui text-muted-foreground">{t('overview.noTx')}</p>
+        ) : orders.length === 0 ? (
+          <p className="pb-2 text-ui text-muted-foreground">{t(isError ? 'trade.loadError' : 'overview.noOrders')}</p>
         ) : (
-          items.map((tx) => (
-            <div key={tx.id} className="flex min-h-[52px] items-center justify-between gap-3 border-b border-border py-2 last:border-b-0">
+          orders.slice(0, RECENT_ORDERS).map((o) => (
+            <div key={o.id} className="flex min-h-[52px] items-center justify-between gap-3 border-b border-border py-2 last:border-b-0">
               <div className="min-w-0">
                 <div className="truncate text-ui font-semibold text-foreground">
-                  {t(TX_LABELS[tx.type]).replace('{symbol}', tx.symbol ?? '')}
+                  {o.symbol} <span className="tabular font-normal">{t(o.side === 'Buy' ? 'trade.buyN' : 'trade.sellN').replace('{n}', num(o.quantity, 0))}</span>
                 </div>
                 <div className="tabular truncate text-micro text-muted-foreground">
-                  {formatDate(tx.date, lang, 'short')}
-                  {tx.quantity != null && tx.unitPrice != null && ` · ${formatQuantity(tx.quantity)} × ${formatMoney(tx.unitPrice, tx.currency)}`}
-                  {tx.type === 'AssetSplit' && ` · ${splitText(tx)}`}
+                  {formatDate(o.completedAt ?? o.createdAt, lang, 'short')}
+                  {o.status === 'Filled' && ` · ${formatMoney(o.price)}`}
                 </div>
               </div>
-              {/* Bölünmede para hareketi yok, tutar yazılmaz */}
-              {tx.type !== 'AssetSplit' && (
-                <div className="tabular shrink-0 text-ui font-semibold text-foreground">{formatMoney(tx.amount, tx.currency)}</div>
-              )}
+              <div className={cn('tabular shrink-0 text-ui font-semibold', o.status === 'Filled' ? 'text-foreground' : 'text-muted-foreground')}>
+                {o.status === 'Filled' ? formatMoney(o.price * o.quantity) : t(isActiveOrder(o) ? 'trade.tabActive' : `trade.status.${o.status}`)}
+              </div>
             </div>
           ))
         )}

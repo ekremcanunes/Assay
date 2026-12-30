@@ -10,8 +10,8 @@ import { Banknote, Coins, TrendingUp } from 'lucide-react'
 
 const ICONS = { Stock: TrendingUp, Gold: Coins, Currency: Banknote }
 
-// Portföy kategori kartı: ad + adet + pay, değer + K/Z, kategorinin temsilci fiyat serisi, pay çubuğu.
-// Dokununca /assets/<kategori> detayına büyür (view-transition adları StoryHero ile aynı).
+// Varlık takibi kategori kartı: ad + adet + pay, değer + K/Z, kategorinin temsilci fiyat serisi, pay çubuğu.
+// Dokununca /tracking/<kategori> detayına büyür (view-transition adları StoryHero ile aynı).
 export function CategoryCard({ summary, onOpen, className }) {
   const { t } = useLanguage()
   const type = summary.key

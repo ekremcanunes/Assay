@@ -1,7 +1,7 @@
 import { useHoldings } from '@/hooks/queries'
 import { summarizeCategories, CATEGORY_TYPES } from '@/lib/portfolioCategories'
 
-// Portföy şeridi + kartlar için tek kaynak (iki sayfa da kullanır)
+// Varlık takibi şeridi + kartlar için tek kaynak (iki sayfa da kullanır)
 export function usePortfolioSummary() {
   const { data: holdings = [], isLoading, error } = useHoldings()
   const categories = summarizeCategories(holdings, CATEGORY_TYPES)

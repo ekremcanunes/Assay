@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom'
-import { ArrowLeftRight, CreditCard, LayoutDashboard, CandlestickChart, Wallet, Menu, PiggyBank, Settings, Star, X } from 'lucide-react'
+import { ChartPie, LayoutDashboard, CandlestickChart, NotebookPen, Wallet, Menu, PiggyBank, Settings, Star, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { APP_NAME } from '@/lib/app'
 import { useAuth } from '@/contexts/AuthContext'
@@ -9,7 +9,6 @@ import { AssayMark } from '@/components/AssayMark'
 import { StatusBar } from '@/components/StatusBar'
 import AskPanel from '@/components/AskPanel'
 import { AskContext } from '@/contexts/AskContext'
-import { useSystemStatus } from '@/hooks/queries'
 
 // Canlı sistem tarih/saati (durum şeridi)
 function useClock() {
@@ -106,21 +105,18 @@ export default function Layout() {
 
   const generalNav = [
     { to: '/overview', label: t('nav.overview'), short: t('nav.overviewShort'), icon: LayoutDashboard },
-    { to: '/assets', label: t('nav.assets'), short: t('nav.assetsShort'), icon: Wallet },
+    { to: '/portfolio', label: t('nav.portfolio'), short: t('nav.portfolio'), icon: ChartPie },
   ]
   const marketNav = [
     { to: '/market', label: t('nav.market'), short: t('nav.marketShort'), icon: CandlestickChart },
   ]
-  // Alt çubuk 4 sekmede kalır (MB-03): izleme listesi ve simülatör masaüstünde kenar çubuğunda, mobilde Menü'de.
+  // Alt çubuk 4 sekmede kalır (MB-03): aşağıdakiler masaüstünde kenar çubuğunda, mobilde Menü'de.
+  const walletItem = { to: '/wallet', label: t('nav.wallet'), icon: Wallet }
   const watchItem = { to: '/watchlist', label: t('nav.watchlist'), icon: Star }
-  // Sanal para servisleri her ortamda kurulu değil (PAYMENT-MODULE.md "Sınırlar")
-  const { data: system } = useSystemStatus()
-  const virtualNav = system?.virtualMoney
-    ? [{ to: '/wallet', label: t('nav.wallet'), icon: CreditCard }, { to: '/trading', label: t('nav.trading'), icon: ArrowLeftRight }]
-    : []
   const simItem = { to: '/simulator', label: t('nav.simulator'), icon: PiggyBank }
+  const trackItem = { to: '/tracking', label: t('nav.tracking'), icon: NotebookPen }
   // Alt çubukta sekmesi olmayan sayfada "Menü" seçili görünür: kullanıcı nerede olduğunu bilir
-  const inMenu = ['/watchlist', '/simulator', '/wallet', '/trading', '/account'].some((p) => pathname.startsWith(p))
+  const inMenu = ['/wallet', '/watchlist', '/simulator', '/tracking', '/account'].some((p) => pathname.startsWith(p))
 
   // Hesap, tema ve dil Ayarlar sayfasında (/account). Kenar çubuğunda yalnız baş harfli tek satır:
   // e-posta burada yazılmaz, kırpılmaz; tamamı Ayarlar'da görünür.
@@ -157,6 +153,7 @@ export default function Layout() {
           {generalNav.map((item) => (
             <NavItem key={item.to} {...item} />
           ))}
+          <NavItem {...walletItem} />
 
           <div className={sectionCls}>{t('nav.sectionMarket')}</div>
           {marketNav.map((item) => (
@@ -165,10 +162,9 @@ export default function Layout() {
           <NavItem {...watchItem} />
           <NavItem {...simItem} />
 
-          {virtualNav.length > 0 && <div className={sectionCls}>{t('nav.sectionVirtual')}</div>}
-          {virtualNav.map((item) => (
-            <NavItem key={item.to} {...item} />
-          ))}
+          {/* Elle tutulan kayıt: sanal hesaptan ayrı durur */}
+          <div className={sectionCls}>{t('nav.sectionOwn')}</div>
+          <NavItem {...trackItem} />
         </nav>
 
         {/* Alt blok: Ayarlar (hesap, tema, dil) */}
@@ -221,11 +217,10 @@ export default function Layout() {
               </button>
             </div>
             <div className="flex flex-col gap-0.5" onClick={() => setMenuOpen(false)}>
+              <NavItem {...walletItem} className="h-11" />
               <NavItem {...watchItem} className="h-11" />
               <NavItem {...simItem} className="h-11" />
-              {virtualNav.map((item) => (
-                <NavItem key={item.to} {...item} className="h-11" />
-              ))}
+              <NavItem {...trackItem} className="h-11" />
               {settingsItem}
             </div>
           </div>

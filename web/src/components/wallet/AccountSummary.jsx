@@ -3,7 +3,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-// Hesap özeti: toplam, altında dağılım çubuğu ve lejant (BL-15, BL-17). Cüzdan ve Sanal borsa ortak kullanır.
+// Hesap özeti: toplam, altında dağılım çubuğu ve lejant (BL-15, BL-17). Cüzdan, Portföy ve Genel bakış ortak kullanır.
 // parts: [{ key, label, value (TL), text, dot, onClick }]; value null ise toplam ve çubuk yazılmaz.
 // onClick: etiket düğme olur. children: sağdaki ek rakamlar.
 export default function AccountSummary({ label, parts, loading, note, children }) {

@@ -145,7 +145,7 @@ function EditResult({ h, quantity, price, now, changed, money, t }) {
   const after = figures(quantity, price)
   const old = (key, write = money) => (changed && before[key] !== after[key] ? write(before[key]) : null)
   const signed = (v) => formatSignedMoney(v, h.currency)
-  // Hesap alış para birimindedir; dolarda etiket bunu söyler (Portföy'deki ana değer TL'dir)
+  // Hesap alış para birimindedir; dolarda etiket bunu söyler (Varlık takibi'ndeki ana değer TL'dir)
   const unit = h.currency === 'TRY' ? '' : ` (${h.currency})`
   return (
     <>

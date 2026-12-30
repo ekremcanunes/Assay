@@ -42,7 +42,7 @@ test.describe('girişsiz', () => {
 
 test.describe('panel', () => {
   test.use({ storageState: 'auth.json' })
-  for (const path of ['/overview', '/assets', '/assets/gold', '/assets/buy', '/analytics']) {
+  for (const path of ['/overview', '/portfolio', '/tracking', '/tracking/gold', '/tracking/buy']) {
     test(`audit ${path}`, ({ page }, info) => audit(page, info, path))
   }
 })

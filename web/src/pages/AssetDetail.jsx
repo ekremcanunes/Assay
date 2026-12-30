@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useAskSymbol } from '@/contexts/AskContext'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { useHoldings, useInstrument, usePriceHistory, useQuote } from '@/hooks/queries'
+import { useInstrument, usePositions, usePriceHistory, useQuote } from '@/hooks/queries'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Page, PrimaryAction } from '@/components/Page'
 import PageLoader from '@/components/PageLoader'
@@ -12,16 +12,18 @@ import PriceChart from '@/components/PriceChart'
 import WatchButton from '@/components/WatchButton'
 import MonthlyReturns from '@/components/market/MonthlyReturns'
 import { StockStats } from '@/components/market/StockStats'
-import { formatMoney, formatPct, formatQuantity, formatSignedMoney, pctCls } from '@/lib/format'
+import { formatMoney, formatPct, formatSignedMoney, num, pctCls } from '@/lib/format'
 import { DeltaChip } from '@/components/DeltaChip'
 import { Button } from '@/components/ui/button'
 import { rangeChange, rangeHint, rangeLabel } from '@/components/market/rangeChange'
 import { Tooltip } from '@/components/ui/tooltip'
-import { buyPath } from '@/lib/portfolioCategories'
+import { tradePath } from '@/lib/assetPath'
+import { trackPath } from '@/lib/portfolioCategories'
 import { cn } from '@/lib/utils'
 
 // Varlık sayfası (/market/:market/:symbol) — şimdilik hisse (BIST, US).
-// Yalnız elimizdeki veri: Yahoo quote + 1 yıllık seri + kullanıcının kendi pozisyonu (VR-01).
+// Yalnız elimizdeki veri: Yahoo quote + 1 yıllık seri + kullanıcının Portföy'deki pozisyonu (VR-01).
+// Portföy'de yalnız BIST hissesi alınır; ABD hissesinde düğme Varlık takibi'ne kayıt açar.
 const MARKETS = ['BIST', 'US']
 
 export default function AssetDetail() {
@@ -40,7 +42,7 @@ export default function AssetDetail() {
   // Sorgu anahtarı PriceChart'ınkiyle aynı, ek istek gitmez.
   const [range, setRange] = useState('1mo')
   const { data: rangeHistory } = usePriceHistory(market, supported ? symbol : null, 'Stock', range)
-  const { data: holdings = [] } = useHoldings()
+  const { data: positions = [] } = usePositions()
 
   if (supported && (quote.isLoading || instrument.isLoading)) return <PageLoader />
   if (!supported || (!quote.data && !instrument.data)) return <NotFound t={t} />
@@ -51,8 +53,12 @@ export default function AssetDetail() {
   const price = q ? (q.nativeCurrency === 'USD' ? q.priceInUsd : q.priceInTry) : null
   const rc = rangeChange(range, price, q?.previousClose, rangeHistory?.previousClose)
   const exchange = info?.exchange || q?.exchange || market
-  const holding = holdings.find((h) => h.assetType === 'Stock' && h.market === market && h.symbol === symbol)
-  const buy = () => navigate(buyPath({ type: 'Stock', symbol, market, name: info?.name }))
+  const tradable = market === 'BIST'
+  const position = tradable ? positions.find((p) => p.symbol === symbol) : null
+  const value = position?.price == null ? null : position.price * position.quantity
+  const profit = value == null ? null : value - position.averageCost * position.quantity
+  const buy = () => navigate(tradable ? tradePath(symbol) : trackPath({ type: 'Stock', symbol, market, name: info?.name }))
+  const buyLabel = t(tradable ? 'trade.buy' : 'track.add')
 
   return (
     <Page
@@ -66,7 +72,7 @@ export default function AssetDetail() {
             <Tag>{exchange}</Tag>
             <Tag>{currency}</Tag>
             <Tag>{t('assets.stock')}</Tag>
-            {holding && (
+            {position && (
               <Tag>
                 <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
                 {t('asset.inPortfolio')}
@@ -80,7 +86,7 @@ export default function AssetDetail() {
         <div className="flex items-center gap-2">
           <WatchButton assetType="Stock" market={market} symbol={symbol} />
           <AlertButton instrument={{ assetType: 'Stock', market, symbol }} />
-          <PrimaryAction onClick={buy}><Plus className="h-4 w-4" />{t('assets.buy')}</PrimaryAction>
+          <PrimaryAction onClick={buy}><Plus className="h-4 w-4" />{buyLabel}</PrimaryAction>
         </div>
       )}
     >
@@ -88,13 +94,13 @@ export default function AssetDetail() {
       <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 flex gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
         <WatchButton assetType="Stock" market={market} symbol={symbol} iconOnly />
         <AlertButton instrument={{ assetType: 'Stock', market, symbol }} iconOnly />
-        <Button size="lg" className="min-w-0 flex-1" onClick={buy}>
+        <Button size="lg" className="min-w-0 flex-1 px-3" onClick={buy}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          {t('assets.buy')}
+          {buyLabel}
         </Button>
       </div>
       {/* Sağ sütun yalnız pozisyon kartı için; pozisyon yoksa grafik tam genişlik */}
-      <div className={cn('grid gap-4 pb-24 md:pb-0', holding && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
+      <div className={cn('grid gap-4 pb-24 md:pb-0', position && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
         <div className="min-w-0 space-y-4">
           <section className="rounded-xl border border-border bg-card p-4 shadow-card">
             {price != null ? (
@@ -131,22 +137,22 @@ export default function AssetDetail() {
           <MonthlyReturns market={market} symbol={symbol} assetType="Stock" />
         </div>
 
-        {holding && (
+        {position && (
           <aside className="min-w-0 space-y-4">
             <section className="rounded-xl border border-border bg-card p-4 shadow-card">
               <div className="label text-muted-foreground">{t('asset.inPortfolio')}</div>
               <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
-                <Stat label={t('assets.quantity')} value={formatQuantity(holding.quantity)} />
-                <Stat label={t('assets.avgCost')} value={formatMoney(holding.avgCostBasis, holding.currency)} />
-                <Stat label={t('assets.currentValue')} value={formatMoney(holding.priceAvailable ? holding.valueInTry : null)} sub={holding.priceAvailable && holding.currency === 'USD' && holding.priceInUsd != null ? formatMoney(holding.quantity * holding.priceInUsd, 'USD') : null} />
+                <Stat label={t('assets.quantity')} value={num(position.quantity, 0)} />
+                <Stat label={t('assets.avgCost')} value={formatMoney(position.averageCost)} />
+                <Stat label={t('assets.currentValue')} value={formatMoney(value)} />
                 <Stat
                   label={t('assets.profitLoss')}
-                  value={formatSignedMoney(holding.unrealizedProfitLoss, holding.currency)}
-                  sub={holding.unrealizedProfitLossPercent != null ? formatPct(holding.unrealizedProfitLossPercent) : null}
-                  tone={pctCls(holding.unrealizedProfitLoss)}
+                  value={formatSignedMoney(profit)}
+                  sub={profit == null ? null : formatPct((position.price / position.averageCost - 1) * 100)}
+                  tone={pctCls(profit)}
                 />
               </div>
-              <Link to="/assets" className="mt-4 inline-flex min-h-11 items-center text-ui font-semibold text-primary hover:underline">
+              <Link to="/portfolio" className="mt-4 inline-flex min-h-11 items-center text-ui font-semibold text-primary hover:underline">
                 {t('asset.openPortfolio')} →
               </Link>
             </section>

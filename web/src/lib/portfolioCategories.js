@@ -1,4 +1,4 @@
-// Portföy kategori özeti — saf hesap (DOM yok).
+// Varlık takibi kategori özeti — saf hesap (DOM yok).
 // K/Z %: her varlığın TL maliyeti değer ve yüzdeden geri türetilir,
 // kategori yüzdesi = (Σdeğer − Σmaliyet) / Σmaliyet. Yüzdesi olmayan varlık
 // yüzdeye katılmaz ama değere katılır.
@@ -25,21 +25,21 @@ export function summarizeCategories(holdings, keys) {
   })
 }
 
-// Kategori ↔ URL parçası (/assets/gold)
+// Kategori ↔ URL parçası (/tracking/gold)
 export const CATEGORY_TYPES = ['Stock', 'Currency', 'Gold']
 const SLUGS = { Stock: 'stock', Currency: 'currency', Gold: 'gold' }
 export const slugOf = (type) => SLUGS[type] ?? null
 export const typeOf = (slug) => CATEGORY_TYPES.find((t) => SLUGS[t] === slug) ?? null
 
-// Al sayfasına ön seçimle git: tür (+ sembol/market/ad). URL'de durur ki yenilemede kaybolmasın.
-export function buyPath({ type, symbol, market, name } = {}) {
+// Varlık takibi'nin alım formuna ön seçimle git: tür (+ sembol/market/ad). URL'de durur ki yenilemede kaybolmasın.
+export function trackPath({ type, symbol, market, name } = {}) {
   const p = new URLSearchParams()
   if (type) p.set('type', type)
   if (symbol) p.set('symbol', symbol)
   if (market) p.set('market', market)
   if (name) p.set('name', name)
   const q = p.toString()
-  return q ? `/assets/buy?${q}` : '/assets/buy'
+  return q ? `/tracking/buy?${q}` : '/tracking/buy'
 }
 
 // Kart grafiği: kategorinin temsilci serisi (portföy değeri DEĞİL — kartta etiketle yazılır)

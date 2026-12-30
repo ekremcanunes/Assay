@@ -199,18 +199,11 @@ export function useHoldings() {
   })
 }
 
-// Portföy kıyası. Anahtar ['dashboard', …] ile başlar: al-sat sonrası invalidate bunu da tazeler.
+// Varlık kıyası. Anahtar ['dashboard', …] ile başlar: al-sat sonrası invalidate bunu da tazeler.
 export function usePortfolioComparison() {
   return useQuery({
     queryKey: [...queryKeys.dashboard, 'compare'],
     ...serverCached(() => dashboardApi.compare()),
-  })
-}
-
-export function useDashboard() {
-  return useQuery({
-    queryKey: queryKeys.dashboard,
-    ...serverCached(() => dashboardApi.get()),
   })
 }
 
@@ -243,7 +236,7 @@ export function useAssetTransactions(market, symbol) {
   })
 }
 
-// Genel Bakış'taki son işlemler — en yeni `limit` kayıt (sunucu tarihe göre yeniden eskiye sıralar).
+// Varlık takibi'ndeki son işlemler — en yeni `limit` kayıt (sunucu tarihe göre yeniden eskiye sıralar).
 // Anahtar ['transactions', ...] ile başlar: al-sat sonrası invalidate bunu da tazeler.
 export function useRecentTransactions(limit = 5) {
   return useQuery({
@@ -270,7 +263,7 @@ export const useSellAsset = () => useAssetMutation(({ id, data }) => assetApi.se
 export const useUpdateAsset = () => useAssetMutation(({ id, data }) => assetApi.update(id, data))
 export const useDeleteAsset = () => useAssetMutation((id) => assetApi.delete(id))
 
-// --- Sanal cüzdan ve sanal borsa ---
+// --- Sanal hesap: Cüzdan ve Portföy ---
 // Sonuçlar arka planda oluşur (banka, emir eşleştirme); açık iş varken liste kendini tazeler.
 const MOVEMENT_KEYS = [queryKeys.movements]
 const WALLET_KEYS = [queryKeys.wallet, queryKeys.movements, queryKeys.funding]
@@ -311,7 +304,7 @@ export function useUsdRate() {
   return data?.strip?.find((q) => q.symbol === 'USD')?.price ?? null
 }
 
-// Cüzdana giren net TL (yükleme ve döviz çevirme); Sanal borsa'daki başlangıç parası.
+// Cüzdana giren net TL (yükleme ve döviz çevirme); Portföy'deki başlangıç parası.
 export function useFunding() {
   return useQuery({ queryKey: queryKeys.funding, queryFn: () => walletApi.funding().then((r) => r.data) })
 }

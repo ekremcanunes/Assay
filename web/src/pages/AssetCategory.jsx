@@ -7,10 +7,10 @@ import { StoryHero } from '@/components/StoryHero'
 import HoldingsList from '@/components/HoldingsList'
 import { formatMoney } from '@/lib/format'
 import { catOf } from '@/lib/assetColors'
-import { typeOf, buyPath, CATEGORY_SERIES } from '@/lib/portfolioCategories'
+import { typeOf, trackPath, CATEGORY_SERIES } from '@/lib/portfolioCategories'
 import { Plus } from 'lucide-react'
 
-// Kategori detayı (/assets/gold): kart buraya büyür, altında o kategorinin varlıkları
+// Kategori detayı (/tracking/gold): kart buraya büyür, altında o kategorinin varlıkları
 export default function AssetCategory() {
   const { category } = useParams()
   const type = typeOf(category)
@@ -20,7 +20,7 @@ export default function AssetCategory() {
   const s = CATEGORY_SERIES[type] ?? CATEGORY_SERIES.Stock
   const { data: history } = usePriceHistory(s.market, type ? s.symbol : null, s.assetType, '1y')
 
-  if (!type) return <Navigate to="/assets" replace />
+  if (!type) return <Navigate to="/tracking" replace />
 
   const summary = categories.find((c) => c.key === type)
   const name = t(`assets.${type.toLowerCase()}`)
@@ -29,9 +29,9 @@ export default function AssetCategory() {
     <Page
       title={name}
       meta={summary.count ? `${summary.count} ${t('overview.assetCount')}` : t('portfolio.empty')}
-      back={{ label: t('portfolio.back'), onClick: () => navigate('/assets', { viewTransition: true }) }}
+      back={{ label: t('nav.tracking'), onClick: () => navigate('/tracking', { viewTransition: true }) }}
       actions={
-        <PrimaryAction onClick={() => navigate(buyPath({ type }))}>
+        <PrimaryAction onClick={() => navigate(trackPath({ type }))}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           {t('assets.buy')}
         </PrimaryAction>

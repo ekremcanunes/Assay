@@ -64,7 +64,7 @@ function SplitWarning({ date, onConfirm, disabled }) {
 }
 
 // Varlık listesi (mobil kart / masaüstü tablo) + sat, düzenle, sil.
-// type verilirse o kategori (detay sayfası, holdings süzülmüş gelir); verilmezse tüm varlıklar (Portföy sayfası).
+// type verilirse o kategori (detay sayfası, holdings süzülmüş gelir); verilmezse tüm varlıklar (Varlık takibi sayfası).
 export default function HoldingsList({ holdings, type, isLoading, queryError }) {
   const { t } = useLanguage()
   const updateMutation = useUpdateAsset()
@@ -121,7 +121,7 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
               {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
             </div>
           ) : visible.length === 0 ? (
-            // "Al" düğmesi sayfa başlığında durur; burada ikincisi yok
+            // "Alım ekle" düğmesi sayfa başlığında durur; burada ikincisi yok
             <p className="px-4 pb-4 text-ui text-muted-foreground">{t('portfolio.empty')}</p>
           ) : (
             <>
@@ -173,11 +173,11 @@ export default function HoldingsList({ holdings, type, isLoading, queryError }) 
                     )}
 
                     <div className="mt-3 flex gap-2" onClick={(e) => e.stopPropagation()}>
-                      <Button variant="outline" onClick={() => setEditing({ holding: h, mode: 'sell' })} className="h-11 flex-1">
+                      <Button variant="outline" onClick={() => setEditing({ holding: h, mode: 'sell' })} className="h-11 flex-1 px-2">
                         <ArrowDownRight className="h-4 w-4" aria-hidden="true" />
                         {t('assets.sell')}
                       </Button>
-                      <Button variant="outline" onClick={() => setEditing({ holding: h, mode: 'edit' })} className="h-11 flex-1">
+                      <Button variant="outline" onClick={() => setEditing({ holding: h, mode: 'edit' })} className="h-11 flex-1 px-2">
                         <Pencil className="h-4 w-4" aria-hidden="true" />
                         {t('assets.edit')}
                       </Button>

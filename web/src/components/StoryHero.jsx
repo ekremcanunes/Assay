@@ -1,7 +1,7 @@
 import { AreaSpark } from '@/components/AreaSpark'
 import { DeltaChip } from '@/components/DeltaChip'
 
-// Kategori sayfasının üst alanı — Portföy'deki kartın büyüdüğü yer (CategoryCard ile aynı vt adları).
+// Kategori sayfasının üst alanı — Varlık takibi'ndeki kartın büyüdüğü yer (CategoryCard ile aynı vt adları).
 // Ad ve geri oku sayfa başlığındadır; burada tekrar edilmez. Grafik temsilci seridir, etiketi yazılır (VR-05).
 export function StoryHero({ vt, label, value, changePct, values, color, seriesLabel }) {
   return (

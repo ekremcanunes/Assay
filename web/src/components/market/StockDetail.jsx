@@ -1,7 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { buyPath } from '@/lib/portfolioCategories'
-import { assetPath } from '@/lib/assetPath'
+import { assetPath, tradePath } from '@/lib/assetPath'
 import { ArrowUpRight, Plus } from 'lucide-react'
 import { Tooltip } from '@/components/ui/tooltip'
 import { formatMoney } from '@/lib/format'
@@ -25,10 +24,10 @@ export default function StockDetail({ stock: s, volumeRank, indexLabel, onClose 
     <Button
       type="button"
       className={className}
-      onClick={() => navigate(buyPath({ type: 'Stock', symbol: s.symbol, market: 'BIST', name: s.name }))}
+      onClick={() => navigate(tradePath(s.symbol))}
     >
       <Plus className="h-4 w-4" aria-hidden="true" />
-      {t('assets.buy')}
+      {t('trade.buy')}
     </Button>
   )
 

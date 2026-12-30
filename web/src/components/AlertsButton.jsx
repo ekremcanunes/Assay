@@ -16,7 +16,7 @@ import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 // Sayfa başlığındaki zil: bekleyen alarm sayısı; basınca alarm listesi, oradan yeni alarm.
-// İzleme listesi, Piyasa ve Sanal borsa ortak kullanır. symbol: sayfada seçili BIST hissesi, yeni alarmda seçili gelir.
+// İzleme listesi, Piyasa ve Portföy ortak kullanır. symbol: sayfada seçili BIST hissesi, yeni alarmda seçili gelir.
 export default function AlertsButton({ symbol }) {
   const { t } = useLanguage()
   const { data: alerts = [] } = useAlerts()

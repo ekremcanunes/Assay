@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 const BARS = { gold: 'bg-cat-gold', usd: 'bg-cat-fx', bist100: 'bg-cat-index' }
 const tl = (v) => formatMoney(v, 'TRY', 0)
 
-// "Aynı parayla başka bir şey alsaydın": portföyün bugünkü değeri ile aynı günlerde aynı tutarla
+// "Aynı parayla başka bir şey alsaydın": Varlık takibi'ndeki kayıtların bugünkü değeri ile aynı günlerde aynı tutarla
 // alınmış altın, dolar ve BIST 100. Hesap sunucuda (PortfolioComparer).
 export default function PortfolioCompare() {
   const { t } = useLanguage()
