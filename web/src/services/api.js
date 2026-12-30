@@ -32,6 +32,11 @@ export const systemApi = {
   status: () => api.get('/api/system/status'),
 }
 
+// Ekrana sor (portfolio-service)
+export const askApi = {
+  ask: (body) => api.post('/api/ask', body),
+}
+
 export const transactionApi = {
   getAll: (params) => api.get('/api/transactions', { params }),
   getById: (id) => api.get(`/api/transactions/${id}`),

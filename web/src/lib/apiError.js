@@ -17,6 +17,8 @@ const ERROR_KEYS = {
   INSUFFICIENT_SHARES: 'trade.notEnoughShares',
   ORDER_LIMIT: 'trade.errLimit',
   ORDER_NOT_CANCELLABLE: 'trade.errCancel',
+  ASK_LIMIT: 'ask.errLimit',
+  ASK_UNAVAILABLE: 'ask.errUnavailable',
 }
 
 export function apiErrorMessage(err, t) {

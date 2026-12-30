@@ -1,5 +1,5 @@
 import { ArrowLeft, MessageCircle } from 'lucide-react'
-import { useAsk } from '@/contexts/AskContext'
+import { useAskPanel } from '@/contexts/AskContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { cn } from '@/lib/utils'
 
@@ -42,7 +42,7 @@ export function Page({ title, meta, actions, tabs, back, children }) {
 // "Sor" panelini açar ve kapatır; her sayfanın başlığında en sağdadır. Telefonda yalnız ikon.
 function AskToggle() {
   const { t } = useLanguage()
-  const ask = useAsk()
+  const ask = useAskPanel()
   if (!ask) return null
   return (
     <GhostAction className="min-w-11 justify-center" onClick={ask.toggle} aria-expanded={ask.open} aria-controls={ask.open ? 'ask-panel' : undefined} aria-label={t('ask.title')}>

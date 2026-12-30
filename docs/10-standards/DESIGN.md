@@ -316,7 +316,7 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 ## §11 Veri dürüstlüğü
 
 - `VR-01` Elimizde olmayan piyasa verisini gösterme: sektör, F/K, PD/DD, piyasa değeri, temettü, emir defteri, haber, duyarlılık skoru. Tasarım girdisinde olsa da gösterme.
-- `VR-02` Yapay zekâ özeti kartı gösterme. Servis gelince kartı "yatırım tavsiyesi değildir" notuyla ekle. İstisna: servis gelmeden önce pasif "Yakında" yer tutucusu gösterebilirsin: bütün ekranlarda ortak "Ekrana sor" paneli ([`AskPanel`](../../web/src/components/AskPanel.jsx)). Boş sohbet alanının kenarı kesikli olur, alan ve butonlar `disabled` olur, içinde örnek cevap veya örnek metin olmaz. Pasif örnek soru hapları gösterilebilir: hap bir soru önerir, veri veya cevap göstermez.
+- `VR-02` Yapay zekâ cevabını yalnız "Ekrana sor" panelinde göster ([`AskPanel`](../../web/src/components/AskPanel.jsx)); ayrı yapay zekâ özeti kartı koyma. Panelde "yatırım tavsiyesi değildir" notu her zaman görünür. Özellik kapalıysa (API anahtarı yok) panel pasiftir: "Yakında" yazar, boş sohbet alanının kenarı kesikli olur, alan ve butonlar `disabled` olur, örnek cevap gösterilmez.
 - `VR-03` Canlandırmayı gerçek veri gibi sunma. Üstüne "Canlandırma · gerçek istek değil" yaz.
 - `VR-04` Rastgele üretilip canlı log gibi akan kutu kullanma.
 - `VR-05` Temsilci seriyi (BIST 100, USD/TRY, gram altın) portföy değeri gibi gösterme. Altına etiketini yaz.
@@ -371,6 +371,8 @@ Sayı biçimi arayüz dilinden bağımsızdır: İngilizcede de Türkçe biçim 
 | piyasa sayfası | "Piyasalar" |
 | elde tutulan miktar | hissede "Adet", altında "Gram", dövizde ve karışık listede "Miktar" |
 | bir varlığın toplam içindeki oranı | "Portföy payı". Yalnız "Pay" yazma: şirketteki pay ile karışır |
+
+- `SB-09` Ekrana hesaplanmış bir sayı veya yeni bir terim eklersen kaydını [`concepts.json`](../../portfolio-service/Ask/concepts.json) dosyasına da ekle (Türkçe ve İngilizce). Hesabı veya adı değiştirirsen kaydı güncelle. Neden: "Ekrana sor" kavramları yalnız bu katalogdan açıklar.
 
 ---
 

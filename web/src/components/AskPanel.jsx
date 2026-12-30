@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { MessageCircle, X } from 'lucide-react'
-import { useAsk } from '@/contexts/AskContext'
+import { Loader2, MessageCircle, X } from 'lucide-react'
+import { useAskPanel } from '@/contexts/AskContext'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { useAsk, useSystemStatus } from '@/hooks/queries'
+import { apiErrorMessage } from '@/lib/apiError'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { Pill } from '@/components/ui/pill'
@@ -10,7 +12,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 
 // Ekrana göre örnek sorular; listede olmayan ekranda genel sorular görünür.
 const QUESTIONS = {
-  '/overview': ['ask.q.gain', 'ask.q.largest', 'ask.q.goldPrice'],
+  '/overview': ['ask.q.share', 'ask.q.bist100', 'ask.q.gramGold'],
   '/market': ['ask.q.indices', 'ask.q.week52', 'ask.q.volatility'],
   '/trading': ['ask.q.held', 'ask.q.todayVsProfit', 'ask.q.share'],
 }
@@ -18,14 +20,35 @@ const GENERAL = ['ask.q.percent', 'ask.q.source']
 
 // Sağdaki "Sor" paneli: bütün ekranlarda ortak, sayfa başlığındaki düğmeyle açılır ve kapanır.
 // 2xl+ ekranda içeriğin yanında sütundur, md ile 2xl arasında içeriğin üstünde durur, telefonda alttan açılan penceredir.
-// Servis gelene kadar pasiftir: örnek cevap gösterilmez (VR-02).
+// API anahtarı tanımlı değilse (system.ask false) pasiftir ve "Yakında" yazar; örnek cevap gösterilmez (VR-02).
+// Sorular yalnız bellekte durur: panel kapanınca kalır, sayfa yenilenince silinir. Her soru bağımsızdır.
 export default function AskPanel() {
-  const { t } = useLanguage()
-  const { open, close } = useAsk()
+  const { t, lang } = useLanguage()
+  const { open, close, symbol } = useAskPanel()
   const { pathname } = useLocation()
   const phone = !useMediaQuery('(min-width: 48rem)')
   const docked = useMediaQuery('(min-width: 96rem)')
   const panelRef = useRef(null)
+  const endRef = useRef(null)
+  const { data: system } = useSystemStatus()
+  const enabled = !!system?.ask
+  const request = useAsk()
+  const [text, setText] = useState('')
+  const [turns, setTurns] = useState([]) // [{ question, answer, error }]; answer ve error yoksa bekliyor
+
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest' }) }, [turns])
+
+  const send = (value) => {
+    const question = value.trim()
+    if (!question || !enabled || request.isPending) return
+    setText('')
+    setTurns((list) => [...list, { question }])
+    const finish = (result) => setTurns((list) => [...list.slice(0, -1), { question, ...result }])
+    request.mutate({ question, screen: pathname.split('/')[1], symbol, lang }, {
+      onSuccess: (answer) => finish({ answer }),
+      onError: (err) => finish({ error: apiErrorMessage(err, t) }),
+    })
+  }
 
   // İçeriğin üstünde açılınca başlıktaki düğmeyi örter: odak panele geçer, kapanınca geri döner
   useEffect(() => {
@@ -46,31 +69,42 @@ export default function AskPanel() {
   if (!open) return null
   const questions = Object.entries(QUESTIONS).find(([path]) => pathname.startsWith(path))?.[1] ?? GENERAL
 
-  const soon = <span className="chip-neutral rounded-sm px-2 py-0.5 text-micro font-semibold">{t('market.soon')}</span>
+  const soon = system && !enabled && <span className="chip-neutral rounded-sm px-2 py-0.5 text-micro font-semibold">{t('market.soon')}</span>
   const body = (
     <>
       <p className="mt-2 text-ui text-muted-foreground">{t('ask.hint')}</p>
 
-      {/* Boş sohbet alanı: cevaplar ileride burada akar */}
-      <div className="my-4 min-h-32 flex-1 rounded-xl border border-dashed border-border" />
+      {enabled ? (
+        <div className="scroll-quiet my-4 max-h-[40dvh] min-h-32 flex-1 space-y-4 overflow-y-auto overscroll-contain md:max-h-none" aria-live="polite">
+          {turns.length === 0 && <p className="text-ui text-muted-foreground">{t('ask.empty')}</p>}
+          {turns.map((turn, i) => <Turn key={i} {...turn} />)}
+          <div ref={endRef} />
+        </div>
+      ) : (
+        <div className="my-4 min-h-32 flex-1 rounded-xl border border-dashed border-border" />
+      )}
 
       <div className="flex flex-wrap gap-2">
-        {questions.map((k) => <Pill key={k} size="sm" disabled>{t(k)}</Pill>)}
+        {questions.map((k) => <Pill key={k} size="sm" disabled={!enabled || request.isPending} onClick={() => send(t(k))}>{t(k)}</Pill>)}
       </div>
-      <form className="mt-3 flex gap-2" onSubmit={(e) => e.preventDefault()}>
+      <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); send(text) }}>
         <label htmlFor="ask-input" className="sr-only">{t('ask.title')}</label>
         <input
           id="ask-input"
           type="text"
-          disabled
+          disabled={!enabled}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={200}
           autoComplete="off"
           inputMode="text"
           placeholder={t('ask.placeholder')}
-          className="h-12 min-w-0 flex-1 cursor-not-allowed rounded-[10px] border border-field bg-card px-3.5 text-body text-foreground placeholder:text-muted-foreground"
+          className="h-12 min-w-0 flex-1 rounded-[10px] border border-field bg-card px-3.5 text-body text-foreground placeholder:text-muted-foreground hover:border-muted-foreground focus:border-primary focus:outline-none disabled:cursor-not-allowed disabled:hover:border-field"
         />
-        <button type="submit" disabled className="h-12 cursor-not-allowed rounded-[10px] bg-secondary px-4 text-ui font-semibold text-muted-foreground">
-          {t('ask.send')}
-        </button>
+        <Button type="submit" className="h-12" disabled={!enabled || request.isPending || !text.trim()}>
+          {request.isPending ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : t('ask.send')}
+          {request.isPending && <span className="sr-only">{t('ask.thinking')}</span>}
+        </Button>
       </form>
       <p className="mt-3 text-micro text-muted-foreground">{t('ask.note')}</p>
     </>
@@ -102,5 +136,26 @@ export default function AskPanel() {
       </div>
       {body}
     </aside>
+  )
+}
+
+// Bir soru ve cevabı. answer.kind: answer (metin) | concepts (katalog tanımı) | out_of_scope (sabit ret).
+function Turn({ question, answer, error }) {
+  const { t } = useLanguage()
+  return (
+    <div className="tabular space-y-2">
+      <p className="ml-auto w-fit max-w-[85%] break-words rounded-xl bg-secondary px-3 py-2 text-ui text-foreground">{question}</p>
+      {error ? <p role="alert" className="text-ui text-destructive">{error}</p>
+        : !answer ? <p className="text-ui text-muted-foreground">{t('ask.thinking')}</p>
+        : answer.kind === 'answer' ? <p className="whitespace-pre-line text-ui text-foreground">{answer.text}</p>
+        : answer.kind === 'out_of_scope' ? <p className="text-ui text-foreground">{t('ask.outOfScope')}</p>
+        : answer.concepts.map((c) => (
+          <div key={c.name} className="space-y-1 text-ui">
+            <p className="font-semibold text-foreground">{c.name}</p>
+            <p className="text-foreground">{c.plain}</p>
+            <p className="text-muted-foreground">{c.technical}</p>
+          </div>
+        ))}
+    </div>
   )
 }

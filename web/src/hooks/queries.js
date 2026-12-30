@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useQueries, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { alertApi, assetApi, dashboardApi, transactionApi, marketApi, systemApi, tradingApi, walletApi, watchlistApi } from '@/services/api'
+import { alertApi, askApi, assetApi, dashboardApi, transactionApi, marketApi, systemApi, tradingApi, walletApi, watchlistApi } from '@/services/api'
 
 export const queryKeys = {
   holdings: ['holdings'],
@@ -229,6 +229,9 @@ export function useSystemStatus() {
     retry: false,
   })
 }
+
+// Ekrana sor: her soru bağımsızdır, cevap önbelleğe yazılmaz.
+export const useAsk = () => useMutation({ mutationFn: (body) => askApi.ask(body).then((r) => r.data) })
 
 // Bir varlığın alım-satım (lot) geçmişi — drawer'da gösterilir.
 // (symbol, market) ile filtrelenir: varlık tamamen satılıp silinse bile geçmişi bulunur, iki LINK karışmaz.

@@ -5,6 +5,7 @@ import { useMarketOverview, useIndexStocks } from '@/hooks/queries'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Page, PageTab } from '@/components/Page'
+import { useAskSymbol } from '@/contexts/AskContext'
 import AlertsButton from '@/components/AlertsButton'
 import StockPanel from '@/components/market/StockPanel'
 import StockDetail from '@/components/market/StockDetail'
@@ -56,6 +57,7 @@ export default function Market() {
   const usd = data?.strip?.find((q) => q.symbol === 'USD')
   const topGainer = stocks.reduce((b, s) => ((s.changePercent ?? -Infinity) > (b?.changePercent ?? -Infinity) ? s : b), null)
   const selected = stocks.find((s) => s.symbol === selectedSymbol) ?? topGainer
+  useAskSymbol(tab === 'stocks' ? selected?.symbol : null)
   // Hacim sırası (1 = en çok işlem gören) — kartta "BIST 30 içinde 3. hisse"
   const volumeRank = selected ? [...stocks].sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1)).indexOf(selected) + 1 : null
 

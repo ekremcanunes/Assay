@@ -26,13 +26,14 @@ function useClock() {
 const ASK_KEY = 'askOpen'
 function useAskState() {
   const [open, setOpen] = useState(() => localStorage.getItem(ASK_KEY) === '1' && window.matchMedia('(min-width: 96rem)').matches)
+  const [symbol, setSymbol] = useState(null)
   return useMemo(() => {
     const set = (next) => {
       setOpen(next)
       localStorage.setItem(ASK_KEY, next ? '1' : '0')
     }
-    return { open, toggle: () => set(!open), close: () => set(false) }
-  }, [open])
+    return { open, toggle: () => set(!open), close: () => set(false), symbol, setSymbol }
+  }, [open, symbol])
 }
 
 const sectionCls = 'px-2.5 pb-1.5 pt-4 label text-muted-foreground'
