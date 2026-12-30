@@ -1,9 +1,11 @@
+import { ChevronRight } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 // Hesap özeti: toplam, altında dağılım çubuğu ve lejant (BL-15, BL-17). Cüzdan ve Sanal borsa ortak kullanır.
-// parts: [{ key, label, value (TL), text, dot }]; value null ise toplam ve çubuk yazılmaz. children: sağdaki ek rakamlar.
+// parts: [{ key, label, value (TL), text, dot, hint, onClick }]; value null ise toplam ve çubuk yazılmaz.
+// hint: değerin yanındaki kısa not; onClick: etiket düğme olur. children: sağdaki ek rakamlar.
 export default function AccountSummary({ label, parts, loading, note, children }) {
   const known = parts.every((p) => p.value != null)
   const total = known ? parts.reduce((sum, p) => sum + p.value, 0) : null
@@ -30,9 +32,18 @@ export default function AccountSummary({ label, parts, loading, note, children }
           <div key={p.key} className="min-w-0">
             <dt className="flex items-center gap-1.5 text-micro text-muted-foreground">
               <i className={cn('h-2 w-2 shrink-0 rounded-full', p.dot)} aria-hidden="true" />
-              {p.label}
+              {p.onClick ? (
+                // Telefonda dokunma alanı 44px; eksi pay satırı uzatmaz
+                <button type="button" onClick={p.onClick} className="-my-3.5 inline-flex min-h-11 items-center gap-0.5 hover:text-foreground hover:underline md:my-0 md:min-h-0">
+                  {p.label}
+                  <ChevronRight className="h-3 w-3" aria-hidden="true" />
+                </button>
+              ) : p.label}
             </dt>
-            <dd className="tabular mt-0.5 text-body font-semibold text-foreground">{loading ? '—' : p.text ?? formatMoney(p.value)}</dd>
+            <dd className="tabular mt-0.5 text-body font-semibold text-foreground">
+              {loading ? '—' : p.text ?? formatMoney(p.value)}
+              {!loading && p.hint && <span className="text-micro font-normal text-muted-foreground"> · {p.hint}</span>}
+            </dd>
           </div>
         ))}
       </dl>

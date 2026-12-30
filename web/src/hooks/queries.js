@@ -11,6 +11,7 @@ export const queryKeys = {
   marketOverview: ['market-overview'],
   wallet: ['wallet'],
   movements: ['wallet-movements'],
+  funding: ['wallet-funding'],
   deposits: ['deposits'],
   positions: ['trade-positions'],
   orders: ['trade-orders'],
@@ -269,7 +270,7 @@ export const useDeleteAsset = () => useAssetMutation((id) => assetApi.delete(id)
 // --- Sanal cüzdan ve sanal borsa ---
 // Sonuçlar arka planda oluşur (banka, emir eşleştirme); açık iş varken liste kendini tazeler.
 const MOVEMENT_KEYS = [queryKeys.movements]
-const WALLET_KEYS = [queryKeys.wallet, queryKeys.movements]
+const WALLET_KEYS = [queryKeys.wallet, queryKeys.movements, queryKeys.funding]
 const TRADE_KEYS = [...WALLET_KEYS, queryKeys.positions, queryKeys.tradeSummary]
 const OPEN_DEPOSITS = ['Pending', 'Processing', 'Review']
 
@@ -305,6 +306,23 @@ export function useWallet() {
 export function useUsdRate() {
   const { data } = useMarketOverview()
   return data?.strip?.find((q) => q.symbol === 'USD')?.price ?? null
+}
+
+// Cüzdana giren net TL (yükleme ve döviz çevirme); Sanal borsa'daki başlangıç parası.
+export function useFunding() {
+  return useQuery({ queryKey: queryKeys.funding, queryFn: () => walletApi.funding().then((r) => r.data) })
+}
+
+// Hisse adları (enstrüman kataloğundan); useInstrument ile aynı sorgu ve önbellek.
+export function useInstrumentNames(market, symbols) {
+  return useQueries({
+    queries: symbols.map((symbol) => ({
+      queryKey: ['instrument', market, symbol],
+      ...serverCached(() => marketApi.instrument(market, symbol)),
+      retry: false,
+    })),
+    combine: (results) => Object.fromEntries(symbols.map((symbol, i) => [symbol, results[i].data?.name])),
+  })
 }
 
 export function useMovements() {
@@ -351,6 +369,9 @@ export function usePositions() {
 export function useTradeSummary() {
   return useQuery({ queryKey: queryKeys.tradeSummary, queryFn: () => tradingApi.summary().then((r) => r.data) })
 }
+
+// Bekleyen emir: parası ayrılıyor ya da fiyat bekliyor
+export const isActiveOrder = (o) => ['AwaitingFunds', 'Open'].includes(o.status)
 
 export function useOrders() {
   const query = useQuery({

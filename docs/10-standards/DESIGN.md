@@ -369,6 +369,7 @@ Sayı biçimi arayüz dilinden bağımsızdır: İngilizcede de Türkçe biçim 
 | takip listesi | "İzleme listesi" |
 | piyasa sayfası | "Piyasalar" |
 | elde tutulan miktar | hissede "Adet", altında "Gram", dövizde ve karışık listede "Miktar" |
+| bir varlığın toplam içindeki oranı | "Portföy payı". Yalnız "Pay" yazma: şirketteki pay ile karışır |
 
 ---
 

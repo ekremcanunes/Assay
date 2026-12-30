@@ -9,6 +9,7 @@ namespace payment_service.Controllers;
 public record BalanceDto(string Currency, decimal Available, decimal Held);
 public record MovementDto(Guid Id, EntryKind Kind, DateTime CreatedAt, List<MovementAmount> Amounts);
 public record MovementAmount(string Currency, decimal Amount);
+public record FundingDto(decimal NetIn);
 
 [ApiController]
 [Route("api/payments/wallet")]
@@ -26,6 +27,15 @@ public class WalletController(PaymentDbContext db) : ControllerBase
         return new[] { Ledger.Try, Ledger.Usd }
             .Select(c => new BalanceDto(c, Of(AccountKind.Available, c), Of(AccountKind.Held, c))).ToList();
     }
+
+    // Cüzdana giren net TL: yüklemelerin ve döviz çevirmelerinin TL hesabındaki toplamı.
+    // Sanal borsanın başlangıç parasıdır; hesap değeri eksi bu tutar, açık ve gerçekleşen kâr/zararın toplamıdır.
+    [HttpGet("funding")]
+    public async Task<FundingDto> Funding(CancellationToken ct) =>
+        new(await db.LedgerEntries.AsNoTracking()
+            .Where(e => e.Account!.Owner == UserId && e.Account.Kind == AccountKind.Available && e.Account.Currency == Ledger.Try
+                && (e.Transaction!.Kind == EntryKind.Deposit || e.Transaction.Kind == EntryKind.Fx))
+            .SumAsync(e => e.Amount, ct));
 
     // Kullanılabilir bakiyeyi değiştiren hareketler, yeniden eskiye
     [HttpGet("movements")]

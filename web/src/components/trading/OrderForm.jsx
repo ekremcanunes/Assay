@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Loader2, Minus, Plus } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { useOrderPreview, usePlaceOrder, usePositions, useWallet } from '@/hooks/queries'
+import { useInstrument, useOrderPreview, usePlaceOrder, usePositions, useQuote, useWallet } from '@/hooks/queries'
 import { useIdempotencyKey } from '@/hooks/useIdempotencyKey'
 import InstrumentPicker from '@/components/InstrumentPicker'
 import StockBrowser from '@/components/trading/StockBrowser'
-import { Section } from '@/components/Section'
+import { DeltaChip } from '@/components/DeltaChip'
+import { Section, SectionLink } from '@/components/Section'
 import { Segment } from '@/components/Segment'
 import { Button } from '@/components/ui/button'
 import { MoneyInput } from '@/components/ui/money-input'
@@ -29,7 +30,8 @@ function Row({ label, children, strong }) {
 }
 
 // Sanal piyasa emri. Tutarlar son fiyata göre tahmindir; emir daha sonraki fiyatla gerçekleşir.
-// Yön ve hisse sayfada tutulur: grafik aynı hisseyi izler, hisse listesindeki Al/Sat formu doldurur.
+// Yön ve hisse sayfada tutulur: hisse listesindeki Al/Sat formu doldurur. Seçili hissenin adı, fiyatı ve günlük
+// değişimi formda yazar; grafik hissenin kendi sayfasındadır.
 export default function OrderForm({ side, symbol, onChange }) {
   const { t } = useLanguage()
   const [mode, setMode] = useState('count') // count: adet yazılır | amount: tutar yazılır, adet hesaplanır
@@ -39,6 +41,9 @@ export default function OrderForm({ side, symbol, onChange }) {
   const { data: positions = [] } = usePositions()
   const { data: wallet, isError: walletFailed } = useWallet()
   const place = usePlaceOrder()
+  const { data: info } = useInstrument('BIST', symbol)
+  const { data: quote } = useQuote('BIST', symbol)
+  const day = quote?.priceInTry != null && quote.previousClose ? (quote.priceInTry / quote.previousClose - 1) * 100 : null
 
   const buying = side === 'Buy'
   const preview = useOrderPreview(symbol, MAX_QUANTITY)
@@ -108,6 +113,17 @@ export default function OrderForm({ side, symbol, onChange }) {
 
         {symbol && (
           <>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="min-w-0">
+                <span className="block truncate text-ui text-foreground">{info?.name ?? symbol}</span>
+                <SectionLink to={`/market/BIST/${symbol}`}>{t('trade.openChart')}</SectionLink>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <span className="tabular text-body font-semibold text-foreground">{formatMoney(quote?.priceInTry)}</span>
+                <DeltaChip value={day} />
+                <span className="text-micro text-muted-foreground">{t('trade.today')}</span>
+              </span>
+            </div>
             <Segment
               className="mt-4"
               label={t('trade.inputMode')}

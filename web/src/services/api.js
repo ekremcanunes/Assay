@@ -54,6 +54,7 @@ export const alertApi = {
 export const walletApi = {
   get: () => api.get('/api/payments/wallet'),
   movements: () => api.get('/api/payments/wallet/movements'),
+  funding: () => api.get('/api/payments/wallet/funding'),
   deposits: () => api.get('/api/payments/deposits'),
   deposit: (data, key) => api.post('/api/payments/deposits', data, { headers: { 'Idempotency-Key': key } }),
   quote: (data) => api.post('/api/payments/fx/quotes', data),

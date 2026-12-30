@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { useCancelOrder, useOrders } from '@/hooks/queries'
+import { isActiveOrder as isActive, useCancelOrder, useInstrumentNames } from '@/hooks/queries'
 import { Section } from '@/components/Section'
 import { Segment } from '@/components/Segment'
 import Steps from '@/components/wallet/Steps'
@@ -15,12 +15,13 @@ import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 const REASONS = ['insufficient_funds', 'price_moved', 'user']
-const isActive = (o) => ['AwaitingFunds', 'Open'].includes(o.status)
 
 // Emirler: bekleyenler adımlarıyla, geçmiş tek satırla. Kullanıcı seçmediyse bekleyen varken o sekme açılır.
-export default function OrderList() {
+// query: sayfanın useOrders sonucu (özet kartı da aynı listeyi okur).
+export default function OrderList({ query }) {
   const { t } = useLanguage()
-  const { data: orders = [], isLoading, isError } = useOrders()
+  const { data: orders = [], isLoading, isError } = query
+  const names = useInstrumentNames('BIST', [...new Set(orders.map((o) => o.symbol))])
   const [chosen, setChosen] = useState(null)
   const active = orders.filter(isActive)
   const tab = chosen ?? (active.length > 0 ? 'active' : 'past')
@@ -47,14 +48,15 @@ export default function OrderList() {
         <p className="px-4 pb-4 text-ui text-muted-foreground">{t(tab === 'active' ? 'trade.activeEmpty' : 'trade.ordersEmpty')}</p>
       ) : (
         <ul className="divide-y divide-border border-t border-border">
-          {shown.map((o) => (tab === 'active' ? <ActiveOrder key={o.id} order={o} /> : <PastOrder key={o.id} order={o} />))}
+          {shown.map((o) => (tab === 'active' ? <ActiveOrder key={o.id} order={o} name={names[o.symbol]} /> : <PastOrder key={o.id} order={o} name={names[o.symbol]} />))}
         </ul>
       )}
     </Section>
   )
 }
 
-function Name({ order: o, detail }) {
+// name: şirket adı; sembolün altında ayrı satırda, koyu yazılır (TP-08).
+function Name({ order: o, name, detail }) {
   const { t } = useLanguage()
   return (
     <>
@@ -63,13 +65,14 @@ function Name({ order: o, detail }) {
         <span className="block text-body font-semibold text-foreground">
           {o.symbol} <span className="tabular font-normal">{t(o.side === 'Buy' ? 'trade.buyN' : 'trade.sellN').replace('{n}', num(o.quantity, 0))}</span>
         </span>
+        {name && <span className="block truncate text-micro text-foreground">{name}</span>}
         <span className="tabular block text-micro text-muted-foreground">{detail}</span>
       </span>
     </>
   )
 }
 
-function ActiveOrder({ order: o }) {
+function ActiveOrder({ order: o, name }) {
   const { t, lang } = useLanguage()
   const when = (value) => formatDate(value, lang, 'dateTime')
   const cancel = useCancelOrder()
@@ -84,7 +87,7 @@ function ActiveOrder({ order: o }) {
   return (
     <li className="px-4 py-3">
       <div className="flex min-h-11 items-center gap-3">
-        <Name order={o} detail={o.side === 'Buy' ? t(waiting ? 'trade.reservingLine' : 'trade.reservedLine').replace('{amount}', formatMoney(o.reservedAmount)) : t('trade.lockedLine')} />
+        <Name order={o} name={name} detail={o.side === 'Buy' ? t(waiting ? 'trade.reservingLine' : 'trade.reservedLine').replace('{amount}', formatMoney(o.reservedAmount)) : t('trade.lockedLine')} />
         {!waiting && (
           <Button
             type="button"
@@ -103,7 +106,7 @@ function ActiveOrder({ order: o }) {
   )
 }
 
-function PastOrder({ order: o }) {
+function PastOrder({ order: o, name }) {
   const { t, lang } = useLanguage()
   const when = (value) => formatDate(value, lang, 'dateTime')
   const filled = o.status === 'Filled'
@@ -112,7 +115,7 @@ function PastOrder({ order: o }) {
     : t(REASONS.includes(o.reason) ? `trade.reason.${o.reason}` : `trade.detail.${o.status}`)
   return (
     <li className="flex min-h-[64px] items-center gap-3 px-4 py-2">
-      <Name order={o} detail={detail} />
+      <Name order={o} name={name} detail={detail} />
       <span className="shrink-0 text-right">
         <span className="tabular block text-ui font-semibold text-foreground">{filled ? formatMoney(o.price * o.quantity) : t(`trade.status.${o.status}`)}</span>
         {o.realizedProfit != null && (
