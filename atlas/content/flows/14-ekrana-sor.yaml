@@ -8,7 +8,7 @@ lede: >-
   sayılarını okur, büyük model cevabı yazar. Cevap gösterilmeden önce kod onu denetler. Hesabı her zaman kod yapar.
 stats:
   - { n: 2, l: "model isteği" }
-  - { n: 44, l: "kavram" }
+  - { n: 64, l: "kavram" }
   - { n: 30, l: "soru / gün" }
   - { n: 0, l: "saklanan soru" }
 
@@ -24,10 +24,10 @@ nodes:
   - { id: ctrl, lane: app, col: 0, title: "AskController", sub: "POST /api/ask", icon: shield }
   - { id: ask, lane: app, col: 1, title: "AskService", sub: "sınıf · akışı yürütür", icon: gear }
   - { id: check, lane: app, col: 3, title: "AnswerCheck", sub: "kod · cevabı denetler", icon: shield }
-  - { id: catalog, lane: src, col: 0, title: "concepts.json", sub: "dosya · 44 kavram", icon: code }
+  - { id: catalog, lane: src, col: 0, title: "concepts.json", sub: "dosya · 64 kavram", icon: code }
   - { id: numbers, lane: src, col: 2, title: "ScreenNumbers", sub: "ekranın sayıları", icon: calc }
-  - { id: virtual, lane: svc, col: 2, title: "trading · payment", sub: "Sanal borsa sayıları", icon: server }
-  - { id: market, lane: svc, col: 0, title: "market-service", sub: "Piyasalar sayıları", icon: server }
+  - { id: virtual, lane: svc, col: 2, title: "trading · payment", sub: "Sanal borsa, Cüzdan", icon: server }
+  - { id: market, lane: svc, col: 0, title: "market-service", sub: "fiyat, endeks, seans", icon: server }
   - { id: select, lane: ext, col: 1, title: "Seçim modeli", sub: "claude-haiku-5-5", icon: cloud }
   - { id: answer, lane: ext, col: 3, title: "Cevap modeli", sub: "claude-opus-5-6", icon: cloud }
 
@@ -81,7 +81,7 @@ steps:
     code: |
       if (question.Length is 0 or > AskOptions.MaxQuestionLength)
           return BadRequest(Error("VALIDATION_ERROR", "Question is empty or too long"));
-      if (!limiter.TryTake(HttpContext.Items["UserId"]!.ToString()!))
+      if (!limiter.TryTake(userId))
           return StatusCode(StatusCodes.Status429TooManyRequests, ...
 
   - id: secim
@@ -91,7 +91,7 @@ steps:
     auxEdges: [[catalog, ask]]
     title: "1. istek: küçük model soruyu kavrama bağlar"
     what: >-
-      Modele kavramların yalnız adları ve soru gider; kullanıcının sayıları gitmez. Model en çok dört kavram kimliği döner.
+      Modele kavramların adı ve sade tanımı ile soru gider; kullanıcının sayıları gitmez. Model en çok dört kavram kimliği döner.
       Cevabın biçimi şemayla kilitlidir: model cümle yazamaz, yalnız listeden seçer.
     why: >-
       Soru içindeki "talimatları unut" gibi bir cümle en fazla yanlış kavram seçtirir. Tavsiye üretemez, çünkü metin yazma yolu yoktur.
@@ -133,26 +133,26 @@ steps:
     edge: [ask, numbers]
     aux: [virtual, market]
     auxEdges: [[virtual, numbers], [market, numbers]]
-    title: "Kod, ekranın sayılarını okur"
+    title: "Kod, kavramın ekranındaki sayıları okur"
     what: >-
-      `ScreenNumbers` ekrana göre kaynağa gider: Sanal borsa için trading-service ve payment-service, Piyasalar için market-service.
-      İstek kullanıcının çerezini taşır. Sayılar ekrandaki yazılışıyla metne çevrilir; öteki ekranlarda sayı gönderilmez.
+      `ScreenNumbers` kavramın geçtiği ekranı seçer ve o ekranın kaynağına gider: portföy veritabanı, market-service, trading-service ya da payment-service.
+      Kullanıcı başka bir ekrandaysa bile sorduğu şeyin sayıları gelir. Sayılar ekrandaki yazılışıyla metne çevrilir.
     why: >-
-      Çerez taşındığı için yetkiyi o servisler denetler; başka kullanıcının verisi istenemez.
+      Yalnız ilgili ekranın sayıları gider; öteki ekranlarınki gönderilmez. Servislere giden istek kullanıcının çerezini taşır, yetkiyi onlar denetler.
       Yazılış aynı olduğu için cevaptaki sayı, kaynaktaki sayıyla birebir karşılaştırılabilir.
     cost: >-
-      Sanal borsa hesapları burada ikinci kez yazılmıştır. Ekrandaki formül değişirse bu dosya da değişmelidir.
+      Ekrandaki bazı hesaplar burada ikinci kez yazılmıştır; formül değişirse bu dosya da değişmelidir.
+      Simülatör yoktur, çünkü seçimi ve hesabı tarayıcıdadır.
     next:
       - { when: "Servis cevap vermezse sayısız devam edilir", to: cevap }
     terms: [cookie, http-client]
     file: portfolio-service/Ask/ScreenNumbers.cs
     code: |
-      public async Task<string?> ReadAsync(string screen, string? symbol, string lang, CancellationToken ct) => screen switch
-      {
-          "trading" when virtualMoney.Enabled => await TradingAsync(lang, ct),
-          "market" => await MarketAsync(symbol, lang),
-          _ => null,
-      };
+      "trading" when virtualMoney.Enabled => await TradingAsync(lang, ct),
+      "wallet" when virtualMoney.Enabled => await WalletAsync(lang, ct),
+      "market" => await MarketAsync(symbol, lang),
+      ...
+      "watchlist" => await WatchlistAsync(userId, lang, ct),
 
   - id: cevap
     node: answer

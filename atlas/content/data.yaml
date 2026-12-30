@@ -898,6 +898,6 @@ cards:
             }
     out:
       where: "Sunucu · portfolio-service → Claude API → tarayıcı"
-      text: "Seçim modeline yalnız adlar, cevap modeline yalnız seçilen tanımlar gider. Soru ve cevap saklanmaz."
+      text: "Seçim modeline adlar ve sade tanımlar, cevap modeline yalnız seçilen tanımlar gider. Soru ve cevap saklanmaz."
     why:
       - "Hesabı değiştiren commit tanımı da değiştirir; incelemede ikisi yan yana görünür."

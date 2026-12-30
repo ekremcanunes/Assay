@@ -86,7 +86,7 @@ Bütün ekranlardaki ortak "Ekrana sor" paneli Claude API ile çalışacak. Kod 
 - Model tavsiye, tahmin ve değer yargısı yazmaz. Neden: kişiye özel ve yönlendirici yorum yatırım danışmanlığı sayılabilir (§9).
 - Sınırı kod uygular; talimat tek başına yeterli sayılmaz. Cevap gösterilmeden önce denetlenir: cevaptaki her sayı verilen sayılarda olmalıdır, yönlendirici söz olmamalıdır. Denetimden geçmeyen cevap yerine sabit metin gösterilir.
 - API anahtarı yalnız sunucuda durur.
-- Modele yalnız sorulan ekranın sayıları gider. Sayıları tarayıcı göndermez, sunucu kendisi okur.
+- Modele yalnız sorulan kavramın ekranındaki sayılar gider. Sayıları tarayıcı göndermez, sunucu kendisi okur.
 - Kavramın tanımı katalogdan gelir ([`concepts.json`](../../portfolio-service/Ask/concepts.json)); model tanım uydurmaz.
 - Yardımcının adı "Assay yardımcısı"dır. "Sen kimsin?" sorusuna katalogdaki `assistant` kaydıyla cevap verir. Model ya da sağlayıcı adı söylemez, ama yapay zekâ olduğunu gizlemez.
 - Her soru bağımsızdır; önceki sorular modele gönderilmez.
@@ -97,7 +97,7 @@ Bütün ekranlardaki ortak "Ekrana sor" paneli Claude API ile çalışacak. Kod 
 
 1. Kod oturumu, soru uzunluğunu (200 karakter) ve günlük sınırı denetler.
 2. Küçük model soruyu katalogdaki kavramlara bağlar. Çıktısı şemayla kilitlidir; cümle yazamaz ve sayıları görmez. Kavram yoksa sabit ret metni gösterilir.
-3. Kod, sorulan ekranın sayılarını kullanıcının kendi oturumuyla okur.
+3. Kod, kavramın geçtiği ekranın sayılarını kullanıcının kendi oturumuyla okur. Kullanıcı o ekranda olmak zorunda değildir.
 4. Büyük model tanımlara ve sayılara dayanarak cevabı yazar.
 5. Kod cevabı denetler: her sayı kaynakta olmalı; yönlendirme, tahmin ya da model adı olmamalı. Geçmeyen cevap yerine katalog tanımı gösterilir.
 
@@ -105,7 +105,7 @@ Bütün ekranlardaki ortak "Ekrana sor" paneli Claude API ile çalışacak. Kod 
 
 | İş | Not |
 |---|---|
-| Öteki ekranların kavramları ve sayıları | Bugün Piyasalar ve Sanal borsa var |
+| Simülatör'ün sayıları | Seçim ve hesap tarayıcıdadır; bugün yalnız kavramı anlatılır |
 | Piyasalar'da dönem getirisi, en büyük düşüş ve oynaklık değerleri | Tarayıcıda hesaplandığı için modele gitmez; bugün yalnız tanımı anlatılır |
 
 **Açık konular:**

@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { isActiveOrder, useFunding, useOrders, usePositions, useTradeSummary, useWallet } from '@/hooks/queries'
+import { useFunding, useOrders, usePositions, useTradeSummary, useWallet } from '@/hooks/queries'
 import { Page } from '@/components/Page'
 import AlertsButton from '@/components/AlertsButton'
 import OrderForm from '@/components/trading/OrderForm'
 import OrderList from '@/components/trading/OrderList'
 import PositionList from '@/components/trading/PositionList'
 import AccountSummary from '@/components/wallet/AccountSummary'
-import { formatMoney, formatPct, formatSignedMoney, num, pctCls } from '@/lib/format'
+import { formatMoney, formatPct, formatSignedMoney, pctCls } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const sumOf = (rows, valueOf) => {
@@ -38,8 +38,6 @@ export default function Trading() {
   const { data: summary } = useTradeSummary()
   const { data: funding } = useFunding()
   const lira = wallet?.find((b) => b.currency === 'TRY')
-  // Para yalnız alış emrinde ayrılır; satış emri hisseyi ayırır
-  const waiting = orders.data?.filter((o) => isActiveOrder(o) && o.side === 'Buy').length ?? 0
   const stocks = sumOf(positions.data, (p) => (p.price == null ? null : p.price * p.quantity))
   // Başlangıç: cüzdana giren net TL. Hesap değeri eksi başlangıç = açık + gerçekleşen kâr/zarar.
   const start = funding?.netIn
@@ -68,7 +66,6 @@ export default function Trading() {
             {
               key: 'held', label: t('wallet.heldLabel'), value: wallet ? lira?.held ?? 0 : null, dot: 'bg-cat-other',
               // Tutarın hangi emirlere ait olduğu Emirler kartında yazar
-              hint: waiting > 0 ? t('trade.waitingN').replace('{n}', num(waiting, 0)) : null,
               onClick: () => ordersRef.current?.scrollIntoView({ block: 'center' }),
             },
             { key: 'stocks', label: t('trade.stocks'), value: stocks, dot: 'bg-cat-stock' },

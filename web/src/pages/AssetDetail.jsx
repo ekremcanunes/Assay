@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
+import { useAskSymbol } from '@/contexts/AskContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useHoldings, useInstrument, usePriceHistory, useQuote } from '@/hooks/queries'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -27,6 +28,7 @@ export default function AssetDetail() {
   const { market: rawMarket, symbol: rawSymbol } = useParams()
   const market = rawMarket?.toUpperCase()
   const symbol = rawSymbol?.toUpperCase()
+  useAskSymbol(market === 'BIST' ? symbol : null)
   const supported = MARKETS.includes(market)
   const { t } = useLanguage()
   const navigate = useNavigate()

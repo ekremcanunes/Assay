@@ -4,8 +4,8 @@ import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 // Hesap özeti: toplam, altında dağılım çubuğu ve lejant (BL-15, BL-17). Cüzdan ve Sanal borsa ortak kullanır.
-// parts: [{ key, label, value (TL), text, dot, hint, onClick }]; value null ise toplam ve çubuk yazılmaz.
-// hint: değerin yanındaki kısa not; onClick: etiket düğme olur. children: sağdaki ek rakamlar.
+// parts: [{ key, label, value (TL), text, dot, onClick }]; value null ise toplam ve çubuk yazılmaz.
+// onClick: etiket düğme olur. children: sağdaki ek rakamlar.
 export default function AccountSummary({ label, parts, loading, note, children }) {
   const known = parts.every((p) => p.value != null)
   const total = known ? parts.reduce((sum, p) => sum + p.value, 0) : null
@@ -40,10 +40,7 @@ export default function AccountSummary({ label, parts, loading, note, children }
                 </button>
               ) : p.label}
             </dt>
-            <dd className="tabular mt-0.5 text-body font-semibold text-foreground">
-              {loading ? '—' : p.text ?? formatMoney(p.value)}
-              {!loading && p.hint && <span className="block text-micro font-normal text-muted-foreground sm:inline"><span className="hidden sm:inline"> · </span>{p.hint}</span>}
-            </dd>
+            <dd className="tabular mt-0.5 text-body font-semibold text-foreground">{loading ? '—' : p.text ?? formatMoney(p.value)}</dd>
           </div>
         ))}
       </dl>
