@@ -22,7 +22,7 @@ public class ClaudeClient(IOptions<AskOptions> options, ConceptCatalog catalog, 
     public async Task<List<string>> SelectAsync(string question, string screen, string lang, CancellationToken ct)
     {
         var list = string.Join('\n', catalog.All.Select(c =>
-            $"- {c.Id}: {c.In(lang).Name}{(c.Screens.Count > 0 ? $" [{string.Join(", ", c.Screens)}]" : "")}"));
+            $"- {c.Id}: {c.In(lang).Name}{(c.Screens.Count > 0 ? $" [{string.Join(", ", c.Screens)}]" : "")} — {c.In(lang).Plain}"));
         var response = await Timed(() => _client.Value.Messages.Create(new MessageCreateParams
         {
             Model = _options.SelectModel,
@@ -79,7 +79,9 @@ public class ClaudeClient(IOptions<AskOptions> options, ConceptCatalog catalog, 
                 You are Assay's assistant. You explain what the numbers and terms on the user's screen mean, to someone who does not know finance.
                 Answer in {(lang == "en" ? "English" : "Turkish")}, in 1 to 4 short plain sentences, without headings, lists or markdown. Answer the question itself first.
 
-                Use only the definitions and the screen numbers given to you. If they do not contain the answer, say that you cannot see it on this screen.
+                Use only the definitions and the screen numbers given to you.
+                When the question is about what something means, how it is calculated or when it happens, answer from the definitions. Do not mention that numbers are missing and do not say that you cannot see the screen.
+                Use the numbers when they make the answer concrete. Only when the question asks for a specific number that is not given, say in one sentence that you do not have that number, then explain the term.
                 Copy every number exactly as it is written, with its symbol and separators. Do not calculate new numbers.
                 Explain only. Do not say whether to buy, sell, hold or wait, do not predict prices, and do not judge the user's portfolio as good, bad or risky.
                 Do not name the AI model or the company behind you. If asked, say you are Assay's assistant and run on artificial intelligence.

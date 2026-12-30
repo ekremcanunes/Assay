@@ -11,7 +11,7 @@ public record AskRequest(string? Question, string? Screen, string? Symbol, strin
 [Route("api/ask")]
 public class AskController(AskService ask, AskLimiter limiter, IOptions<AskOptions> options, ILogger<AskController> logger) : ControllerBase
 {
-    private static readonly string[] Screens = ["overview", "market", "trading"];
+    private static readonly string[] Screens = ["overview", "assets", "market", "trading", "wallet", "watchlist", "simulator"];
 
     [HttpPost]
     [RequestSizeLimit(4 * 1024)]
@@ -21,14 +21,15 @@ public class AskController(AskService ask, AskLimiter limiter, IOptions<AskOptio
         var question = request.Question?.Trim() ?? string.Empty;
         if (question.Length is 0 or > AskOptions.MaxQuestionLength)
             return BadRequest(Error("VALIDATION_ERROR", "Question is empty or too long"));
-        if (!limiter.TryTake(HttpContext.Items["UserId"]!.ToString()!))
+        var userId = HttpContext.Items["UserId"]!.ToString()!;
+        if (!limiter.TryTake(userId))
             return StatusCode(StatusCodes.Status429TooManyRequests,
                 Error("ASK_LIMIT", "Daily question limit reached", new { max = options.Value.DailyLimit.ToString() }));
 
         try
         {
             return Ok(await ask.AskAsync(question, Screens.Contains(request.Screen) ? request.Screen! : "other",
-                request.Symbol, request.Lang == "en" ? "en" : "tr", ct));
+                userId, request.Symbol, request.Lang == "en" ? "en" : "tr", ct));
         }
         catch (AskUnavailableException ex)
         {

@@ -218,5 +218,105 @@
     "id": "max-quantity", "type": "figure", "screens": ["trading"], "code": "web/src/lib/orderEstimate.js",
     "tr": { "name": "En çok alabileceğin adet", "plain": "Kullanılabilir paranla en fazla kaç hisse alabileceğin.", "technical": "%10 fazlası ve komisyon ayrılacağı için, parayı fiyata bölünce çıkan sayıdan daha azdır." },
     "en": { "name": "Most you can buy", "plain": "The largest number of shares your available money can buy.", "technical": "It is lower than your money divided by the price, because an extra 10% and the commission are held." }
+  },
+  {
+    "id": "bist-hours", "type": "concept", "screens": ["market", "trading"], "code": "trading-service/Services/TradingRules.cs",
+    "tr": { "name": "BIST seans saatleri", "plain": "Borsa İstanbul hafta içi 10.00 ile 18.00 arasında açıktır.", "technical": "Saatler Türkiye saatidir. Resmî tatilde kapalı, bazı arife günlerinde yarım gün açıktır. Assay'in sanal borsası tatilleri bilmez; hafta içi her günü açık sayar." },
+    "en": { "name": "BIST trading hours", "plain": "Borsa Istanbul is open on weekdays between 10:00 and 18:00.", "technical": "Times are in Türkiye time. It is closed on public holidays and open half a day on some holiday eves. Assay's virtual exchange does not know holidays; it counts every weekday as open." }
+  },
+  {
+    "id": "us-hours", "type": "concept", "screens": ["market"], "code": "web/src/components/market/WorldPanel.jsx",
+    "tr": { "name": "ABD borsalarının saatleri (NASDAQ, NYSE)", "plain": "NASDAQ ve NYSE hafta içi New York saatiyle 09.30 ile 16.00 arasında açıktır. Bu, Türkiye saatiyle kışın 17.30–00.00, yazın 16.30–23.00 eder.", "technical": "Fark, ABD'nin saatini yılda iki kez değiştirmesinden gelir; Türkiye değiştirmez. ABD tatillerinde kapalıdır. Ana seansın öncesinde ve sonrasında da işlem yapılır; Assay o fiyatları göstermez." },
+    "en": { "name": "US market hours (NASDAQ, NYSE)", "plain": "NASDAQ and NYSE are open on weekdays between 09:30 and 16:00 New York time. In Türkiye time that is 17:30–00:00 in winter and 16:30–23:00 in summer.", "technical": "The gap changes because the US moves its clocks twice a year and Türkiye does not. They are closed on US holidays. Trading also happens before and after the main session; Assay does not show those prices." }
+  },
+  {
+    "id": "world-hours", "type": "concept", "screens": ["market"], "code": "web/src/components/market/WorldPanel.jsx",
+    "tr": { "name": "Avrupa ve Asya borsalarının saatleri", "plain": "Yerel saatle Londra 08.00–16.30, Frankfurt 09.00–17.30, Tokyo 09.00–15.30, Hong Kong 09.30–16.00 arasında açıktır.", "technical": "Türkiye saatiyle Londra ve Frankfurt kışın 11.00–19.30, yazın 10.00–18.30; Tokyo 03.00–09.30, Hong Kong 04.30–11.00 arasıdır. Tokyo ve Hong Kong öğlen ara verir. Dünya sekmesindeki şerit o günün gerçek seansını gösterir." },
+    "en": { "name": "European and Asian market hours", "plain": "In local time London is open 08:00–16:30, Frankfurt 09:00–17:30, Tokyo 09:00–15:30 and Hong Kong 09:30–16:00.", "technical": "In Türkiye time London and Frankfurt are open 11:00–19:30 in winter and 10:00–18:30 in summer; Tokyo 03:00–09:30 and Hong Kong 04:30–11:00. Tokyo and Hong Kong take a lunch break. The strip in the World tab shows the actual session of the day." }
+  },
+  {
+    "id": "session", "type": "concept", "screens": ["market", "trading"], "code": "web/src/lib/marketSession.js",
+    "tr": { "name": "Seans", "plain": "Borsanın alım satıma açık olduğu saat aralığı.", "technical": "Seans dışında fiyat değişmez; ekranda son seansın fiyatı kalır. Seans kapalıyken verilen sanal emir sonraki seansı bekler." },
+    "en": { "name": "Session", "plain": "The hours when an exchange is open for trading.", "technical": "Outside the session the price does not change; the screen keeps the last session's price. A virtual order placed while it is closed waits for the next session." }
+  },
+  {
+    "id": "dividend", "type": "concept", "screens": ["market", "simulator"], "code": null,
+    "tr": { "name": "Temettü", "plain": "Şirketin kârından ortaklarına dağıttığı para.", "technical": "Assay'deki getiri yüzdeleri yalnız fiyat değişimini ölçer, temettüyü saymaz. Temettü dağıtılan gün hissenin fiyatı genellikle dağıtılan tutar kadar düşer." },
+    "en": { "name": "Dividend", "plain": "Money a company pays to its shareholders from its profit.", "technical": "Return percentages in Assay measure only the price change and do not count dividends. On the day a dividend is paid, the share price usually falls by about the amount paid." }
+  },
+  {
+    "id": "net-worth", "type": "figure", "screens": ["overview", "assets"], "code": "portfolio-service/Services/AssetService.cs",
+    "tr": { "name": "Net varlık", "plain": "Kaydettiğin bütün varlıkların bugünkü toplam lira değeri.", "technical": "Her varlık için adet × güncel lira fiyatı, sonra hepsinin toplamı. Dolarla alınan varlık güncel kurla liraya çevrilir. Fiyatı alınamayan varlık toplama girmez. Sanal borsa ve sanal cüzdan dahil değildir." },
+    "en": { "name": "Net worth", "plain": "The total lira value today of all the assets you have recorded.", "technical": "Quantity × current lira price for each asset, then the sum of all. Assets bought in dollars are converted at the current rate. An asset whose price cannot be read is not counted. The virtual exchange and wallet are not included." }
+  },
+  {
+    "id": "allocation", "type": "figure", "screens": ["overview", "assets"], "code": "web/src/lib/portfolioCategories.js",
+    "tr": { "name": "Dağılım (hisse, döviz, altın)", "plain": "Paranın ne kadarının hissede, dövizde ve altında olduğu.", "technical": "Kategorinin değeri ÷ bütün varlıkların değeri × 100. Yanındaki kâr/zarar yüzdesi, o kategorideki varlıkların toplam değerini toplam maliyetleriyle karşılaştırır." },
+    "en": { "name": "Allocation (shares, currencies, gold)", "plain": "How much of your money is in shares, currencies and gold.", "technical": "Value of the category ÷ value of all assets × 100. The profit/loss percentage next to it compares the total value of the assets in that category with their total cost." }
+  },
+  {
+    "id": "holding-profit", "type": "figure", "screens": ["overview", "assets"], "code": "portfolio-service/Services/AssetService.cs",
+    "tr": { "name": "Kâr/zarar (portföy)", "plain": "Bir varlığın bugünkü değeri ile senin ona ödediğin para arasındaki fark.", "technical": "(güncel fiyat − ortalama maliyet) × adet. Varlığı aldığın para biriminde hesaplanır: dolarla aldıysan dolar yazar ve kur değişimi bu sayıya girmez. Satana kadar kesinleşmez." },
+    "en": { "name": "Profit/loss (portfolio)", "plain": "The difference between what an asset is worth today and what you paid for it.", "technical": "(current price − average cost) × quantity. It is calculated in the currency you bought in: if you bought in dollars it shows dollars, and exchange-rate changes are not part of it. It is not final until you sell." }
+  },
+  {
+    "id": "holding-cost", "type": "figure", "screens": ["assets"], "code": "portfolio-service/Services/AssetService.cs",
+    "tr": { "name": "Ortalama maliyet (portföy)", "plain": "Bir varlığın birimi için ortalama ne ödediğin.", "technical": "Alışların toplam tutarı ÷ toplam adet. Örnek: 100 adet ₺10'dan ve 100 adet ₺20'den alındıysa ortalama ₺15'tir. Satış ortalamayı değiştirmez." },
+    "en": { "name": "Average cost (portfolio)", "plain": "What you paid on average for one unit of an asset.", "technical": "Total amount of purchases ÷ total quantity. Example: 100 units at ₺10 and 100 units at ₺20 give an average of ₺15. A sale does not change the average." }
+  },
+  {
+    "id": "portfolio-compare", "type": "section", "screens": ["assets"], "code": "portfolio-service/Services/PortfolioComparer.cs",
+    "tr": { "name": "Portföy kıyası", "plain": "Aynı parayı aynı günlerde altına, dolara ya da BIST 100'e koysaydın bugün ne kadar olurdu, onu gösterir.", "technical": "Her alımın aynı gün aynı tutarla yeniden oynatılır; satışlar da aynı tutarda satış sayılır. İşlem geçmişi bugünkü adediyle tutmayan varlık hesaba katılmaz. Geçmişi anlatır, öneri değildir." },
+    "en": { "name": "Portfolio comparison", "plain": "Shows what you would have today if you had put the same money into gold, dollars or the BIST 100 on the same days.", "technical": "Each of your purchases is replayed on the same day with the same amount; sales count as sales of the same amount. An asset whose history does not match its current quantity is left out. It describes the past and is not a recommendation." }
+  },
+  {
+    "id": "share-split", "type": "concept", "screens": ["assets", "market"], "code": "portfolio-service/Services/SplitAdjuster.cs",
+    "tr": { "name": "Hisse bölünmesi", "plain": "Şirketin bir hisseyi birden çok hisseye bölmesi. Adedin artar, fiyat aynı oranda düşer; toplam değerin değişmez.", "technical": "Örnek: 100 adet ₺50'lik hisse ikiye bölünürse 200 adet ₺25 olur. Assay adedi ve ortalama maliyeti kendisi düzeltir; emin olamazsa uyarı gösterir. Sanal borsadaki hisselere uygulanmaz." },
+    "en": { "name": "Share split", "plain": "A company dividing one share into several. Your quantity goes up and the price goes down by the same ratio; the total value does not change.", "technical": "Example: 100 shares at ₺50 split in two become 200 shares at ₺25. Assay corrects the quantity and the average cost itself; if it is not sure, it shows a warning. It is not applied to shares on the virtual exchange." }
+  },
+  {
+    "id": "price-alert", "type": "concept", "screens": ["market", "trading", "watchlist"], "code": "portfolio-service/Services/PriceAlertChecker.cs",
+    "tr": { "name": "Fiyat alarmı", "plain": "Bir varlığın fiyatı yazdığın hedefe gelince sana bir kez e-posta gönderir.", "technical": "Sunucu 5 dakikada bir kontrol eder; borsa kapalıyken BIST hisselerine bakmaz. Hedefe ulaşan alarm kapanır, yenisini kurman gerekir. Fiyat hedefe değip hemen geri dönerse alarm bunu kaçırabilir. En çok 20 bekleyen alarm kurabilirsin." },
+    "en": { "name": "Price alert", "plain": "Sends you one email when the price of an asset reaches the target you set.", "technical": "The server checks every 5 minutes and skips BIST shares while the exchange is closed. An alert that reaches its target closes; you need to set a new one. If the price touches the target and goes straight back, the alert can miss it. You can have up to 20 waiting alerts." }
+  },
+  {
+    "id": "since-added", "type": "figure", "screens": ["watchlist", "market"], "code": "portfolio-service/Controllers/WatchlistController.cs",
+    "tr": { "name": "Eklendiğinden beri (izleme listesi)", "plain": "Varlığı listeye eklediğin günden bugüne fiyatın yüzde kaç değiştiği. Onu satın almış olman gerekmez.", "technical": "(güncel fiyat − eklendiği andaki fiyat) ÷ eklendiği andaki fiyat × 100. \"Ortalama değişim\" bu yüzdelerin düz ortalamasıdır; her varlık eşit sayılır." },
+    "en": { "name": "Since added (watchlist)", "plain": "How much the price has changed since the day you added the asset to the list, in percent. You do not need to own it.", "technical": "(current price − price when added) ÷ price when added × 100. \"Average change\" is the plain average of these percentages; every asset counts equally." }
+  },
+  {
+    "id": "wallet-total", "type": "figure", "screens": ["wallet"], "code": "web/src/pages/Wallet.jsx",
+    "tr": { "name": "Toplam varlık (sanal cüzdan)", "plain": "Sanal cüzdanındaki lira ve doların lira karşılığı toplamı.", "technical": "Kullanılabilir lira + emirler için ayrılan lira + dolar × güncel kur. Sanal hisselerin dahil değildir; onlar Sanal borsadaki hesap değerindedir. Bütün para sanaldır." },
+    "en": { "name": "Total (virtual wallet)", "plain": "The lira and the dollars in your virtual wallet, added up in lira.", "technical": "Available lira + lira held for orders + dollars × current rate. Your virtual shares are not included; they are in the account value on the virtual exchange. All money is virtual." }
+  },
+  {
+    "id": "deposit-status", "type": "concept", "screens": ["wallet"], "code": "payment-service/Services/PaymentProcessor.cs",
+    "tr": { "name": "Para yükleme neden bekliyor?", "plain": "Yükleme, sahte bankanın cevabını bekler. Onay gelince para cüzdana girer, ret gelirse girmez.", "technical": "Banka cevap vermezse yükleme başarısız sayılmaz; sonuç düzenli olarak yeniden sorulur. Para, onay geldiği anda ve yalnız bir kez yazılır. Aynı anda en çok 5 yükleme bekleyebilir." },
+    "en": { "name": "Why is a deposit waiting?", "plain": "A deposit waits for the answer of the mock bank. If it is approved the money enters the wallet; if it is declined it does not.", "technical": "If the bank does not answer, the deposit is not counted as failed; the result is asked again at intervals. The money is written when the approval arrives, and only once. Up to 5 deposits can wait at the same time." }
+  },
+  {
+    "id": "exchange-quote", "type": "figure", "screens": ["wallet"], "code": "payment-service/Controllers/FxController.cs",
+    "tr": { "name": "Döviz çevirme kuru", "plain": "Sanal lirayı dolara ya da doları liraya çevirirken uygulanan kur. Piyasa kurundan biraz farklıdır.", "technical": "Alırken kura %0,5 eklenir, satarken %0,5 düşülür; bu farka makas denir. Bu yüzden parayı çevirip hemen geri çevirmek küçük bir kayıp bırakır. Teklif 30 saniye geçerlidir." },
+    "en": { "name": "Conversion rate", "plain": "The rate used when you convert virtual lira to dollars or back. It differs slightly from the market rate.", "technical": "0.5% is added when you buy and 0.5% is taken off when you sell; this gap is called the spread. Converting money and straight back therefore leaves a small loss. A quote is valid for 30 seconds." }
+  },
+  {
+    "id": "sim-value", "type": "figure", "screens": ["simulator"], "code": "web/src/lib/monthly.js",
+    "tr": { "name": "Bugünkü değer (simülatör)", "plain": "Her ay aynı tutarda alım yapılsaydı, toplanan varlığın bugün kaç lira edeceği.", "technical": "Her ay tutar ÷ o ayın son fiyatı kadar alınır; toplanan miktar son fiyatla çarpılır. Komisyon, vergi, temettü ve enflasyon dahil değildir. Geçmişi anlatır, geleceği göstermez." },
+    "en": { "name": "Value today (simulator)", "plain": "What the asset would be worth today if the same amount had been bought every month.", "technical": "Each month amount ÷ that month's last price is bought; the total quantity is multiplied by the latest price. Commission, tax, dividends and inflation are not included. It describes the past, not the future." }
+  },
+  {
+    "id": "sim-yearly-return", "type": "figure", "screens": ["simulator"], "code": "web/src/lib/monthly.js",
+    "tr": { "name": "Yıllık getiri (simülatör)", "plain": "Koyduğun paranın yılda ortalama yüzde kaç büyüdüğü.", "technical": "Her alımın ne kadar beklediğini sayan orandır (XIRR). Son aylarda konan para az beklediği için toplam yüzdeden farklı çıkar. 12 aydan az alımda yazılmaz. Risk görünümündeki \"1 yıllık getiri\" yalnız fiyat değişimidir ve başka bir hesaptır." },
+    "en": { "name": "Yearly return (simulator)", "plain": "How much the money you put in grew per year on average, in percent.", "technical": "It is a rate that counts how long each purchase was held (XIRR). It differs from the total percentage because money added in recent months was held only briefly. It is not shown for fewer than 12 purchases. The \"1-year return\" in the Risk view is only the price change and is a different calculation." }
+  },
+  {
+    "id": "sim-lump", "type": "figure", "screens": ["simulator"], "code": "web/src/lib/monthly.js",
+    "tr": { "name": "Tek seferde koysaydın (simülatör)", "plain": "Aynı toplam para her ay yerine ilk ayda bir kerede konsaydı bugün ne kadar olurdu.", "technical": "Toplam para ÷ ilk alımın fiyatı × son fiyat. Fiyat sürekli yükseldiyse tek seferde koymak önde görünür, önce düştüyse geride kalabilir. Hangisinin iyi olacağını önceden söylemez." },
+    "en": { "name": "If invested at once (simulator)", "plain": "What you would have today if the same total had been put in once in the first month instead of every month.", "technical": "Total money ÷ price of the first purchase × latest price. If the price kept rising, investing at once looks ahead; if it fell first, it can end up behind. It does not tell in advance which will be better." }
+  },
+  {
+    "id": "monthly-return", "type": "section", "screens": ["simulator", "market"], "code": "web/src/lib/monthly.js",
+    "tr": { "name": "Aylık getiriler tablosu", "plain": "Fiyatın her ay yüzde kaç değiştiğini yıl yıl gösterir.", "technical": "Hücre = ayın son fiyatı ÷ önceki ayın son fiyatı − 1. Takvim ayına göredir; içinde bulunulan ay \"şimdiye kadar\" demektir. Ortalamayı tek bir uç yıl şişirebilir; bu yüzden ayın kaç yılda arttığı da yazar." },
+    "en": { "name": "Monthly returns table", "plain": "Shows how much the price changed in each month, year by year.", "technical": "Cell = last price of the month ÷ last price of the previous month − 1. It follows calendar months; the current month means \"so far\". One extreme year can inflate the average, so it also shows in how many years the month rose." }
   }
 ]

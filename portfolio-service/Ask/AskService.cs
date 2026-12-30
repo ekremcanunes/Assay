@@ -27,7 +27,7 @@ public sealed class AskLimiter(IOptions<AskOptions> options) : IDisposable
 // "Ekrana sor" akışı: kavramı seç → ekranın sayılarını oku → cevabı yazdır → denetle (PLATFORM-ROADMAP §4.5).
 public class AskService(ClaudeClient claude, ConceptCatalog catalog, ScreenNumbers screenNumbers, ILogger<AskService> logger)
 {
-    public async Task<AskAnswer> AskAsync(string question, string screen, string? symbol, string lang, CancellationToken ct)
+    public async Task<AskAnswer> AskAsync(string question, string screen, string userId, string? symbol, string lang, CancellationToken ct)
     {
         var concepts = (await claude.SelectAsync(question, screen, lang, ct)).Select(id => catalog.Find(id)!).ToList();
         if (concepts.Count == 0) return new AskAnswer("out_of_scope", null, []);
@@ -36,14 +36,17 @@ public class AskService(ClaudeClient claude, ConceptCatalog catalog, ScreenNumbe
         // "Sen kimsin?" sorusuna model cevap yazmaz; metin katalogdadır.
         if (concepts[0].Id == ConceptCatalog.AssistantId) return new AskAnswer("concepts", null, [texts[0]]);
 
+        // Sayılar, kavramın geçtiği ekrandan okunur. Kullanıcı başka bir ekrandaysa bile sorduğu şeyin sayıları gelir;
+        // öteki ekranların sayıları gönderilmez.
+        var source = concepts.Any(c => c.Screens.Contains(screen)) ? screen : concepts.SelectMany(c => c.Screens).FirstOrDefault() ?? screen;
         string? numbers = null;
         try
         {
-            numbers = await screenNumbers.ReadAsync(screen, symbol, lang, ct);
+            numbers = await screenNumbers.ReadAsync(source, concepts.Select(c => c.Id).ToList(), userId, symbol, lang, ct);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
-            logger.LogWarning(ex, "Screen numbers are unavailable for {Screen}; answering from definitions only", screen);
+            logger.LogWarning(ex, "Screen numbers are unavailable for {Screen}; answering from definitions only", source);
         }
 
         var definitions = string.Join("\n\n", texts.Select(t => $"{t.Name}\n{t.Plain}\n{t.Technical}"));
