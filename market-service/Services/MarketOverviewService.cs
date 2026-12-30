@@ -106,7 +106,7 @@ public class MarketOverviewService : IMarketOverviewService
     {
         var quote = await _cache.GetOrSetAsync(CacheKeys.Price("Index", string.Empty, yahooSymbol), async () =>
         {
-            var q = await _yahoo.GetQuoteAsync(yahooSymbol);
+            var q = await _yahoo.GetQuoteAsync(yahooSymbol, isIndex: true);
             if (q == null) return null;
             return new MarketQuote
             {

@@ -6,7 +6,9 @@ namespace market_service.Clients;
 // (GetSplitsAsync hariç: o null döner).
 public interface IYahooFinanceClient
 {
-    Task<YahooQuote?> GetQuoteAsync(string yahooSymbol);
+    // isIndex: Yahoo endekslerde önceki kapanış olarak bazen iki gün öncesini verir (ör. XU100.IS, ^HSI);
+    // bu durumda önceki kapanış aynı cevaptaki günlük mumlardan okunur. Mum boşsa null döner.
+    Task<YahooQuote?> GetQuoteAsync(string yahooSymbol, bool isIndex = false);
 
     // Kapanış serisi (sparkline). Quote ile aynı endpoint, yalnızca range farklı.
     Task<List<decimal>> GetCloseSeriesAsync(string yahooSymbol, string range);

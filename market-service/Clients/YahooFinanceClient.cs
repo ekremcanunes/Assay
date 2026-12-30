@@ -9,12 +9,12 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
 {
     
 
-    public async Task<YahooQuote?> GetQuoteAsync(string yahooSymbol) // Yahoo Finance üzerinden belirli bir sembolün güncel fiyat bilgisini alır.
+    public async Task<YahooQuote?> GetQuoteAsync(string yahooSymbol, bool isIndex = false) // Yahoo Finance üzerinden belirli bir sembolün güncel fiyat bilgisini alır.
 
     {
         try
         {
-            using var doc = await GetChartAsync(yahooSymbol, $"interval=1d&range=1d");
+            using var doc = await GetChartAsync(yahooSymbol, $"interval=1d&range={(isIndex ? "5d" : "1d")}");
             if (doc is null) return null;
 
             var result = doc.RootElement.GetProperty("chart").GetProperty("result"); // Chart verisi alınıyor.
@@ -27,7 +27,9 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
             if (!TryGetDecimal(meta, "regularMarketPrice", out var price))
                 throw new SourceUnavailableException("Yahoo response has no price");
 
-            decimal? prevClose = TryGetDecimal(meta, "previousClose", out var pc) ? pc   // Önce previousClose deneniyor
+            var marketTime = TryGetUnixTime(meta, "regularMarketTime");
+            decimal? prevClose = isIndex ? CloseBefore(result[0], marketTime)
+                : TryGetDecimal(meta, "previousClose", out var pc) ? pc   // Önce previousClose deneniyor
                 : TryGetDecimal(meta, "chartPreviousClose", out var cpc) ? cpc : null; // Yoksa chartPreviousClose kullanılıyor
 
             // Seans sınırları: currentTradingPeriod.regular { start, end } (Unix saniye)
@@ -45,7 +47,7 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
                 Volume: meta.TryGetProperty("regularMarketVolume", out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt64() : null,
                 Currency: meta.TryGetProperty("currency", out var c) ? c.GetString() ?? "USD" : "USD",
                 Exchange: meta.TryGetProperty("exchangeName", out var e) ? e.GetString() ?? string.Empty : string.Empty,
-                MarketTime: TryGetUnixTime(meta, "regularMarketTime"),
+                MarketTime: marketTime,
                 SessionStart: hasSession ? TryGetUnixTime(session, "start") : null,
                 SessionEnd: hasSession ? TryGetUnixTime(session, "end") : null);
         }
@@ -54,6 +56,19 @@ public class YahooFinanceClient(HttpClient httpClient, ILogger<YahooFinanceClien
             logger.LogError(ex, "Failed to get Yahoo quote for {Symbol}", LogSanitizer.ForLog(yahooSymbol));
             throw new SourceUnavailableException("Yahoo response unreadable", ex);
         }
+    }
+
+    // Son işlem gününden bir önceki günlük mumun kapanışı. Mumun zamanı seansın açılışıdır: aynı günün mumu son işleme
+    // 12 saatten yakın, önceki günün mumu 24 saatten uzaktır; bu yüzden borsanın saat dilimi gerekmez.
+    private static decimal? CloseBefore(JsonElement chart, DateTimeOffset? marketTime)
+    {
+        if (marketTime is not { } last || !chart.TryGetProperty("timestamp", out var stamps)) return null;
+        var limit = last.ToUnixTimeSeconds() - 12 * 3600;
+        var closes = chart.GetProperty("indicators").GetProperty("quote")[0].GetProperty("close");
+        for (var i = stamps.GetArrayLength() - 1; i >= 0; i--)
+            if (stamps[i].GetInt64() <= limit)
+                return closes[i].ValueKind == JsonValueKind.Number ? closes[i].GetDecimal() : null;
+        return null;
     }
 
     public async Task<List<decimal>> GetCloseSeriesAsync(string yahooSymbol, string range)
