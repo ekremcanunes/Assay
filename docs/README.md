@@ -22,7 +22,7 @@ Proje dokümanları bu klasörde, numaralı kategori klasörleri altında tutulu
 - [10-standards/LOGGING.md](10-standards/LOGGING.md) — Loglama standardı: stdout+JSON kuralı, seviye politikası, ne loglanmaz, docker rotasyonu, AWS'ye geçiş adımları, dev'de log toplama, metrik, panel ve alarm. **Log yazan veya log altyapısına dokunan değişikliklerde zorunlu okuma.**
 - [10-standards/WRITING.md](10-standards/WRITING.md) — Yazım standardı (Basit Teknik Türkçe, ASD-STE100 uyarlaması): kısa cümle, emir kipi, kural kimliği. **Standart dokümanı veya agent talimatı yazmadan önce zorunlu okuma.**
 - [20-modules/GOLD-MODULE.md](20-modules/GOLD-MODULE.md) — Altın modülü tasarımı.
-- [20-modules/PAYMENT-MODULE.md](20-modules/PAYMENT-MODULE.md) — Ödeme ve sanal borsa: servisler, para yükleme akışı, defter, döviz çevirme, emir akışı, event'ler, sahte bankanın ayarları, kurulum.
+- [20-modules/PAYMENT-MODULE.md](20-modules/PAYMENT-MODULE.md) — Cüzdan ve Portföy: servisler, para yükleme akışı, defter, döviz çevirme, emir akışı, event'ler, sahte bankanın ayarları, kurulum.
 - [20-modules/SCREENS.md](20-modules/SCREENS.md) — Ekranların içeriği ve davranışı (taslak; DESIGN.md'den taşınan ham notlar).
 - [30-operations/COMMANDS.md](30-operations/COMMANDS.md) — Komut rehberi: Docker, Redis, Kratos, psql, EF Core, hata ayıklama sırası.
 - [40-learning/DOCKER-LEARNING.md](40-learning/DOCKER-LEARNING.md) — Docker öğrenme notları.
@@ -31,7 +31,6 @@ Proje dokümanları bu klasörde, numaralı kategori klasörleri altında tutulu
 - [40-learning/PROD-PIPELINE-GUNLUGU.md](40-learning/PROD-PIPELINE-GUNLUGU.md) — Prod pipeline günlüğü (2026-09-26/27): Kratos sırları, compose image/build ayrımı, deploy.sh tasarımı, OIDC `sub` olayı, pipeline tetikleme sorunu ve "deploy birimi" kök nedeni.
 - [40-learning/PLAYWRIGHT-LEARNING.md](40-learning/PLAYWRIGHT-LEARNING.md) — Playwright & render notları: projede client/server ayrımı (SSR yok, CSR), Playwright'ın katkısı, Claude uygulaması karşılaştırması, npm/npx, MCP kapsamı.
 - [50-planning/BACKLOG.md](50-planning/BACKLOG.md) — Sonraya bırakılan işler: sorun, seçenekler, öneri (ilk madde: kayıtta hesabın OTP'den önce oluşması).
-- [50-planning/UI-REVIEW.md](50-planning/UI-REVIEW.md) — Ön yüz inceleme raporu: tasarım tutarsızlıkları (P1–P3), uygulama durumu ve verilen kararlar.
 - [50-planning/PLATFORM-ROADMAP.md](50-planning/PLATFORM-ROADMAP.md) — Platform yol haritası: iki ayrı proje (Assay = platform ve işletim, AI projesi = model ve ölçüm), sıra (Terraform → prod ve izlemesi → AI projesi → Kubernetes), Terraform kuralları, dondurulan ürün işleri. **Yeni iş seçmeden önce oku.**
 - [40-learning/NGINX-LEARNING.md](40-learning/NGINX-LEARNING.md) — Nginx & reverse proxy notları: nginx.conf satır satır, `proxy_pass` sondaki `/` kuralı, Compose DNS, session cookie akışı, rebuild gerekliliği, proxy atlamayı engelleme.
 - [40-learning/LOG-ALTYAPISI.pptx](40-learning/LOG-ALTYAPISI.pptx) — Log altyapısı sunumu (12 slayt): logun yolu, ortak şema, istek numarası, uyum standartları, dev ve prod farkı, canlı denemeden çıkan dersler.

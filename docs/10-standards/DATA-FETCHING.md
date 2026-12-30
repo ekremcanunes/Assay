@@ -12,20 +12,19 @@ Bu doküman uygulamanın veriyi nasıl çektiğini ve **React Query'nin tam olar
 flowchart TD
     subgraph RQ["React Query — sunucu verisi (cache'li)"]
       H["useHoldings()  →  key: ['holdings']"]
-      D["useDashboard() →  key: ['dashboard']"]
+      T["usePositions() · useOrders() · useWallet()"]
       M["mutations: buy / sell / update / delete"]
     end
 
     QC["QueryClient (App.jsx)\nvarsayılan staleTime 60s · refetchOnWindowFocus off"] --> RQ
 
-    H --> Assets["Portföy (Assets.jsx)"]
-    H --> Analytics["Analytics.jsx"]
-    D --> Overview["Overview.jsx"]
+    H --> Tracking["Varlık takibi (Tracking.jsx)"]
+    T --> Portfolio["Portföy (Portfolio.jsx)"]
+    T --> Overview["Overview.jsx"]
     M --> AddAsset["AddAsset.jsx (buy)"]
-    M --> Assets
+    M --> Tracking
 
     M -. "invalidate" .-> H
-    M -. "invalidate" .-> D
 
     subgraph NoRQ["React Query DIŞI (bilinçli)"]
       Auth["AuthProvider / Login / Register\n→ Kratos, fetch"]
@@ -33,7 +32,7 @@ flowchart TD
     end
 ```
 
-**Özet:** React Query yalnızca **portföy + dashboard** verisini ve **al-sat mutation'larını** yönetir. Auth (Kratos) ve canlı hisse araması bilinçli olarak dışında.
+**Özet:** React Query sunucu verisini ve mutation'ları yönetir. Portföy ile Varlık takibi ayrı sorgular kullanır; biri değişince öteki tazelenmez. Auth (Kratos) ve canlı hisse araması bilinçli olarak dışında.
 
 ---
 
@@ -43,7 +42,7 @@ flowchart TD
 | Dosya | İçerik |
 |-------|--------|
 | [`src/App.jsx`](src/App.jsx) | `QueryClientProvider` + `QueryClient` ayarı (`staleTime: 60_000`, `refetchOnWindowFocus: false`, `retry: 1`). Buradaki `staleTime` yalnızca sunucu tazelik bilgisi göndermeyen sorgular için geçerlidir (bkz. §2.1). |
-| [`src/hooks/queries.js`](src/hooks/queries.js) | Tüm hook'lar burada: `useHoldings`, `useDashboard`, `useRecentTransactions` (Genel Bakış, son 5 işlem; anahtar `['transactions', 'recent', n]`) + `useBuyAsset/useSellAsset/useUpdateAsset/useDeleteAsset`. Mutation'lar başarıda `['holdings']`, `['dashboard']` ve `['transactions']`'ı **invalidate** eder. |
+| [`src/hooks/queries.js`](src/hooks/queries.js) | Tüm hook'lar burada: `useHoldings`, `useRecentTransactions` (Varlık takibi, son 5 işlem; anahtar `['transactions', 'recent', n]`) + `useBuyAsset/useSellAsset/useUpdateAsset/useDeleteAsset`. Mutation'lar başarıda `['holdings']`, `['dashboard']` ve `['transactions']`'ı **invalidate** eder. |
 
 ### 2.1 Tazelik kuralı: süreyi sunucu belirler
 
@@ -77,14 +76,13 @@ Sonuç:
 ### Sayfa bazında kullanım
 | Sayfa | Kullanılan hook | Query key | Ne için |
 |-------|-----------------|-----------|---------|
-| [`Overview.jsx`](src/pages/Overview.jsx) | `useDashboard()` | `['dashboard']` | Net varlık + dağılım özeti |
-| [`Assets.jsx`](src/pages/Assets.jsx) (Portföy) | `useHoldings()` + `useSellAsset` + `useUpdateAsset` + `useDeleteAsset` | `['holdings']` | Portföy listesi (3 tab tek fetch'ten filtrelenir) + sat/düzenle/sil |
-| [`Analytics.jsx`](src/pages/Analytics.jsx) | `useHoldings()` | `['holdings']` | Tür dağılımı pie chart (aynı cache'ten, ekstra istek yok) |
+| [`Overview.jsx`](../../web/src/pages/Overview.jsx) | `useWallet` · `usePositions` · `useOrders` · `useFunding` · `useMarketOverview` | Portföy ile aynı anahtarlar | Hesap değeri, en büyük hisseler, son emirler, piyasa özeti |
+| [`Tracking.jsx`](../../web/src/pages/Tracking.jsx) (Varlık takibi) | `useHoldings()` + `useSellAsset` + `useUpdateAsset` + `useDeleteAsset` · `useRecentTransactions` · `usePortfolioComparison` | `['holdings']` · `['transactions', 'recent', n]` · `['dashboard', 'compare']` | Kayıt listesi, düzenle/satış ekle/sil, son işlemler, kıyas |
 | [`AddAsset.jsx`](src/pages/AddAsset.jsx) | `useBuyAsset()` + `usePriceOnDate()` | — (mutation) · `['price-on-date', symbol, assetType, date]` (query) | Varlık alımı; sonrası otomatik tazeleme · Tarihe göre fiyat otomatik doldurma |
 | [`Wallet.jsx`](src/pages/Wallet.jsx) | `useWallet` · `useMovements` · `useDeposits` | `['wallet']` · `['wallet-movements']` · `['deposits']` | Bekleyen yükleme varken `deposits` 2 sn'de bir tazelenir; durum değişince cüzdan yenilenir. `wallet`: emirler için ayrılan para varken 10 sn'de bir tazelenir; bakiye değişince hareketler yenilenir |
-| [`Trading.jsx`](src/pages/Trading.jsx) | `usePositions` · `useOrders` · `useTradeSummary` · `useOrderPreview` · `useFunding` · `useInstrumentNames` | `['trade-positions']` · `['trade-orders']` · `['trade-summary']` · `['trade-preview', symbol, quantity]` · `['wallet-funding']` · `['instrument', market, symbol]` | `orders`: para ayrılırken 2 sn, fiyat beklerken 30 sn; açık emir yoksa tazelenmez. `wallet-funding` (başlangıç parası) yükleme ve döviz çevirme sonrası yenilenir. Hisse adları `useInstrument` ile aynı önbelleği kullanır |
+| [`Portfolio.jsx`](../../web/src/pages/Portfolio.jsx) (Portföy) | `usePositions` · `useOrders` · `useTradeSummary` · `useOrderPreview` · `useFunding` · `useInstrumentNames` | `['trade-positions']` · `['trade-orders']` · `['trade-summary']` · `['trade-preview', symbol, quantity]` · `['wallet-funding']` · `['instrument', market, symbol]` | `orders`: para ayrılırken 2 sn, fiyat beklerken 30 sn; açık emir yoksa tazelenmez. `wallet-funding` (başlangıç parası) yükleme ve döviz çevirme sonrası yenilenir. Hisse adları `useInstrument` ile aynı önbelleği kullanır |
 
-**Önemli:** `Assets` ve `Analytics` aynı `['holdings']` key'ini paylaşır → **tek istek**, ikisi de cache'ten beslenir (dedup).
+**Önemli:** `Portfolio` ve `Overview` aynı anahtarları paylaşır → **tek istek**, ikisi de cache'ten beslenir (dedup).
 
 ### Piyasa sorguları (ek)
 
@@ -97,12 +95,12 @@ Sonuç:
 | `useMonthlyCloses()` | `['monthly-closes', market, symbol, assetType]` | Sunucu (§2.1) | Son 10 yılın ay sonu kapanışları |
 | `useWorldIndices()` | `['world-indices']` | Sunucu (§2.1) | Dünya endeksleri ve seans saatleri |
 | `useRiskReturn()` | `['risk-return']` | Sunucu (§2.1) | BIST 30 getiri ve oynaklık |
-| `usePortfolioComparison()` | `['dashboard', 'compare']` | Sunucu (§2.1) | Portföy kıyası; al-sat sonrası yenilenir |
+| `usePortfolioComparison()` | `['dashboard', 'compare']` | Sunucu (§2.1) | Varlık kıyası; kayıt değişince yenilenir |
 | `useAsk()` | — (mutation) | — | Ekrana sor; `POST /api/ask`. Cevap önbelleğe yazılmaz |
 | `useAlerts()` | `['alerts']` | 60 sn | Fiyat alarmları. Fiyat içermez; ekran açıkken 5 dakikada bir yenilenir |
 | `useMarketOverview()` | `['market-overview']` | Sunucu (§2.1) | BIST 30 + endeks + döviz/altın |
 
-`useHoldings()` ve `useDashboard()` da `staleTime` değerini sunucudan alır.
+`useHoldings()` da `staleTime` değerini sunucudan alır.
 
 **`usePriceOnDate` özellikleri:**
 - Sorgu yalnızca `symbol`, `assetType`, `date` hepsi hazırsa çalışır (`enabled` koşulu).
@@ -128,18 +126,7 @@ Sonuç:
 
 ---
 
-## 4. Ne kadarını kullanıyoruz? (kapsam)
-
-- **Sorgular (queries):** 2 adet — `['holdings']`, `['dashboard']`.
-- **Mutation:** 4 adet — buy / sell / update / delete (hepsi otomatik invalidation'lı).
-- **Kapsanan sayfa:** 4 (Overview, Portföy, Analytics, AddAsset).
-- **Kapsanmayan:** auth (3 dosya) + canlı arama — bilinçli dışarıda.
-
-Yani React Query "her yerde" değil; sadece **cache'ten fayda gören sunucu verisinde** (portföy/dashboard). Kısa ömürlü/akış verisi (auth, arama) sade `fetch`/axios ile kalıyor.
-
----
-
-## 5. Kazanımlar
+## 4. Kazanımlar
 
 - Tab geçişi ve sayfa gezinmesi: cache'ten **anında**, arkada sessiz yenileme (stale-while-revalidate).
 - Aynı veriyi isteyen sayfalar **tek istek** (dedup).

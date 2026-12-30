@@ -13,80 +13,76 @@ screens:
     title: "Genel bakış"
     route: "/overview"
     blocks:
-      - id: networth
-        label: "Net varlık"
+      - id: overview-account
+        label: "Hesap değeri ve dağılım"
         h: 2
-        source: server
-        hook: "useDashboard"
-        endpoint: "GET /api/dashboard"
+        source: client
+        hook: "useAccount"
+        endpoint: "GET /api/payments/wallet · /wallet/funding · GET /api/trading/positions"
         chain:
-          - { label: "Overview.jsx · useDashboard", icon: browser }
-          - { label: "GET /api/dashboard", icon: shield }
-          - { label: "AssetService.GetDashboardAsync", icon: calc }
-          - { label: "Postgres · Assets (miktar)", icon: db }
-          - { label: "market-service /prices → Redis → Yahoo · Frankfurter", icon: bolt }
-        calc: "Toplam = Σ (miktar × güncel TL fiyatı). Sunucuda toplanır."
-        why: "Tek büyük sayı. Fiyat eşlemesi sunucuda yapıldığı için toplam da orada alınır."
-        file: portfolio-service/Services/AssetService.cs
-      - id: allocation
-        label: "Dağılım çubuğu"
+          - { label: "Overview.jsx · AccountCard.jsx", icon: browser }
+          - { label: "useAccount: Portföy ile aynı hesap", icon: calc }
+          - { label: "payment-service (bakiye) · trading-service (pozisyon)", icon: server }
+        calc: "Hesap değeri = kullanılabilir + ayrılan + hisseler. Yalnız TL sayılır; cüzdandaki dolar dahil değildir."
+        why: "Portföy ile aynı hook kullanılır; iki ekran birbiriyle çelişmez. Varlık takibi'nin sayıları buraya girmez."
+        file: web/src/hooks/useAccount.js
+      - id: overview-day
+        label: "Bugünkü değişim"
         h: 1
         source: client
-        hook: "useHoldings"
-        endpoint: "GET /api/assets"
+        hook: "useAccount"
+        endpoint: "GET /api/trading/positions"
         chain:
-          - { label: "Overview.jsx · useHoldings", icon: browser }
-          - { label: "GET /api/assets (varlık listesi)", icon: shield }
-          - { label: "summarizeCategories: kategori değeri, payı, K/Z %", icon: calc }
-        calc: "Kategori değeri, payı ve K/Z yüzdesi varlık listesinden tarayıcıda hesaplanır. Pay = kategori ÷ toplam."
-        why: "Portföy sayfasıyla aynı fonksiyon kullanılır; iki ekran birbiriyle çelişmez. Renkler kategori token'larıdır, kâr/zarar anlamı taşımaz."
-        file: web/src/lib/portfolioCategories.js
+          - { label: "AccountCard.jsx", icon: browser }
+          - { label: "trading-service: pozisyon, fiyat, önceki kapanış", icon: server }
+          - { label: "Σ (fiyat − önceki kapanış) × adet", icon: calc }
+        calc: "Bir hissenin fiyatı ya da önceki kapanışı yoksa toplam yazılmaz."
+        why: "Eksik fiyatla toplam almak yanlış bir sayı gösterirdi. Boş göstermek daha doğrudur."
+        file: web/src/hooks/useAccount.js
 
   - id: portfoy
     title: "Portföy"
-    route: "/assets"
+    route: "/portfolio"
     blocks:
-      - id: total
-        label: "Toplam ve K/Z %"
+      - id: account
+        label: "Hesap değeri ve başlangıç"
+        h: 2
+        source: client
+        hook: "useAccount (useWallet · usePositions · useFunding)"
+        endpoint: "GET /api/payments/wallet · /wallet/funding · GET /api/trading/positions"
+        chain:
+          - { label: "Portfolio.jsx · AccountCard.jsx", icon: browser }
+          - { label: "payment-service: bakiye ve net yükleme (defter)", icon: db }
+          - { label: "trading-service: pozisyon + market-service fiyatı", icon: server }
+          - { label: "Hesap değeri = kullanılabilir + ayrılan + hisseler", icon: calc }
+        calc: "Kâr/zarar = hesap değeri − başlangıç. Başlangıç, yükleme ve döviz çevirme satırlarının TL toplamıdır."
+        why: "Bu tanımla toplam kâr/zarar, açık ve gerçekleşen kâr/zararın toplamına eşittir."
+        file: web/src/hooks/useAccount.js
+      - id: held
+        label: "Emirler için ayrılan"
+        h: 1
+        source: db
+        hook: "useWallet"
+        endpoint: "GET /api/payments/wallet"
+        chain:
+          - { label: "AccountSummary.jsx", icon: browser }
+          - { label: "WalletController", icon: shield }
+          - { label: "Postgres · Accounts (Kind = Held)", icon: db }
+        calc: "Hesap yoktur; defterin tuttuğu bakiyedir. Tutarın kendisi emir verilirken belirlenir (Akış 16)."
+        why: "İade event ile saniyeler sonra gelir. Ayrılan para varken ekran bakiyeyi 10 saniyede bir yeniden okur."
+        file: payment-service/Controllers/WalletController.cs
+      - id: share
+        label: "Portföy payı"
         h: 1
         source: client
-        hook: "usePortfolioSummary"
-        endpoint: "GET /api/assets"
+        hook: "usePositions"
+        endpoint: "GET /api/trading/positions"
         chain:
-          - { label: "Assets.jsx · usePortfolioSummary", icon: browser }
-          - { label: "GET /api/assets (varlık listesi)", icon: shield }
-          - { label: "summarizeCategories(..., ['All'])", icon: calc }
-        calc: "Yüzde = (Σ değer − Σ maliyet) ÷ Σ maliyet. Tüm varlıklar tek kategori sayılarak tarayıcıda hesaplanır."
-        why: "Kategori kartlarıyla aynı fonksiyon kullanılır; şerit ile kartlar asla çelişmez."
-        file: web/src/hooks/usePortfolioSummary.js
-      - id: category
-        label: "Kategori kartları + mini grafik"
-        h: 3
-        source: client
-        hook: "usePortfolioSummary · usePriceHistory('1y')"
-        endpoint: "GET /api/assets · GET /api/market/history/{symbol}"
-        chain:
-          - { label: "CategoryCard.jsx", icon: browser }
-          - { label: "summarizeCategories → değer, K/Z %", icon: calc }
-          - { label: "Mini grafik: temsilci seri (BIST 100 · USD/TRY · gram altın)", icon: chart }
-          - { label: "market-service /history → Redis (1 sa) → Yahoo", icon: bolt }
-        calc: "Kart değeri ve yüzdesi tarayıcıda toplanır. Mini grafik portföy değeri değildir; kategorinin temsilci serisidir."
-        why: "Kullanıcı kategorinin piyasada nasıl gittiğini görür. Grafiğin altında hangi seri olduğu yazar (veri dürüstlüğü)."
-        file: web/src/lib/portfolioCategories.js
-      - id: holding
-        label: "Varlık satırı K/Z"
-        h: 2
-        source: server
-        hook: "useHoldings"
-        endpoint: "GET /api/assets"
-        chain:
-          - { label: "HoldingsList.jsx", icon: browser }
-          - { label: "GET /api/assets", icon: shield }
-          - { label: "AssetService.MapToHolding", icon: calc }
-          - { label: "Postgres · AvgCostBasis + market-service fiyatı", icon: db }
-        calc: "K/Z = (güncel fiyat − ortalama maliyet) × miktar, alış para biriminde."
-        why: "USD ile alınan hisse USD fiyatla karşılaştırılır; kur etkisi hisse performansına karışmaz."
-        file: portfolio-service/Services/AssetService.cs
+          - { label: "PositionList.jsx", icon: browser }
+          - { label: "Hissenin değeri ÷ bütün sanal hisselerin değeri", icon: calc }
+        calc: "Pay = fiyat × adet ÷ toplam. Nakit toplama girmez."
+        why: "Paranın hangi hissede toplandığını gösterir. Kâr ya da zarar anlatmaz."
+        file: web/src/components/trading/PositionList.jsx
 
   - id: piyasa
     title: "Piyasalar"
@@ -174,9 +170,55 @@ screens:
         why: "Getiri tek başına yanıltır; aynı getiriye çok daha sert bir yoldan gelinmiş olabilir. 200 günden az verisi olan hisse gösterilmez."
         file: market-service/Services/RiskReturnService.cs
 
+  - id: takip
+    title: "Varlık takibi"
+    route: "/tracking"
+    blocks:
+      - id: total
+        label: "Toplam ve K/Z %"
+        h: 1
+        source: client
+        hook: "usePortfolioSummary"
+        endpoint: "GET /api/assets"
+        chain:
+          - { label: "Tracking.jsx · usePortfolioSummary", icon: browser }
+          - { label: "GET /api/assets (varlık listesi)", icon: shield }
+          - { label: "summarizeCategories(..., ['All'])", icon: calc }
+        calc: "Yüzde = (Σ değer − Σ maliyet) ÷ Σ maliyet. Tüm varlıklar tek kategori sayılarak tarayıcıda hesaplanır."
+        why: "Kategori kartlarıyla aynı fonksiyon kullanılır; şerit ile kartlar asla çelişmez."
+        file: web/src/hooks/usePortfolioSummary.js
+      - id: category
+        label: "Kategori kartları + mini grafik"
+        h: 3
+        source: client
+        hook: "usePortfolioSummary · usePriceHistory('1y')"
+        endpoint: "GET /api/assets · GET /api/market/history/{symbol}"
+        chain:
+          - { label: "CategoryCard.jsx", icon: browser }
+          - { label: "summarizeCategories → değer, K/Z %", icon: calc }
+          - { label: "Mini grafik: temsilci seri (BIST 100 · USD/TRY · gram altın)", icon: chart }
+          - { label: "market-service /history → Redis (1 sa) → Yahoo", icon: bolt }
+        calc: "Kart değeri ve yüzdesi tarayıcıda toplanır. Mini grafik kayıtların değeri değildir; kategorinin temsilci serisidir."
+        why: "Kullanıcı kategorinin piyasada nasıl gittiğini görür. Grafiğin altında hangi seri olduğu yazar (veri dürüstlüğü)."
+        file: web/src/lib/portfolioCategories.js
+      - id: holding
+        label: "Varlık satırı K/Z"
+        h: 2
+        source: server
+        hook: "useHoldings"
+        endpoint: "GET /api/assets"
+        chain:
+          - { label: "HoldingsList.jsx", icon: browser }
+          - { label: "GET /api/assets", icon: shield }
+          - { label: "AssetService.MapToHolding", icon: calc }
+          - { label: "Postgres · AvgCostBasis + market-service fiyatı", icon: db }
+        calc: "K/Z = (güncel fiyat − ortalama maliyet) × miktar, alış para biriminde."
+        why: "USD ile alınan hisse USD fiyatla karşılaştırılır; kur etkisi hisse performansına karışmaz."
+        file: portfolio-service/Services/AssetService.cs
+
   - id: alim
-    title: "Alım"
-    route: "/assets/buy"
+    title: "Alım ekle"
+    route: "/tracking/buy"
     blocks:
       - id: calendar
         label: "Fiyatlı takvim"
@@ -204,8 +246,26 @@ screens:
           - { label: "PriceOnDateService → Redis (30 gün; yoksa 5 dk)", icon: bolt }
           - { label: "deviationOf: %5 uyarı, %20 onay", icon: calc }
         calc: "O günün gerçek fiyatı sunucudan gelir. Girilen fiyatla sapma tarayıcıda hesaplanır."
-        why: "Yanlış girilen fiyat portföy maliyetini kalıcı bozar. Eşik gürültünün (~%0,5) 10 katı; boşuna uyarmaz."
+        why: "Yanlış girilen fiyat kaydın maliyetini kalıcı bozar. Eşik gürültünün (~%0,5) 10 katı; boşuna uyarmaz."
         file: market-service/Services/PriceOnDateService.cs
+
+  - id: simulator
+    title: "Simülatör"
+    route: "/simulator"
+    blocks:
+      - id: simvalue
+        label: "Bugünkü değer ve yıllık getiri"
+        h: 2
+        source: client
+        hook: "useMonthlyCloses"
+        endpoint: "GET /api/market/monthly/{symbol}"
+        chain:
+          - { label: "Simulator.jsx", icon: browser }
+          - { label: "Ay sonu kapanışları (en çok 10 yıl)", icon: shield }
+          - { label: "simulate(): her ay aynı tutarda alım", icon: calc }
+        calc: "Değer = toplanan miktar × son fiyat. Yıllık getiri XIRR'dır: her alımın bekleme süresini sayar; 12 aydan az alımda yazılmaz."
+        why: "Son ayda konan para ile ilk ayda konan para aynı süre beklemez. Düz yüzde bunu gizler."
+        file: web/src/lib/monthly.js
 
   - id: durum
     title: "Durum şeridi"
@@ -243,68 +303,6 @@ screens:
         calc: "Ortam ve sürüm ortam değişkenlerinden okunur; sürüm image tag'i (commit SHA). DB süresi `SELECT 1` ile ölçülür."
         why: "Hepsi gerçek veri. Uydurma 'canlı' gösterge yerine sistemin kendi ölçümü gösterilir."
         file: portfolio-service/Controllers/SystemController.cs
-
-  - id: sanal
-    title: "Sanal borsa"
-    route: "/trading"
-    blocks:
-      - id: account
-        label: "Hesap değeri ve başlangıç"
-        h: 2
-        source: client
-        hook: "useWallet · usePositions · useFunding"
-        endpoint: "GET /api/payments/wallet · /wallet/funding · GET /api/trading/positions"
-        chain:
-          - { label: "Trading.jsx", icon: browser }
-          - { label: "payment-service: bakiye ve net yükleme (defter)", icon: db }
-          - { label: "trading-service: pozisyon + market-service fiyatı", icon: server }
-          - { label: "Hesap değeri = kullanılabilir + ayrılan + hisseler", icon: calc }
-        calc: "Kâr/zarar = hesap değeri − başlangıç. Başlangıç, yükleme ve döviz çevirme satırlarının TL toplamıdır."
-        why: "Bu tanımla toplam kâr/zarar, açık ve gerçekleşen kâr/zararın toplamına eşittir."
-        file: web/src/pages/Trading.jsx
-      - id: held
-        label: "Emirler için ayrılan"
-        h: 1
-        source: db
-        hook: "useWallet"
-        endpoint: "GET /api/payments/wallet"
-        chain:
-          - { label: "AccountSummary.jsx", icon: browser }
-          - { label: "WalletController", icon: shield }
-          - { label: "Postgres · Accounts (Kind = Held)", icon: db }
-        calc: "Hesap yoktur; defterin tuttuğu bakiyedir. Tutarın kendisi emir verilirken belirlenir (Akış 16)."
-        why: "İade event ile saniyeler sonra gelir. Ayrılan para varken ekran bakiyeyi 10 saniyede bir yeniden okur."
-        file: payment-service/Controllers/WalletController.cs
-      - id: share
-        label: "Portföy payı"
-        h: 1
-        source: client
-        hook: "usePositions"
-        endpoint: "GET /api/trading/positions"
-        chain:
-          - { label: "PositionList.jsx", icon: browser }
-          - { label: "Hissenin değeri ÷ bütün sanal hisselerin değeri", icon: calc }
-        calc: "Pay = fiyat × adet ÷ toplam. Nakit toplama girmez."
-        why: "Paranın hangi hissede toplandığını gösterir. Kâr ya da zarar anlatmaz."
-        file: web/src/components/trading/PositionList.jsx
-
-  - id: simulator
-    title: "Simülatör"
-    route: "/simulator"
-    blocks:
-      - id: simvalue
-        label: "Bugünkü değer ve yıllık getiri"
-        h: 2
-        source: client
-        hook: "useMonthlyCloses"
-        endpoint: "GET /api/market/monthly/{symbol}"
-        chain:
-          - { label: "Simulator.jsx", icon: browser }
-          - { label: "Ay sonu kapanışları (en çok 10 yıl)", icon: shield }
-          - { label: "simulate(): her ay aynı tutarda alım", icon: calc }
-        calc: "Değer = toplanan miktar × son fiyat. Yıllık getiri XIRR'dır: her alımın bekleme süresini sayar; 12 aydan az alımda yazılmaz."
-        why: "Son ayda konan para ile ilk ayda konan para aynı süre beklemez. Düz yüzde bunu gizler."
-        file: web/src/lib/monthly.js
 
   - id: sor
     title: "Ekrana sor"

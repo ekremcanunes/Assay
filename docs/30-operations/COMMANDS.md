@@ -109,8 +109,7 @@ curl -X DELETE http://localhost:4434/admin/identities/<identity-id>   # kullanı
 
 ```bash
 # Portfolio servisi (session cookie gerekir)
-curl -b "ory_session=<token>" http://localhost:5001/api/portfolios
-curl -b "ory_session=<token>" http://localhost:5001/api/dashboard
+curl -b "ory_session=<token>" http://localhost:5001/api/assets
 
 # Market servisi (session cookie ve servisler arası anahtar gerekir)
 curl -b "ory_session=<token>" -H "X-Internal-Key: <INTERNAL_API_KEY>" "http://localhost:5002/api/market/prices?symbols=USD,AAPL,BTC"

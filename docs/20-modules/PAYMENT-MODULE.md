@@ -1,7 +1,8 @@
-# Ödeme ve Sanal Borsa Modülü
+# Cüzdan ve Portföy Modülü
 
-Bu dosya sanal cüzdanın, para yüklemenin, döviz çevirmenin ve sanal borsanın mimarisini anlatır.
+Bu dosya sanal cüzdanın, para yüklemenin, döviz çevirmenin ve Portföy'deki emirlerin mimarisini anlatır.
 Amaç: para akışını ve hata durumlarını tek yerden okumak. Bütün para sanaldır; gerçek kart ve gerçek banka yoktur.
+Elle tutulan kayıtlar (Varlık takibi) bu modülde değildir; `portfolio-service`'tedir ve cüzdana dokunmaz.
 
 ---
 
@@ -89,7 +90,7 @@ Zaman aşımı başarısızlık sayılmaz. Neden: sağlayıcı isteği almış o
 - Kur `market-service`'ten gelir (Frankfurter, günlük). Alış ve satışa `Fx:SpreadPercent` (varsayılan %0,5) makas eklenir.
 - Alınan tutar 2 haneye aşağı yuvarlanır.
 
-## Sanal borsa emri
+## Portföy emri
 
 Yalnız BIST hissesi ve piyasa emri vardır.
 
@@ -143,7 +144,7 @@ Kontrol sayfası: `http://localhost:5010`. Ayar kaydedilince hemen geçerlidir.
 
 ## Sınırlar
 
-- Modül yalnız dev ortamındadır (`docker-compose.override.yml`). Menü `Features__VirtualMoney=true` ile açılır. Prod'a çıkmadan önce imaj hattı ve `nginx.prod.conf` güncellenmelidir.
+- Modül yalnız dev ortamındadır (`docker-compose.override.yml`). Portföy ve Genel bakış bu servisler olmadan çalışmaz. Prod'a çıkmadan önce imaj hattı ve `nginx.prod.conf` güncellenmelidir.
 - Resmi tatil takvimi yoktur. Tatilde emir son kapanışla gerçekleşebilir.
 - Hisse bölünmesi sanal pozisyona uygulanmaz.
 - Modülün kendi `/internal` uçlarında servisler arası kimlik doğrulama yoktur (bkz. `BACKLOG.md`, güvenilir ağ modeli). market-service çağrıları `X-Internal-Key` başlığıyla gider (`INTERNAL_API_KEY`); anahtar eksikse kur ve BIST fiyatı çağrıları 401 alır.

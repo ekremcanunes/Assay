@@ -275,7 +275,7 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 - `BL-29` Hesap, tema, dil ve sistem bilgisi (ortam, sürüm, API süresi) yalnız Ayarlar sayfasında ([`Account`](../../web/src/pages/Account.jsx), `/account`). Kenar çubuğu ve mobil Menü yalnız "Ayarlar" satırını gösterir; e-posta orada yazılmaz.
 - `BL-30` Kesilen (`truncate`) metnin tamamını göstermek için [`ui/tooltip`](../../web/src/components/ui/tooltip.jsx) kullan. Bunun için `title` özniteliği kullanma. Görünüm: `bg-popover`, `border-border`, `shadow-float`, `rounded-lg`, `text-ui`; 300ms gecikme. İpucuna eylem veya bağlantı koyma.
   - Bir rakamın neye göre hesaplandığını açıklamak için de `ui/tooltip` kullanılabilir (ör. değişim çipinde taban kapanış). Koşul: rakamın yanında görünür bir etiket olur ("Bugün", "1 ay"). Neden: dokunmatik ekranda ipucu açılmaz; anlam yalnız ipucunda kalmamalı. Tetikleyici `tabIndex={0}` ve `focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring` alır; klavyeyle de açılır ve odak görünür.
-- `BL-31` Bir sayfada aynı işi yapan tek düğme olsun. Alarmın yeri sayfa başlığıdır: listeli sayfada (İzleme listesi, Piyasa, Sanal borsa) [`AlertsButton`](../../web/src/components/AlertsButton.jsx), varlık sayfasında [`AlertButton`](../../web/src/components/AlertButton.jsx) (mobilde alt çubukta). Karta veya panele ikinci alarm düğmesi koyma; seçili varlığı `AlertsButton`'a `symbol` ile ver. Liste satırındaki eylem (ör. izleme yıldızı, Al/Sat) tekrar sayılmaz.
+- `BL-31` Bir sayfada aynı işi yapan tek düğme olsun. Alarmın yeri sayfa başlığıdır: listeli sayfada (İzleme listesi, Piyasa, Portföy) [`AlertsButton`](../../web/src/components/AlertsButton.jsx), varlık sayfasında [`AlertButton`](../../web/src/components/AlertButton.jsx) (mobilde alt çubukta). Karta veya panele ikinci alarm düğmesi koyma; seçili varlığı `AlertsButton`'a `symbol` ile ver. Liste satırındaki eylem (ör. izleme yıldızı, Al/Sat) tekrar sayılmaz.
 - `BL-35` "Sor" düğmesini [`Page`](../../web/src/components/Page.jsx) başlığa kendisi koyar (en sağda; telefonda yalnız ikon). Sayfada ayrı soru düğmesi veya kutusu yazma. Panel 2xl+ ekranda içeriğin yanında sütun, md ile 2xl arasında içeriğin üstünde (`bg-popover`), telefonda `ui/modal` penceresidir.
 
 ### Yardımcı sınıflar — [`index.css`](../../web/src/index.css)
@@ -319,7 +319,7 @@ Koyu tema `body` zemini: sağ üstte `#3B82F6` `%12`, sol altta `#10B981` `%8` r
 - `VR-02` Yapay zekâ cevabını yalnız "Ekrana sor" panelinde göster ([`AskPanel`](../../web/src/components/AskPanel.jsx)); ayrı yapay zekâ özeti kartı koyma. Panelde "yatırım tavsiyesi değildir" notu her zaman görünür. Özellik kapalıysa (API anahtarı yok) panel pasiftir: "Yakında" yazar, boş sohbet alanının kenarı kesikli olur, alan ve butonlar `disabled` olur, örnek cevap gösterilmez.
 - `VR-03` Canlandırmayı gerçek veri gibi sunma. Üstüne "Canlandırma · gerçek istek değil" yaz.
 - `VR-04` Rastgele üretilip canlı log gibi akan kutu kullanma.
-- `VR-05` Temsilci seriyi (BIST 100, USD/TRY, gram altın) portföy değeri gibi gösterme. Altına etiketini yaz.
+- `VR-05` Temsilci seriyi (BIST 100, USD/TRY, gram altın) kullanıcının varlık değeri gibi gösterme. Altına etiketini yaz.
 
 ---
 
@@ -344,7 +344,7 @@ Sayı biçimi arayüz dilinden bağımsızdır: İngilizcede de Türkçe biçim 
 
 - `SB-02` Para ve yüzde simgesini sayının önüne yaz.
 - `SB-03` Değer yoksa `—` yaz. Sıfır yazma.
-- `SB-04` Portföy değerini TL yaz. Varlık dolarla alındıysa dolar karşılığını altına küçük yaz. Neden: satırlar toplamı tutmalı. İstisna: Genel bakış tablosu yalnız TL yazar; Düzenle ve Sat penceresi alış para biriminde hesaplar, etiket bunu söyler ("Güncel değer (USD)").
+- `SB-04` Portföy ve Varlık takibi değerini TL yaz. Varlık dolarla alındıysa dolar karşılığını altına küçük yaz. Neden: satırlar toplamı tutmalı. İstisna: Düzenle ve Satış ekle penceresi alış para biriminde hesaplar, etiket bunu söyler ("Güncel değer (USD)").
 - `SB-05` Aynı dönemin değişimini tek yerden hesapla: [`rangeChange`](../../web/src/components/market/rangeChange.js).
 - `SB-06` Tarihi yalnız [`lib/date.js`](../../web/src/lib/date.js) → `formatDate(değer, dil, stil)` ile yaz.
 
@@ -364,8 +364,10 @@ Sayı biçimi arayüz dilinden bağımsızdır: İngilizcede de Türkçe biçim 
 
 | Kavram | Ad |
 |--------|----|
-| portföye kayıt | "Alım ekle"; formun gönder düğmesi "Alımı kaydet" |
-| sanal emir | "Al", "Sat" |
+| sanal hesap ve emir sayfası | "Portföy" |
+| elle tutulan kayıt sayfası | "Varlık takibi" |
+| Varlık takibi'ne kayıt | "Alım ekle", "Satış ekle"; formun gönder düğmesi "Alımı kaydet". Başka sayfadan giden düğme "Varlık takibine ekle" |
+| Portföy'de emir | "Al", "Sat". Bu iki sözü kayıt için kullanma |
 | kazanç veya kayıp | "Kâr/zarar" |
 | takip listesi | "İzleme listesi" |
 | piyasa sayfası | "Piyasalar" |

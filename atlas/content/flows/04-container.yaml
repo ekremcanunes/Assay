@@ -292,7 +292,7 @@ steps:
     title: "Redis prod'da kalıcı değildir"
     what: >-
       Ana compose dosyası `redis` servisine `volumes` vermez ve belleği 256 MB ile sınırlar. Prod'da Redis'i yalnız market-service,
-      fiyat cache'i olarak kullanır. Dev'de Redis şifrelidir ve verisini diske yazar, çünkü orada sanal borsanın event'leri de durur (Akış 16).
+      fiyat cache'i olarak kullanır. Dev'de Redis şifrelidir ve verisini diske yazar, çünkü orada Portföy emirlerinin event'leri de durur (Akış 16).
     why: >-
       Cache'te kaybolunca sorun olan veri yok; kayıt bulunamazsa market-service onu kaynaktan yeniden çeker.
       Bellek dolunca yalnız süresi olan kayıtlar silinir (`volatile-lru`); event'lerin süresi olmadığı için onlar silinmez.
@@ -336,7 +336,7 @@ steps:
     title: "Dev'de aynı dosyaya override eklenir"
     what: >-
       Dev'de `docker compose up`, `docker-compose.override.yml`'ı kendiliğinden okur. Override image'ları kaynaktan build eder, portları açar
-      ve Kratos'u `--dev` ile çalıştırır. Yalnız dev'de olan servisler de buradadır: `mailpit`, ödeme ve sanal borsa (Akış 15, 16), izleme araçları (Akış 17).
+      ve Kratos'u `--dev` ile çalıştırır. Yalnız dev'de olan servisler de buradadır: `mailpit`, ödeme ve Portföy emirleri (Akış 15, 16), izleme araçları (Akış 17).
       Redis ve Grafana gibi portlar yalnız bu makineden erişilir. `web` yalnız 80'i açar; image içindeki `nginx.conf` kullanılır.
     why: >-
       Aynı compose dosyası iki ortamda çalışır. Farklar tek dosyada toplanır.

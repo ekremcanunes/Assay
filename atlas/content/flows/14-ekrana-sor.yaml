@@ -24,9 +24,9 @@ nodes:
   - { id: ctrl, lane: app, col: 0, title: "AskController", sub: "POST /api/ask", icon: shield }
   - { id: ask, lane: app, col: 1, title: "AskService", sub: "sınıf · akışı yürütür", icon: gear }
   - { id: check, lane: app, col: 3, title: "AnswerCheck", sub: "kod · cevabı denetler", icon: shield }
-  - { id: catalog, lane: src, col: 0, title: "concepts.json", sub: "dosya · 64 kavram", icon: code }
+  - { id: catalog, lane: src, col: 0, title: "concepts.json", sub: "dosya · 66 kavram", icon: code }
   - { id: numbers, lane: src, col: 2, title: "ScreenNumbers", sub: "ekranın sayıları", icon: calc }
-  - { id: virtual, lane: svc, col: 2, title: "trading · payment", sub: "Sanal borsa, Cüzdan", icon: server }
+  - { id: virtual, lane: svc, col: 2, title: "trading · payment", sub: "Portföy, Cüzdan", icon: server }
   - { id: market, lane: svc, col: 0, title: "market-service", sub: "fiyat, endeks, seans", icon: server }
   - { id: select, lane: ext, col: 1, title: "Seçim modeli", sub: "claude-haiku-5-5", icon: cloud }
   - { id: answer, lane: ext, col: 3, title: "Cevap modeli", sub: "claude-opus-5-6", icon: cloud }
@@ -148,10 +148,11 @@ steps:
     terms: [cookie, http-client]
     file: portfolio-service/Ask/ScreenNumbers.cs
     code: |
-      "trading" when virtualMoney.Enabled => await TradingAsync(lang, ct),
+      "portfolio" when virtualMoney.Enabled => await PortfolioAsync(lang, ct),
       "wallet" when virtualMoney.Enabled => await WalletAsync(lang, ct),
       "market" => await MarketAsync(symbol, lang),
       ...
+      "tracking" => await TrackingAsync(userId, concepts.Contains("portfolio-compare"), lang),
       "watchlist" => await WatchlistAsync(userId, lang, ct),
 
   - id: cevap

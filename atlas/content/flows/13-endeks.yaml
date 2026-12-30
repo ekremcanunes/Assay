@@ -265,7 +265,7 @@ steps:
     title: "Üç kaynaktan tek liste"
     what: >-
       `GetIndexStocksAsync()` sembolleri `IndexMembership`'ten alır. Her sembolün adı `InstrumentCatalog`'dan gelir; yoksa sembol gösterilir.
-      Fiyat portföyle aynı Redis anahtarından (`stock:BIST:{sembol}`) okunur, yoksa Yahoo'dan çekilir.
+      Fiyat Varlık takibi ile aynı Redis anahtarından (`stock:BIST:{sembol}`) okunur, yoksa Yahoo'dan çekilir.
     why: >-
       Üç sorunun üç ayrı kaynağı vardır: hangi hisse (Borsa İstanbul), adı ne (Twelve Data), fiyatı ne (Yahoo).
       Önbellek boşken BIST 100, 100 Yahoo isteği demektir; engellenmemek için aynı anda en fazla 8 istek gider.

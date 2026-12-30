@@ -14,7 +14,7 @@ groups:
   - { id: dis, label: "Dış kaynaklar", desc: "Fiyat, kur, enstrüman listesi ve endeks üyeliği dışarıdan gelir." }
   - { id: kullanici, label: "Kullanıcı girişi", desc: "Kullanıcının formla gönderdiği veriler." }
   - { id: kimlik, label: "Kimlik", desc: "Kayıt ve oturum verisi Kratos'ta durur." }
-  - { id: modul, label: "Modüller", desc: "Alarm, sanal cüzdan, sanal borsa ve yapay zekâ yardımcısının verisi." }
+  - { id: modul, label: "Modüller", desc: "Alarm, sanal cüzdan, Portföy emirleri ve yapay zekâ yardımcısının verisi." }
   - { id: uretilen, label: "Üretilen görünümler", desc: "Saklanmaz; her istekte saklanan veriden hesaplanır." }
 
 cards:
@@ -102,7 +102,7 @@ cards:
         TL ve USD karşılığı hesaplanır. BIST fiyatı TL gelir: `PriceInUsd = fiyat ÷ USD/TRY`. ABD fiyatı USD gelir:
         `PriceInTry = fiyat × USD/TRY`. Altın: `ons ÷ 31.1034768 × USD/TRY` = gram TL.
     why:
-      - "Gelen → saklanan: aynı fiyat portföy, piyasa özeti ve alım formunda kullanılır. Tek anahtardan okunur, üç ekran aynı değeri gösterir."
+      - "Gelen → saklanan: aynı fiyat Varlık takibi, piyasa özeti ve alım formunda kullanılır. Tek anahtardan okunur, üç ekran aynı değeri gösterir."
       - "Süre veri türüne bağlı: anlık fiyat 5 dk, geçmiş günün kapanışı 30 gün. Kapanmış bir günün kapanışı değişmez."
       - "Postgres'e yazılmaz: fiyat dışarıdan her zaman yeniden alınabilir. Kaybı veri kaybı değildir."
 
@@ -641,34 +641,6 @@ cards:
       - "Tatil takvimi tutulmaz. \"Tarihi istenen günden küçük veya eşit olan son kayıt\" kuralı tatili verinin kendisinden çıkarır."
       - "Bugünün tarihi istenirse kapanış yoktur. Anlık fiyat `stock:…` anahtarından okunur ve `priceKind = \"live\"` döner."
 
-  - id: ozet
-    group: uretilen
-    title: "Özet panosu"
-    via: "`GET /api/dashboard` · JSON"
-    file: portfolio-service/DTOs/DashboardDto.cs
-    in:
-      where: "Varlık listesinin kendisi (`GetHoldingsAsync`)"
-      text: "Ayrı bir sorgu yoktur. Varlık listesi kartındaki hesap aynen kullanılır."
-    store:
-      where: "Saklanmaz"
-      text: "Her istekte yeniden üretilir."
-    out:
-      where: "Sunucu toplar; altın payını tarayıcı hesaplar"
-      text: >-
-        Sunucu üç toplam ve varlık sayısı döner. Altın ayrı gelmez: `Overview.jsx` altını `toplam − hisse − nakit` olarak hesaplar.
-        Örnekte THYAO 37.860 ₺, 1.000 USD 42.000 ₺, 5 gram altın 17.891,89 ₺.
-      samples:
-        - label: "Cevap"
-          code: |
-            {
-              "totalValueInTry": 97751.89,
-              "assetCount": 3,
-              "cashValueInTry": 42000,
-              "stockValueInTry": 37860
-            }
-    why:
-      - "Varlık listesiyle aynı fonksiyon kullanılır. Özet ile liste birbiriyle çelişmez."
-
   - id: piyasa
     group: uretilen
     title: "Piyasa özeti"
@@ -682,7 +654,7 @@ cards:
         ayrı bir uçla gelir: `GET /api/market/index-stocks/XU100`.
     store:
       where: "Saklanmaz; parçaları Redis'te"
-      text: "Endeks ve sparkline yalnız bu ekranda kullanıldığı için kendi anahtarlarındadır. Hisse, döviz ve altın portföyle aynı anahtardan okunur."
+      text: "Endeks ve sparkline yalnız bu ekranda kullanıldığı için kendi anahtarlarındadır. Hisse, döviz ve altın Varlık takibi ile aynı anahtardan okunur."
     out:
       where: "Sunucu · market-service"
       text: "`ChangePercent = (fiyat − önceki kapanış) ÷ önceki kapanış × 100`. Dövizde önceki kapanış sparkline serisinin sondan ikinci değeridir."
@@ -765,7 +737,6 @@ cards:
               "databaseProvider": "PostgreSQL",
               "databaseOk": true,
               "databaseMs": 4,
-              "virtualMoney": true,   # cüzdan ve sanal borsa kurulu mu
               "ask": true             # yardımcının API anahtarı tanımlı mı
             }
     why:
@@ -807,7 +778,7 @@ cards:
     flow: para-yukleme
     file: payment-service/Models/Ledger.cs
     in:
-      where: "Para yükleme formu, döviz çevirme, sanal borsanın event'leri"
+      where: "Para yükleme formu, döviz çevirme, Portföy emirlerinin event'leri"
       text: "Yükleme isteği `Idempotency-Key` başlığı taşır. Ödemenin sonucu tarayıcıdan değil, bankadan sorularak öğrenilir."
     store:
       where: "Postgres (`payments`, ayrı veritabanı) · `Payments`, `Accounts`, `LedgerTransactions`, `LedgerEntries`, `Holds`, `FxQuotes`, `Outbox`, `Inbox`"
@@ -832,7 +803,7 @@ cards:
     flow: sanal-emir
     file: trading-service/Models/Order.cs
     in:
-      where: "Sanal borsa emir formu"
+      where: "Portföy'deki emir formu"
       text: "Sembol, yön ve adet gönderilir. Fiyat gönderilmez; emir sonraki piyasa fiyatıyla gerçekleşir."
     store:
       where: "Postgres (`trading`, ayrı veritabanı) · `Orders`, `Positions`, `Outbox`, `Inbox`"
@@ -850,7 +821,7 @@ cards:
       where: "Sunucu ve tarayıcı"
       text: "Gerçekleşen kâr/zarar emirle birlikte yazılır. Açık kâr/zarar ve portföy payı saklanmaz; güncel fiyatla tarayıcıda hesaplanır."
     why:
-      - "Sanal hisse gerçek portföyün tablosuna yazılmaz. İki veri hiçbir hesapta karışmaz."
+      - "Portföy'deki sanal hisse, Varlık takibi'nin tablosuna yazılmaz. İki veri hiçbir hesapta karışmaz."
 
   - id: event
     group: modul
@@ -892,7 +863,7 @@ cards:
         - label: "concepts.json · bir kayıt · kısaltılmış"
           code: |
             {
-              "id": "portfolio-share", "type": "figure", "screens": ["trading", "overview"],
+              "id": "portfolio-share", "type": "figure", "screens": ["portfolio", "overview"],
               "tr": { "name": "Portföy payı", "plain": "…", "technical": "…" },
               "en": { "name": "Portfolio share", "plain": "…", "technical": "…" }
             }

@@ -1,6 +1,6 @@
 # Platform Yol Haritası
 
-*Oluşturuldu: 2026-10-31 · Güncellendi: 2026-12-30*
+*Oluşturuldu: 2026-10-31 · Güncellendi: 2026-12-31*
 
 Bu doküman iki şeyi birlikte tutar: **ürünün nereye gittiği** ve **bu yolda hangi mühendislik becerilerinin kazanılacağı**. Her ürün adımı bir altyapı problemi doğurmalı; doğurmuyorsa sıranın gerisine düşer.
 
@@ -21,7 +21,7 @@ Ekim'in ikinci yarısında commit'lerin yalnızca ~%10'u altyapıya dokundu; iş
 
 İki proje birbirine bağlanmaz: kod, repo ve veritabanı ayrıdır. AI projesindeki model Assay'de kullanılmaz. Taşınan şey yöntemdir: Terraform kalıbı, pipeline düzeni ve izleme.
 
-**Assay'in ürün vizyonu:** Finansı bilmeyen birine portföyünün ne anlama geldiğini gösterir; ne alıp satacağını söylemez. Ürün donduruldu: yeni özellik eklenmez, yalnız hata düzeltilir.
+**Assay'in ürün vizyonu:** Finansı bilmeyen birine portföyünün ne anlama geldiğini gösterir; ne alıp satacağını söylemez. Ürün donduruldu: yeni özellik eklenmez, yalnız hata düzeltilir. İstisnalar §4.5 ve §4.6'dadır.
 
 ## 3. İlkeler
 
@@ -70,7 +70,7 @@ Terraform ve prod'dan sonra. Neden: Kubernetes'in çalışacağı sunucuyu da Te
 | İş | Neden donduruldu |
 |---|---|
 | Insight servisi ("Portföyüm neden değişti?"), KAP bildirimi yorumlayıcı | LLM yalnız §4.5 istisnasında kullanılır (İlke 1) |
-| TL ve dolar gerçeği, fiyat alarmları, bildirim servisi, fon modülü (TEFAS), sanal portföy | Yeni ürün özelliği |
+| TL ve dolar gerçeği, fiyat alarmları, bildirim servisi, fon modülü (TEFAS) | Yeni ürün özelliği |
 | Platform katmanı: API gateway, servis şablonu | Üçten fazla servis olunca anlam kazanır |
 | Haber filtresi | Veri lisansı yok, `DESIGN.md` `VR-01` haber göstermeyi yasaklar |
 
@@ -111,7 +111,18 @@ Bütün ekranlardaki ortak "Ekrana sor" paneli Claude API ile çalışacak. Kod 
 **Açık konular:**
 
 - Soruların ve ekrandaki sayıların Anthropic'e gittiği panelde yazmaz (karar: 2026-12-30). Sohbet başka kullanıcılara açılmadan önce bu bilgi Ayarlar'da ya da davet metninde verilmelidir.
-- Prod'a çıkmadan önce `ANTHROPIC_API_KEY` Secrets Manager'daki sırra eklenmelidir. Sanal borsa prod'da kurulu değildir.
+- Prod'a çıkmadan önce `ANTHROPIC_API_KEY` Secrets Manager'daki sırra eklenmelidir. Cüzdan ve emir servisleri prod'da kurulu değildir; Portföy ve Genel bakış onlara bağlıdır.
+
+### 4.6 Portföy ve Varlık takibi (dondurma istisnası)
+
+*Karar: 2026-12-31*
+
+Alım yapılan tek yer Portföy'dür (sanal hesap). Elle tutulan kayıt ayrı bir sayfadır: Varlık takibi. Bu iş Terraform'dan önce yapılır.
+
+| # | İş | Durum |
+|---|---|---|
+| 1 | Sayfaların taşınması ([tasarım](../superpowers/specs/2026-12-31-portfoy-varlik-takibi-design.md)) | 🔶 kod yazıldı, deneme bekliyor |
+| 2 | Portföy'de ABD hissesi ve altın. Döviz Cüzdan'da kalır | ⬜ ayrı tasarım |
 
 ## 5. Altyapı hattı
 

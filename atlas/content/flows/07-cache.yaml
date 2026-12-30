@@ -55,11 +55,11 @@ steps:
     edge: null
     title: "Ekran veriyi ister, önce tarayıcı bakar"
     what: >-
-      Varlıklar sayfası (`Assets.jsx`) `usePortfolioSummary()` üzerinden `useHoldings()` hook'unu çağırır.
+      Varlık takibi sayfası (`Tracking.jsx`) `usePortfolioSummary()` üzerinden `useHoldings()` hook'unu çağırır.
       React Query `['holdings']` anahtarında veri var mı ve taze mi diye bakar.
       Veri tazeyse istek atılmaz; ekran eldeki veriyi gösterir.
     why: >-
-      Aynı veri için iki ekran ayrı istek atmaz. Örnek: Varlıklar sayfasından kategori sayfasına geçilir; veri tazeyse sunucuya gidilmez.
+      Aynı veri için iki ekran ayrı istek atmaz. Örnek: Varlık takibi'nden kategori sayfasına geçilir; veri tazeyse sunucuya gidilmez.
     cost: >-
       Sayfa ilk açıldığında tarayıcıda veri yoktur. Bu durumda istek her zaman atılır.
     next:
@@ -131,7 +131,7 @@ steps:
       `CacheKeys.Price()` anahtarı kurar: `stock:BIST:THYAO`, `gold:XAU`, `currency:USD`.
       Sonra `CacheStore.GetOrSetAsync()` metodunu üç şeyle çağırır: anahtar, kaynaktan çekme fonksiyonu, süre (`CacheTtl.Live`, 5 dk).
     why: >-
-      Aynı soruyu soran her kullanıcı aynı kaydı okur. Örnek: iki kullanıcının portföyünde THYAO varsa ikisi de `stock:BIST:THYAO` kaydını okur.
+      Aynı soruyu soran her kullanıcı aynı kaydı okur. Örnek: iki kullanıcının kayıtlarında THYAO varsa ikisi de `stock:BIST:THYAO` kaydını okur.
     cost: >-
       Anahtar biçimi değişirse eski kayıtlar okunmaz. Süreleri dolana kadar Redis'te boşuna durur.
     terms: [cache-key]
@@ -303,7 +303,7 @@ steps:
       Değeri portfolio-service'in kendi `CacheLifetime.Report(seconds)` metoduna verir.
       Bu sınıf saniyeyi kendi saatine göre bitiş anına çevirir ve en erkenini tutar.
     why: >-
-      Bir portföy isteği market-service'i birden çok kez çağırabilir. En erken biten çağrı, cevabın tamamının ömrünü belirler.
+      Bir Varlık takibi isteği market-service'i birden çok kez çağırabilir. En erken biten çağrı, cevabın tamamının ömrünü belirler.
     cost: >-
       market-service hata verirse başlık okunmaz. Cevap başlıksız gider.
     terms: []
@@ -411,7 +411,7 @@ steps:
       portfolio-service'te `CacheStore` yoktur; Redis'e gitmez. Süreyi `MarketServiceClient` başlıktan okur ve kendi `CacheLifetime`'ına bildirir.
     why: >-
       Her parça tek iş yapar: veri (`CacheStore`), süre (`CacheLifetime`), başlık (middleware).
-      Örnek: portföyde THYAO (4 dk kaldı) ve ASELS (1 dk kaldı) var. `CacheStore` iki kez `Report` çağırır. `CacheLifetime` 1 dk'yı tutar. Middleware başlığa `60` yazar.
+      Örnek: Varlık takibi'nde THYAO (4 dk kaldı) ve ASELS (1 dk kaldı) var. `CacheStore` iki kez `Report` çağırır. `CacheLifetime` 1 dk'yı tutar. Middleware başlığa `60` yazar.
       `CacheLifetime` ve middleware iki serviste ayrı sınıflardır, çünkü servisler ayrı programlardır ve birbirinin sınıfını kullanamaz.
       `CacheLifetime` her HTTP isteği için yeni oluşur (scoped). Böylece bir kullanıcının süresi başka kullanıcının cevabına karışmaz.
     cost: >-

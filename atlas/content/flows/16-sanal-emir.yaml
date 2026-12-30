@@ -1,7 +1,7 @@
 id: sanal-emir
 no: "16"
 group: ozellik
-eyebrow: "Akış 16 · Sanal borsa emri · Event"
+eyebrow: "Akış 16 · Portföy emri · Event"
 title: "İki servis *tek işi* nasıl bitirir?"
 lede: >-
   Alış emri trading-service'te, parası payment-service'tedir. İki veritabanı tek işlemde yazılamaz.

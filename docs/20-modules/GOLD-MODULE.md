@@ -1,6 +1,6 @@
 # Altın Modülü
 
-Altın, portföyde **gram bazlı** bir varlık türüdür. Kullanıcı "X gram, gram başına Y TL" olarak alır; güncel fiyat Yahoo'dan çekilip gram TL'ye çevrilir, K/Z hesaplanır.
+Altın, Varlık takibi'nde **gram bazlı** bir varlık türüdür. Kullanıcı "X gram, gram başına Y TL" olarak alır; güncel fiyat Yahoo'dan çekilip gram TL'ye çevrilir, K/Z hesaplanır.
 
 ---
 
@@ -38,7 +38,7 @@ flowchart LR
     AA --> PS["portfolio-service\nBuyAsync → Asset(XAU, Gold)"]
     PS --> DB[(Postgres)]
 
-    Portfoy["Portföy / Altın tab"] --> PS
+    Takip["Varlık takibi / Altın"] --> PS
     PS -->|"fiyat sorgusu XAU"| MS["market-service"]
     MS -->|"GC=F"| Y["Yahoo Finance"]
     MS -->|"USD/TRY"| F["Frankfurter"]
@@ -46,7 +46,7 @@ flowchart LR
 ```
 
 - Al: `AddAsset` → `/api/assets/buy` → `AssetService.BuyAsync` → XAU pozisyonu (tekil, ortalama maliyet).
-- Fiyat: Portföy açılınca `/api/assets` → `market-service /prices?symbols=XAU` → `GetPriceAsync("XAU")` → **Gold** yolu → Yahoo `GC=F` + Frankfurter → gram TL.
+- Fiyat: Varlık takibi açılınca `/api/assets` → `market-service /prices?symbols=XAU` → `GetPriceAsync("XAU")` → **Gold** yolu → Yahoo `GC=F` + Frankfurter → gram TL.
 
 ---
 
@@ -64,7 +64,7 @@ flowchart LR
 | Dosya | Değişiklik |
 |-------|-----------|
 | [`web/src/pages/AddAsset.jsx`](web/src/pages/AddAsset.jsx) | `assetTypes`'a `Gold`; seçilince `symbol=XAU`, `currency=TRY` kilitli, miktar **Gram**, fiyat **Gram Fiyatı** |
-| [`web/src/pages/Assets.jsx`](web/src/pages/Assets.jsx) | **Altın** tab'ı (placeholder kaldırıldı) — gold holdingleri normal tabloda |
+| [`web/src/pages/Tracking.jsx`](../../web/src/pages/Tracking.jsx) | Altın kategorisi — gold holdingleri normal tabloda |
 | [`web/src/contexts/LanguageContext.jsx`](web/src/contexts/LanguageContext.jsx) | `assets.gold`, `assets.goldGram`, `assets.grams`, `assets.pricePerGram` (TR+EN) |
 
 ---
@@ -73,7 +73,8 @@ flowchart LR
 
 - Altın satırı **detay drawer'ı açmaz** (drawer hisseye özel: TradingView BIST/US). İstenirse altın için ayrı bir grafik eklenebilir (`TVC:GOLD` / `OANDA:XAUUSD`).
 - Şu an **spot** gram; perakende prim yok.
-- Ayrı bir "Altın merkezi" sayfası (ons + gram + haber/yorum) ileride planlı — bu modül portföy tarafını karşılıyor.
+- Ayrı bir "Altın merkezi" sayfası (ons + gram + haber/yorum) ileride planlı — bu modül Varlık takibi tarafını karşılıyor.
+- Portföy'de (sanal hesap) altın henüz alınamaz.
 
 ---
 

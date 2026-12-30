@@ -53,13 +53,13 @@ steps:
     aux: [asset]
     title: "portfolio-service fiyat ister"
     what: >-
-      Kullanıcı portföyünü açınca portfolio-service'te `AssetService.GetPriceMapAsync()` çalışır.
-      Portföydeki tüm sembolleri tek istekte sorar: `GET /api/market/prices?symbols=BIST:THYAO,XAU,USD`.
+      Kullanıcı Varlık takibi'ni açınca portfolio-service'te `AssetService.GetPriceMapAsync()` çalışır.
+      Kayıtlardaki tüm sembolleri tek istekte sorar: `GET /api/market/prices?symbols=BIST:THYAO,XAU,USD`.
       market-service'te `MarketController.GetPrices()` karşılar ve `MarketService.GetPricesAsync()` çağırır. Bu metot her sembol için `GetPriceAsync()` çağırır.
     why: >-
       Dış API'lere yalnız market-service gider. portfolio-service hangi kaynağın kullanıldığını bilmez.
     cost: >-
-      market-service kapalıysa portföy fiyatsız açılır; satırlar "fiyat yok" gösterir.
+      market-service kapalıysa sayfa fiyatsız açılır; satırlar "fiyat yok" gösterir.
     terms: []
     file: market-service/Controllers/MarketController.cs
     code: |
@@ -81,7 +81,7 @@ steps:
       Kayıt yoksa `ResolveAssetType()` sembolün türünü bulur: `XAU` altın, `USD`, `EUR`, `GBP` döviz, geri kalan her sembol hisse.
       Türe göre `FetchStockAsync`, `FetchCurrencyAsync` veya `FetchGoldAsync` çağrılır.
     why: >-
-      Kaynak seçimi tek metottadır. Portföy, piyasa özeti ve "bugün" fiyatı aynı metottan ve aynı cache kaydından okur.
+      Kaynak seçimi tek metottadır. Varlık takibi, piyasa özeti ve "bugün" fiyatı aynı metottan ve aynı cache kaydından okur.
     cost: >-
       Yeni bir varlık türü (ör. kripto) bu `switch`'e yeni bir kol ister.
     next:
@@ -235,7 +235,7 @@ steps:
       İstemciler hata fırlatmaz; hatayı loglar ve `null` döner. `null` cache'e yazılmaz; sonraki istek kaynağı yeniden dener.
       `GetPricesAsync()` fiyatı gelmeyen sembolleri listeden çıkarır ve sayılarını tek `Warning` satırıyla loglar (bkz. Akış 05).
     why: >-
-      Bir sembolün sorunu diğerlerini düşürmez. Portföyde yalnız o satır fiyatsız görünür.
+      Bir sembolün sorunu diğerlerini düşürmez. Varlık takibi'nde yalnız o satır fiyatsız görünür.
     cost: >-
       Yahoo istemcisi "sembol yok" ile "Yahoo'ya ulaşılamadı" durumlarını ayırmaz. İkisi de `null` döner.
     terms: []

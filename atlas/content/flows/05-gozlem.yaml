@@ -100,7 +100,7 @@ steps:
     edge: null
     title: "Kod yalnız olay üretir"
     what: >-
-      Portföy fiyat isteyince `MarketService.GetPricesAsync()` çalışır. Fiyatı gelmeyen semboller sayılır.
+      Varlık takibi fiyat isteyince `MarketService.GetPricesAsync()` çalışır. Fiyatı gelmeyen semboller sayılır.
       Döngü bitince `ILogger` ile tek `LogWarning` satırı yazılır.
       Mesaj bir şablondur: sayılar `{InvalidCount}` ve `{MissingCount}` gibi adlı alanlara girer, metne gömülmez.
     why: >-

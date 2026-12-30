@@ -4,7 +4,7 @@ group: altyapi
 eyebrow: "Akış 01 · İstek yolu · Ağ"
 title: "Bir istek *nereden geçer?*"
 lede: >-
-  Tarayıcıda "Portföy" sayfası açıldığında giden `GET /api/assets` isteğinin yolu.
+  Tarayıcıda "Varlık takibi" sayfası açıldığında giden `GET /api/assets` isteğinin yolu.
   Cloudflare, nginx, iki .NET servisi, Kratos, Neon Postgres, Redis, Yahoo ve Frankfurter: on iki adım.
 stats:
   - { n: 12, l: "adım" }
@@ -21,7 +21,7 @@ lanes:
   - { id: ext, label: "DIŞ FİYAT API'LERİ", tone: ext }
 
 nodes:
-  - { id: browser, lane: client, col: 0, title: "Portföy sayfası", sub: "sayfa · Assets.jsx", icon: browser }
+  - { id: browser, lane: client, col: 0, title: "Varlık takibi", sub: "sayfa · Tracking.jsx", icon: browser }
   - { id: cf, lane: edge, col: 0, title: "Cloudflare", sub: "dış servis · DNS proxy", icon: cloud }
   - { id: nginx, lane: app, col: 0, title: "nginx (web)", sub: "container · :80 :443", icon: shield }
   - { id: portfolio, lane: app, col: 1, title: "portfolio-service", sub: "container · .NET :5001", icon: server }
@@ -50,7 +50,7 @@ steps:
     edge: null
     title: "Sayfa GET /api/assets isteğini atar"
     what: >-
-      `Assets.jsx`, `usePortfolioSummary()` hook'unu çağırır. Bu hook `useHoldings()` çağırır.
+      `Tracking.jsx`, `usePortfolioSummary()` hook'unu çağırır. Bu hook `useHoldings()` çağırır.
       `useHoldings()` veriyi `assetApi.getAll()` ile ister; o da axios ile `GET /api/assets` atar.
       İstek aynı adrese gider. Oturum cookie'si isteğe kendiliğinden eklenir.
     why: >-
@@ -283,7 +283,7 @@ steps:
       `MarketServiceClient` bu değeri portfolio-service'in `CacheLifetime`'ına bildirir.
       portfolio-service'in `CacheLifetimeMiddleware`'i aynı başlığı tarayıcıya giden cevaba yazar.
     why: >-
-      Portföyde birden çok fiyat vardır. En erken biten kayıt esas alınır; böylece hiçbir fiyat süresinden fazla eski gösterilmez.
+      Varlık takibi'nde birden çok fiyat vardır. En erken biten kayıt esas alınır; böylece hiçbir fiyat süresinden fazla eski gösterilmez.
     cost: >-
       Fiyat hiç alınamadıysa başlık yazılmaz.
     terms: [http-header, scoped]

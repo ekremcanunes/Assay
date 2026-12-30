@@ -98,7 +98,7 @@ Sonraya bırakılan işler. Her madde: sorun, neden önemli, seçenekler, öneri
 
 *Eklendi: 2026-10-17 · Bağlam: mobil dönüşüm Faz 1*
 
-**Sorun.** Mobilde alt menü 4 sekmeye indi; masaüstü sidebar 3 öğeyle (Genel Bakış, Portföy, Piyasa) geçici durumda, mobil kart diliyle uyumsuz.
+**Sorun.** Mobilde alt menü 4 sekmeye indi; masaüstü sidebar (Genel, Keşfet, Kendi kayıtların grupları) mobil kart diliyle uyumsuz.
 
 **Öneri.** Mobil dilin masaüstüne uyarlanması ayrı bir tasarım turu: mockup → onay → uygulama.
 
@@ -138,7 +138,7 @@ Sonraya bırakılan işler. Her madde: sorun, neden önemli, seçenekler, öneri
 
 *Eklendi: 2026-10-17 · Bağlam: mobil dönüşüm Faz 1*
 
-- **Sahip olunan varlıkta "Al":** portföydeki bir varlığın panelinde yalnız "Sat" var. "Al" (daha fazla al) eklenirse o varlık seçili Al sayfası açılır (`buyPath` hazır).
+- **Kayıtlı varlıkta "Alım ekle":** Varlık takibi'ndeki bir varlığın panelinde yalnız "Satış ekle" var. "Alım ekle" konursa o varlık seçili alım formu açılır (`trackPath` hazır).
 
 ---
 
@@ -178,33 +178,33 @@ Sonraya bırakılan işler. Her madde: sorun, neden önemli, seçenekler, öneri
 
 *Eklendi: 2026-10-19 · Bağlam: grafik veri kaynakları incelemesi*
 
-**Sorun.** Portföy kartları ve varlık panelindeki mum grafiği `usePriceHistory` (`/api/market/history`) kullanıyor; Piyasa kartları (Borsa, Altın & Döviz) ise `/api/market/overview` içindeki ayrı `spark` serisini. İki yol farklı hesaplıyor: overview'da altının 1 aylık serisi **bütün günler bugünün** USD/TL kuruyla gram TL'ye çevriliyor; history'de **her gün kendi kuruyla**. Piyasa kartındaki altın grafiği panelin grafiğinden biraz farklı görünebiliyor.
+**Sorun.** Varlık takibi kartları ve varlık panelindeki mum grafiği `usePriceHistory` (`/api/market/history`) kullanıyor; Piyasa kartları (Borsa, Altın & Döviz) ise `/api/market/overview` içindeki ayrı `spark` serisini. İki yol farklı hesaplıyor: overview'da altının 1 aylık serisi **bütün günler bugünün** USD/TL kuruyla gram TL'ye çevriliyor; history'de **her gün kendi kuruyla**. Piyasa kartındaki altın grafiği panelin grafiğinden biraz farklı görünebiliyor.
 
 **Öneri.** Piyasa kartlarını da `usePriceHistory`'ye geçir (XU100.IS ve XAU, `1mo` veya `1y`). İki yer tek kaynaktan beslenir, altın farkı kaybolur, React Query önbelleği paylaşılır. Bedeli: Piyasa açılışında iki ek istek (önbellekten gelir). Sonra `MarketOverviewService`'teki `Spark` üretimi kaldırılabilir — kullanılan başka yer yoksa.
 
 ---
 
-## Portföy kartı: sayı portföyün, grafik endeksin
+## Varlık takibi kartı: sayı kullanıcının, grafik endeksin
 
-*Eklendi: 2026-10-19 · Bağlam: Portföy Hisse kartı ile Piyasa Borsa kartı karşılaştırması*
+*Eklendi: 2026-10-19 · Bağlam: Varlık takibi Hisse kartı ile Piyasa Borsa kartı karşılaştırması*
 
 **Sorun.** İki kart da BIST 100 çiziyor ama farklı aralıkta ve farklı anlamda:
 
-| | Piyasa / Borsa | Portföy / Hisse |
+| | Piyasa / Borsa | Varlık takibi / Hisse |
 |---|---|---|
 | Büyük sayı | BIST 100 endeks puanı | Kullanıcının hisselerinin TL değeri |
 | Yüzde | Günlük değişim (önceki kapanışa göre) | Gerçekleşmemiş K/Z (maliyete göre, `summarizeCategories`) |
 | Grafik | BIST 100, `1mo` (~22 nokta, `spark`) | BIST 100, `1y` (~250 nokta, `usePriceHistory`) |
 
-Portföy kartında değer ve yüzde kullanıcının, hemen altındaki grafik endeksin (`CATEGORY_SERIES` — bilinçli karar, kartta "BIST 100 · son 1 yıl" etiketi var). Okuyan grafiği kendi portföyü sanabilir; DESIGN.md veri dürüstlüğü açısından zayıf nokta. Altın ve Döviz kartları için de aynısı geçerli.
+Varlık takibi kartında değer ve yüzde kullanıcının, hemen altındaki grafik endeksin (`CATEGORY_SERIES` — bilinçli karar, kartta "BIST 100 · son 1 yıl" etiketi var). Okuyan grafiği kendi varlıkları sanabilir; DESIGN.md veri dürüstlüğü açısından zayıf nokta. Altın ve Döviz kartları için de aynısı geçerli.
 
 **Seçenekler.**
 
 | | Yaklaşım | Artı | Eksi |
 |---|---|---|---|
 | **A** | Olduğu gibi bırak | İş yok; etiket durumu söylüyor | Yanlış okuma riski sürer |
-| **B** | Aralıkları eşitle (ikisi de `1mo` veya `1y`) | Görsel tutarlılık; yukarıdaki "ayrı veri serisi" maddesiyle birlikte yapılabilir | Anlam farkı (portföy vs endeks) çözülmez |
-| **C** | Portföy kartına gerçek portföy değeri serisi | En dürüst; sayı, yüzde ve grafik aynı şeyi anlatır | Backend'de günlük portföy değeri geçmişi yok — işlem geçmişi + tarihsel fiyatlarla hesaplanmalı ya da günlük anlık görüntü (snapshot) tutulmalı; büyük iş |
+| **B** | Aralıkları eşitle (ikisi de `1mo` veya `1y`) | Görsel tutarlılık; yukarıdaki "ayrı veri serisi" maddesiyle birlikte yapılabilir | Anlam farkı (kayıtlar ve endeks) çözülmez |
+| **C** | Karta kayıtların gerçek değer serisi | En dürüst; sayı, yüzde ve grafik aynı şeyi anlatır | Backend'de kayıtların günlük değer geçmişi yok — işlem geçmişi + tarihsel fiyatlarla hesaplanmalı ya da günlük anlık görüntü (snapshot) tutulmalı; büyük iş |
 
 **Öneri.** Kısa vadede B (tek kaynak maddesiyle beraber); C ayrı bir tasarım turu.
 

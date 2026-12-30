@@ -150,7 +150,7 @@ steps:
     auxEdges: [[price, holdings]]
     title: "Anlık K/Z her istekte yeniden hesaplanır"
     what: >-
-      Varlıklar sayfası `useHoldings()` ile `GET /api/assets` atar. `AssetService.GetHoldingsAsync()` varlıkları okur ve fiyatları market-service'ten ister.
+      Varlık takibi sayfası `useHoldings()` ile `GET /api/assets` atar. `AssetService.GetHoldingsAsync()` varlıkları okur ve fiyatları market-service'ten ister.
       Her varlık için `MapToHolding()` çalışır. Güncel fiyat, varlığın alış para biriminde alınır.
       Gerçekleşmemiş K/Z = (güncel fiyat − ortalama maliyet) × miktar. Yüzde = K/Z ÷ toplam maliyet × 100.
     why: >-
