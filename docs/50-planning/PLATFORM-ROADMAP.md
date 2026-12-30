@@ -1,6 +1,6 @@
 # Platform Yol Haritası
 
-*Oluşturuldu: 2026-10-31 · Güncellendi: 2026-12-23*
+*Oluşturuldu: 2026-10-31 · Güncellendi: 2026-12-30*
 
 Bu doküman iki şeyi birlikte tutar: **ürünün nereye gittiği** ve **bu yolda hangi mühendislik becerilerinin kazanılacağı**. Her ürün adımı bir altyapı problemi doğurmalı; doğurmuyorsa sıranın gerisine düşer.
 
@@ -25,7 +25,7 @@ Ekim'in ikinci yarısında commit'lerin yalnızca ~%10'u altyapıya dokundu; iş
 
 ## 3. İlkeler
 
-1. **Her projenin tek mesajı olur.** Assay'de LLM ve model yoktur; AI işi AI projesinde yapılır.
+1. **Her projenin tek mesajı olur.** Assay'de model eğitilmez ve çalıştırılmaz; bu iş AI projesinde yapılır. Tek istisna "Ekrana sor" bölümüdür: hazır bir modeli dış API ile çağırır (§4.5).
 2. **Anlatır, karar vermez.** Assay kişiye özel al/sat önerisi ve fiyat tahmini vermez. Kişiye özel yatırım tavsiyesi Türkiye'de SPK lisansı gerektirir (gerçek kullanıcıya açılmadan önce hukuki olarak doğrulanacak). Sitede açıkça bildirilir.
 3. **İş filtreden geçer:** "Hangi altyapı problemini çözüyor ya da hangi yetkinliği kazandırıyor?" İkisi de yoksa bekler.
 4. **İki çalışma modu.** Küçük düzeltme hızlı mod (toplu, az açıklama); altyapı işi öğrenme modu (adım adım, terimler açıklanarak).
@@ -69,10 +69,38 @@ Terraform ve prod'dan sonra. Neden: Kubernetes'in çalışacağı sunucuyu da Te
 
 | İş | Neden donduruldu |
 |---|---|
-| Insight servisi ("Portföyüm neden değişti?"), KAP bildirimi yorumlayıcı, portföy asistanı | LLM Assay'den çıktı (İlke 1) |
+| Insight servisi ("Portföyüm neden değişti?"), KAP bildirimi yorumlayıcı | LLM yalnız §4.5 istisnasında kullanılır (İlke 1) |
 | TL ve dolar gerçeği, fiyat alarmları, bildirim servisi, fon modülü (TEFAS), sanal portföy | Yeni ürün özelliği |
 | Platform katmanı: API gateway, servis şablonu | Üçten fazla servis olunca anlam kazanır |
 | Haber filtresi | Veri lisansı yok, `DESIGN.md` `VR-01` haber göstermeyi yasaklar |
+
+### 4.5 Ekrana sor (İlke 1 istisnası)
+
+*Karar: 2026-12-30*
+
+Bütün ekranlardaki ortak "Ekrana sor" paneli Claude API ile çalışacak. Panelin arayüzü hazır ve pasiftir; kalan iş sunucu tarafıdır. Panel yalnız eldeki veriyi anlatır; çıkarım yapmaz (İlke 2).
+
+**Kurallar:**
+
+- Hesabı kod yapar. Modele yalnız hazır sayılar gider.
+- Model tavsiye, tahmin ve değer yargısı yazmaz. Neden: kişiye özel ve yönlendirici yorum yatırım danışmanlığı sayılabilir (§9).
+- Sınırı kod uygular; talimat tek başına yeterli sayılmaz. Cevap gösterilmeden önce denetlenir: cevaptaki her sayı verilen sayılarda olmalıdır, yönlendirici söz olmamalıdır. Denetimden geçmeyen cevap yerine sabit metin gösterilir.
+- API anahtarı yalnız sunucuda durur.
+- Modele yalnız sorulan ekranın sayıları gider. Sayıları tarayıcı göndermez, sunucu kendisi okur. Panel bunu kullanıcıya yazar.
+- Her soru bağımsızdır; önceki sorular modele gönderilmez.
+- Soru uzunluğu, kullanıcı başına günlük soru sayısı, cevap uzunluğu ve aylık harcama sınırlıdır.
+- Cevabın altında "yatırım tavsiyesi değildir" yazar.
+
+**Sıra:**
+
+| # | Adım | İçerik |
+|---|---|---|
+| 1 | Üç hazır soru | Veriyi kod hazırlar, model anlatır, çıktı denetlenir. Serbest yazı alanı kapalıdır |
+| 2 | Serbest yazı | Model önce soru türünü seçer (yapılandırılmış çıktı). Listede olmayan soruya sabit ret metni gösterilir |
+
+**Açık konular:**
+
+- Kodun yeri (mevcut servis ya da ayrı servis), model seçimi ve sınır değerleri belirlenmedi.
 
 ## 5. Altyapı hattı
 
@@ -106,7 +134,7 @@ Terraform ve prod'dan sonra. Neden: Kubernetes'in çalışacağı sunucuyu da Te
 
 ## 6. Konuşulacak aday fikirler
 
-**Durum: donduruldu (§4.4).** Assay'e yeni özellik eklenmez; anlatımı LLM'e dayananlar İlke 1'e de aykırıdır. Hepsi yalnızca elimizdeki veriyle (Yahoo fiyatları, Frankfurter kurları, kullanıcının işlemleri) yapılabilir — yeni veri kaynağı ve yeni yasal yük getirmez.
+**Durum: donduruldu (§4.4).** Assay'e yeni özellik eklenmez; anlatımı LLM'e dayananlar §4.5 istisnasının dışındadır. Hepsi yalnızca elimizdeki veriyle (Yahoo fiyatları, Frankfurter kurları, kullanıcının işlemleri) yapılabilir — yeni veri kaynağı ve yeni yasal yük getirmez.
 
 | Fikir | Kullanıcıya | Altyapıda öğrettiği |
 |---|---|---|
@@ -140,7 +168,7 @@ Kullanıcıya dönük Assay'ın yanında, **Assay'ı işleten** bir iç araç. P
 
 ## 9. Açık kontroller
 
-- **Hukuki:** "Yatırım tavsiyesi değildir" sınırının SPK mevzuatına göre doğrulanması (gerçek kullanıcıya açılmadan önce).
+- **Hukuki:** "Yatırım tavsiyesi değildir" sınırının SPK mevzuatına göre doğrulanması (gerçek kullanıcıya açılmadan önce). "Ekrana sor" (§4.5) kişiye özel anlatım yaptığı için bu kontrol onu da kapsar.
 - **Veri lisansları:** KAP, TEFAS ve TCMB EVDS verilerinin kullanım koşulları bilinmiyor (resmî API var mı, ticari kullanım, atıf). KAP ve TEFAS işleri donduruldu (§4.4); yeniden açılırsa önce birincil kaynaklardan araştırılacak. Bugünkü kaynakların da benzer sorusu var (Yahoo resmî olmayan yoldan kullanılıyor) — BACKLOG'daki "Veri lisansları" maddesiyle birlikte ele alınır.
 - **Mobil uygulama:** React Native ne zaman, PWA ara adım olur mu — karar açık (2026-10-31 konuşması).
 - **Understand-Anything grafiği:** 2026-09-25'ten kalma, kodun ~%80'i değişti. Tam yeniden analiz Assay tamamlandıktan sonra (§4.1) yapılacak.
