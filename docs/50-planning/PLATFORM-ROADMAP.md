@@ -107,7 +107,6 @@ Bütün ekranlardaki ortak "Ekrana sor" paneli Claude API ile çalışacak. Kod 
 |---|---|
 | Öteki ekranların kavramları ve sayıları | Bugün Piyasalar ve Sanal borsa var |
 | Piyasalar'da dönem getirisi, en büyük düşüş ve oynaklık değerleri | Tarayıcıda hesaplandığı için modele gitmez; bugün yalnız tanımı anlatılır |
-| **Atlas güncellemesi** | Bu iş bitince tek seferde: "Ekrana sor"un mimarisi ile Atlas'ın gerisinde kaldığı bütün yeni özellikler ve servisler |
 
 **Açık konular:**
 

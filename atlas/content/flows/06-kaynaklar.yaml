@@ -91,14 +91,12 @@ steps:
     terms: [cache-aside, ttl]
     file: market-service/Services/MarketService.cs
     code: |
-      return await _cache.GetOrSetAsync(CacheKeys.Price(assetType, market, symbol),
-          () => assetType switch
-          {
-              "Currency" => FetchCurrencyAsync(symbol),
-              "Gold" => FetchGoldAsync(symbol),
-              _ => FetchStockAsync(market, symbol)
-          },
-          _ => CacheTtl.Live);
+      "Currency" => FetchCurrencyAsync(symbol),
+      "Gold" => FetchGoldAsync(symbol),
+      _ => FetchStockAsync(market, symbol)
+      ...
+      _ => CacheTtl.Live,
+      // Yahoo'nun tanımadığı hisse kısa süre hatırlanır; uydurma sembol her istekte yeniden sorulmaz.
 
   - id: hisse
     node: yclient
@@ -126,7 +124,7 @@ steps:
     title: "Yahoo: fiyat ve geçmiş"
     what: >-
       İstek Yahoo'nun `v8/finance/chart` ucuna gider. Fiyat hissenin kendi para biriminde döner: BIST için TRY, ABD için USD.
-      Mum, kapanış serisi ve geçmiş günün kapanışı da aynı uçtan, başka parametrelerle gelir.
+      Mum, kapanış serisi ve geçmiş günün kapanışı da aynı uçtan gelir. "Sembol yok" (404) ile "ulaşılamadı" ayrı sonuçlardır.
     why: >-
       Yahoo tüm BIST hisselerini ücretsiz verir. Twelve Data'nın ücretsiz planı çoğunu fiyatlamaz.
     cost: >-
@@ -137,30 +135,32 @@ steps:
     terms: [unofficial-api]
     file: market-service/Clients/YahooFinanceClient.cs
     code: |
-      var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(yahooSymbol)}?interval=1d&range=1d";
-      var request = new HttpRequestMessage(HttpMethod.Get, url);
-      # Yahoo varsayılan istemcileri engeller; tarayıcı User-Agent gerekli
-      request.Headers.Add("User-Agent", "Mozilla/5.0");
+      var url = $"https://query1.finance.yahoo.com/v8/finance/chart/{Uri.EscapeDataString(yahooSymbol)}?{query}";
+      ...
+      if (response.StatusCode == HttpStatusCode.NotFound) return null;
+      if (!response.IsSuccessStatusCode)
+          throw new SourceUnavailableException($"Yahoo returned {(int)response.StatusCode}");
 
   - id: eksik
     node: yclient
     edge: null
-    title: "Eksik alanlar istemcide kapatılır"
+    title: "Eksik ve yanlış alanlar istemcide düzeltilir"
     what: >-
-      `previousClose` boş gelirse `chartPreviousClose` kullanılır. Seans saatleri `currentTradingPeriod` alanından okunur.
-      Mum ve kapanış serilerinde tatil ve durdurma günleri boş gelir; bu kayıtlar atlanır.
+      Hissede `previousClose` boş gelirse `chartPreviousClose` kullanılır. Endekste ikisi de kullanılmaz: önceki kapanış aynı cevaptaki günlük mumlardan okunur.
+      Seans saatleri `currentTradingPeriod` alanındandır. Tatil ve durdurma günleri boş gelir ve atlanır.
     why: >-
-      Yahoo cevabı her gün aynı alanları doldurmaz. İstemci bu boşlukları tek yerde kapatır.
+      Yahoo endekslerde önceki kapanış olarak bazen iki gün öncesini verir. 30 Aralık 2026'da BIST 100 bu yüzden +%4,29 görünüyordu; doğrusu +%0,36'ydı.
+      Bu boşluklar tek yerde, istemcide kapatılır.
     cost: >-
-      Yedek alan da boşsa önceki kapanış yoktur. Günlük değişim hesaplanamaz ve ekranda boş kalır.
+      Önceki günün mumu boşsa günlük değişim hesaplanmaz ve ekranda boş kalır. Yanlış yüzde göstermek yerine bu seçildi.
     terms: [ohlc]
     file: market-service/Clients/YahooFinanceClient.cs
     code: |
-      # previousClose bazen null döner; chartPreviousClose yedek
-      decimal? prevClose = TryGetDecimal(meta, "previousClose", out var pc) ? pc
-          : TryGetDecimal(meta, "chartPreviousClose", out var cpc) ? cpc : null;
-
-      # Tatil/durdurma barlarında OHLC null gelir → mum atlanır
+      decimal? prevClose = isIndex ? CloseBefore(result[0], marketTime)
+      ...
+      for (var i = stamps.GetArrayLength() - 1; i >= 0; i--)
+          if (stamps[i].GetInt64() <= limit)
+              return closes[i].ValueKind == JsonValueKind.Number ? closes[i].GetDecimal() : null;
 
   - id: kur
     node: fclient
@@ -266,24 +266,19 @@ steps:
   - id: liste
     node: tclient
     edge: [syncer, tclient]
-    title: "Beş liste ayrı ayrı istenir"
+    title: "Üç liste ayrı ayrı istenir"
     what: >-
-      `SyncAsync()` beş kaynak için `TwelveDataClient.GetListingsAsync()` çağırır.
-      Hisse listesi `/stocks`: BIST, NASDAQ, NYSE. ETF listesi `/etfs`: NASDAQ, NYSE.
+      `SyncAsync()` üç borsanın hisse listesini `TwelveDataClient` ile ister: BIST, NASDAQ, NYSE.
     why: >-
       Her kaynak ayrı değerlendirilir. Biri boş gelirse yalnız o kaynağın satırlarına dokunulmaz, diğerleri yazılır.
     cost: >-
-      Her liste bir API kredisi harcar. Senkron başına en fazla 5 kredi.
+      Her liste bir API kredisi harcar. Senkron başına en fazla 3 kredi. ETF'ler listede yoktur.
     terms: [api-key]
     file: market-service/Services/InstrumentSyncer.cs
     code: |
-      new("stocks", "BIST", "BIST", "stock"),
-      new("stocks", "NASDAQ", "US", "stock"),
-      new("stocks", "NYSE", "US", "stock"),
-      new("etfs", "NASDAQ", "US", "etf"),
-      new("etfs", "NYSE", "US", "etf"),
-
-      var items = Filter(source, await twelveData.GetListingsAsync(source.Kind, source.Exchange, ct));
+      new("BIST", "BIST"),
+      new("NASDAQ", "US"),
+      new("NYSE", "US"),
 
   - id: twelve
     node: twelve
@@ -303,10 +298,7 @@ steps:
     terms: [api-key]
     file: market-service/Clients/TwelveDataClient.cs
     code: |
-      var url = $"https://api.twelvedata.com/{kind}?exchange={Uri.EscapeDataString(exchange)}&apikey={_apiKey}";
-
-      # Twelve Data hatayı (limit, geçersiz anahtar) HTTP 200 + {"code","message"} ile döner.
-      # URL loglanmaz: API anahtarını içerir.
+      var url = $"https://api.twelvedata.com/stocks?exchange={Uri.EscapeDataString(exchange)}&apikey={_apiKey}";
 
   - id: tablo
     node: instruments

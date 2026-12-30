@@ -91,15 +91,9 @@ steps:
     terms: [reverse-proxy]
     file: portfolio-service/Services/AssetService.cs
     code: |
-      public async Task<List<AssetHoldingDto>> GetHoldingsAsync(string userId)
-      {
-          var assets = await db.Assets.Where(a => a.UserId == userId).OrderBy(a => a.Symbol).ToListAsync();
-          var priceMap = await GetPriceMapAsync(assets);
-          return assets.Select(a => MapToHolding(a, priceMap)).ToList();
-      }
-
-      # GetPriceMapAsync içinde:
-      var prices = await marketClient.GetPricesAsync(list);
+      var priceTask = GetPriceMapAsync(assets);
+      var unresolvedSplits = await splitAdjuster.ApplyAsync(assets);
+      var priceMap = await priceTask;
 
   - id: cagri
     node: mctrl
@@ -143,19 +137,13 @@ steps:
     terms: [cache-key]
     file: market-service/Services/MarketService.cs
     code: |
-      # Anlık fiyatın tek kaynağı: portföy, piyasa özeti ve "bugün" fiyatı hep buradan, aynı anahtardan okur.
-      public async Task<MarketPrice?> GetPriceAsync(string market, string symbol)
-      {
-          ...
-          return await _cache.GetOrSetAsync(CacheKeys.Price(assetType, market, symbol),
-              () => assetType switch
-              {
-                  "Currency" => FetchCurrencyAsync(symbol),
-                  "Gold" => FetchGoldAsync(symbol),
-                  _ => FetchStockAsync(market, symbol)
-              },
-              _ => CacheTtl.Live);
-      }
+      "Currency" => FetchCurrencyAsync(symbol),
+      "Gold" => FetchGoldAsync(symbol),
+      _ => FetchStockAsync(market, symbol)
+      ...
+      _ => CacheTtl.Live,
+      // Yahoo'nun tanımadığı hisse kısa süre hatırlanır; uydurma sembol her istekte yeniden sorulmaz.
+      assetType == "Stock" ? CacheTtl.Failure : null);
 
   - id: bak
     node: redis
@@ -176,16 +164,11 @@ steps:
     terms: [cache-aside]
     file: market-service/Caching/CacheStore.cs
     code: |
-      var cached = await cache.GetStringAsync(key);
-      if (cached != null)
+      if (Open<T>(await cache.GetStringAsync(key)) is { } hit)
       {
-          # Eski biçimdeki (zarfsız) kayıtta Value null gelir → yeniden çekilip üzerine yazılır.
-          var entry = JsonSerializer.Deserialize<Entry<T>>(cached);
-          if (entry?.Value != null)
-          {
-              lifetime.Report(entry.ExpiresAt);
-              return entry.Value;
-          }
+          stats.CacheHit();
+          lifetime.Report(hit.ExpiresAt);
+          return hit.Value;
       }
 
   - id: hit
@@ -219,26 +202,25 @@ steps:
     aux: [store]
     title: "Miss: kaynaktan çekilir"
     what: >-
-      `CacheStore`, `MarketService`'in verdiği çekme fonksiyonunu çağırır.
-      Hisse için `YahooFinanceClient.GetQuoteAsync()`, döviz için `FrankfurterClient.GetExchangeRateAsync()` çalışır.
-      Altın için Yahoo'dan `GC=F` (ons) fiyatı alınır ve grama çevrilir.
+      `CacheStore`, `MarketService`'in verdiği çekme fonksiyonunu çağırır: hisse ve altın için Yahoo, döviz için Frankfurter.
+      Aynı kaydı aynı anda isteyen ikinci istek kaynağa gitmez; birincinin sonucunu bekler.
     why: >-
-      TL karşılığı için USD/TRY kuru da gerekir. Kur da `GetPriceAsync("USD")` ile aynı yoldan okunur ve kendi `currency:USD` kaydında durur.
+      Süresi yeni dolan bir kaydı aynı anda 50 kişi isterse Yahoo'ya 50 değil 1 istek gider.
+      TL karşılığı için gereken USD/TRY kuru da aynı yoldan, kendi `currency:USD` kaydından okunur.
     cost: >-
-      Kaynak cevap vermezse fonksiyon `null` döner. `null` Redis'e yazılmaz; bir sonraki istek yeniden dener.
+      Kaynağa ulaşılamazsa hiçbir şey yazılmaz ve sonraki istek yeniden dener. Yahoo'nun tanımadığı hisse ise 5 dakika "yok" diye hatırlanır.
+      Bekleme yalnız aynı servis kopyası içinde çalışır; iki kopya olsa iki istek giderdi.
     next:
       - { when: "Değer geldi → Redis'e yazılır", to: yaz }
       - { when: "null → yazılmaz, bitiş bildirilmez, sembol cevaptan düşer", to: baslik }
     terms: [unofficial-api]
-    file: market-service/Services/MarketService.cs
+    file: market-service/Caching/CacheStore.cs
     code: |
-      private async Task<MarketPrice?> FetchStockAsync(string market, string symbol)
-      {
-          var quote = await _yahooClient.GetQuoteAsync(YahooSymbol.ToYahoo(market, symbol));
-          if (quote == null) return null;
-
-          var usdTryRate = await UsdTryRateAsync();
-          if (usdTryRate == null) return null;
+      // Şu an kaynaktan çekilen anahtarlar (süreç geneli). Aynı kaydı isteyen ikinci istek kaynağa gitmez,
+      // birincinin sonucunu bekler.
+      ...
+      var mine = new Lazy<Task<string?>>(() => FetchAndStoreAsync(key, fetch, ttl, missingTtl));
+      var running = InFlight.GetOrAdd(key, mine);
 
   - id: yaz
     node: redis
@@ -257,14 +239,9 @@ steps:
     terms: [ttl]
     file: market-service/Caching/CacheStore.cs
     code: |
-      var value = await fetch();
-      if (value == null) return null;
-
       var expiresAt = DateTimeOffset.UtcNow + ttl(value);
-      await cache.SetStringAsync(key, JsonSerializer.Serialize(new Entry<T>(value, expiresAt)),
-          new DistributedCacheEntryOptions { AbsoluteExpiration = expiresAt });
-      lifetime.Report(expiresAt);
-      return value;
+      var json = JsonSerializer.Serialize(new Entry<T>(value, expiresAt));
+      await cache.SetStringAsync(key, json, new DistributedCacheEntryOptions { AbsoluteExpiration = expiresAt });
 
   - id: sureler
     node: store
@@ -273,7 +250,7 @@ steps:
     what: >-
       Dört süre sınıfı var ve hepsi `CacheTtl` içinde. Anlık fiyat, endeks ve gün içi grafik 5 dk.
       Günlük grafik ve mini seriler 1 saat. Geçmiş günün kapanışı 30 gün.
-      `Failure` (5 dk) yalnız tarihli fiyatta kullanılır: fiyat bulunamazsa sonuç bu süreyle yazılır.
+      `Failure` (5 dk) başarısız sonuç içindir: bulunamayan tarihli fiyat, tanınmayan hisse.
     why: >-
       Değişmeyen veri (dünün kapanışı) uzun, sık değişen veri kısa tutulur. Bulunamayan tarihli fiyat için her istekte dış kaynağa gidilmez.
     cost: >-
@@ -282,13 +259,10 @@ steps:
     terms: [ttl, negative-cache]
     file: market-service/Caching/CacheTtl.cs
     code: |
-      public static readonly TimeSpan Live = TimeSpan.FromMinutes(5);       # anlık fiyat, endeks, gün içi grafik
-      public static readonly TimeSpan Daily = TimeSpan.FromHours(1);        # günlük grafik, sparkline serileri
-      public static readonly TimeSpan Permanent = TimeSpan.FromDays(30);    # geçmiş günün kapanışı (bir daha değişmez)
-      public static readonly TimeSpan Failure = TimeSpan.FromMinutes(5);    # başarısız cevap: kalıcı değil, geçici durum
-
-      # PriceOnDateService.cs:
-      r => r.Available ? CacheTtl.Permanent : CacheTtl.Failure
+      public static readonly TimeSpan Live = TimeSpan.FromMinutes(5);
+      public static readonly TimeSpan Daily = TimeSpan.FromHours(1);
+      public static readonly TimeSpan Permanent = TimeSpan.FromDays(30);
+      public static readonly TimeSpan Failure = TimeSpan.FromMinutes(5);
 
   - id: baslik
     node: mmw
@@ -446,14 +420,6 @@ steps:
     terms: [cache-aside, middleware, scoped]
     file: market-service/Caching/CacheStore.cs
     code: |
-      var entry = JsonSerializer.Deserialize<Entry<T>>(cached);
-      if (entry?.Value != null)
-      {
-          lifetime.Report(entry.ExpiresAt);
-          return entry.Value;
-      }
-
-      var expiresAt = DateTimeOffset.UtcNow + ttl(value);
-      await cache.SetStringAsync(key, JsonSerializer.Serialize(new Entry<T>(value, expiresAt)),
-          new DistributedCacheEntryOptions { AbsoluteExpiration = expiresAt });
-      lifetime.Report(expiresAt);
+      if (Open<T>(stored) is not { } entry) return null;
+      lifetime.Report(entry.ExpiresAt);
+      return entry.Value;

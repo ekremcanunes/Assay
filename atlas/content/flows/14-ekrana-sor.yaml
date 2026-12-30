@@ -1,0 +1,215 @@
+id: ekrana-sor
+no: "14"
+group: ozellik
+eyebrow: "Akış 14 · Ekrana sor · Yapay zekâ"
+title: "Bir soru *nasıl güvenle* cevaplanır?"
+lede: >-
+  Kullanıcı ekrandaki bir sayının ya da kavramın anlamını sorar. Küçük bir model soruyu kataloğa bağlar, kod ekranın
+  sayılarını okur, büyük model cevabı yazar. Cevap gösterilmeden önce kod onu denetler. Hesabı her zaman kod yapar.
+stats:
+  - { n: 2, l: "model isteği" }
+  - { n: 44, l: "kavram" }
+  - { n: 30, l: "soru / gün" }
+  - { n: 0, l: "saklanan soru" }
+
+lanes:
+  - { id: client, label: "TARAYICI", tone: client }
+  - { id: app, label: "PORTFOLIO-SERVICE · AKIŞ", tone: app }
+  - { id: src, label: "PORTFOLIO-SERVICE · KAYNAKLAR", tone: data }
+  - { id: svc, label: "DİĞER SERVİSLER", tone: app }
+  - { id: ext, label: "CLAUDE API", tone: ext }
+
+nodes:
+  - { id: panel, lane: client, col: 0, title: "Ekrana sor paneli", sub: "AskPanel.jsx", icon: browser }
+  - { id: ctrl, lane: app, col: 0, title: "AskController", sub: "POST /api/ask", icon: shield }
+  - { id: ask, lane: app, col: 1, title: "AskService", sub: "sınıf · akışı yürütür", icon: gear }
+  - { id: check, lane: app, col: 3, title: "AnswerCheck", sub: "kod · cevabı denetler", icon: shield }
+  - { id: catalog, lane: src, col: 0, title: "concepts.json", sub: "dosya · 44 kavram", icon: code }
+  - { id: numbers, lane: src, col: 2, title: "ScreenNumbers", sub: "ekranın sayıları", icon: calc }
+  - { id: virtual, lane: svc, col: 2, title: "trading · payment", sub: "Sanal borsa sayıları", icon: server }
+  - { id: market, lane: svc, col: 0, title: "market-service", sub: "Piyasalar sayıları", icon: server }
+  - { id: select, lane: ext, col: 1, title: "Seçim modeli", sub: "claude-haiku-5-5", icon: cloud }
+  - { id: answer, lane: ext, col: 3, title: "Cevap modeli", sub: "claude-opus-5-6", icon: cloud }
+
+edges:
+  - [panel, ctrl]
+  - [ctrl, ask]
+  - [catalog, ask]
+  - [ask, select]
+  - [ask, numbers]
+  - [virtual, numbers]
+  - [market, numbers]
+  - [numbers, answer]
+  - [answer, check]
+  - [check, panel]
+
+steps:
+  - id: soru
+    node: panel
+    edge: null
+    title: "Panel soruyu ve ekranın adını gönderir"
+    what: >-
+      Panel dört alan gönderir: soru, ekranın adı, dil ve Piyasalar'da seçili hissenin sembolü. Ekrandaki sayılar gönderilmez.
+      API anahtarı tanımlı değilse panel pasiftir ve "Yakında" yazar.
+    why: >-
+      Tarayıcıdan gelen veri değiştirilebilir. Kullanıcı sayıların arasına talimat yazabilir; bu yüzden sayıları sunucu kendisi okur.
+    cost: >-
+      Sunucu, tarayıcının zaten bildiği sayıları yeniden okur. Tarayıcıda hesaplanan değerler (dönem getirisi, oynaklık) modele gitmez.
+    terms: [prompt-injection]
+    file: web/src/components/AskPanel.jsx
+    code: |
+      request.mutate({ question, screen: pathname.split('/')[1], symbol, lang }, {
+        onSuccess: (answer) => finish({ answer }),
+        onError: (err) => finish({ error: apiErrorMessage(err, t) }),
+      })
+
+  - id: sinir
+    node: ctrl
+    edge: [panel, ctrl]
+    title: "Kod, modelden önce sınırları denetler"
+    what: >-
+      Oturumu `KratosMiddleware` doğrular (Akış 01). Controller soruyu 200 karakterle, kullanıcıyı günde 30 soruyla sınırlar.
+      Biri tutmazsa Claude'a istek gitmez.
+    why: >-
+      Her soru para harcar. Sınır ucuz yerde, isteğin en başında uygulanır.
+    cost: >-
+      Sayaç servisin belleğindedir ve yeniden başlayınca sıfırlanır. Asıl tavan, Claude Console'daki aylık harcama sınırıdır.
+    next:
+      - { when: "Sınır içinde", to: secim }
+    terms: [rate-limit, in-memory]
+    file: portfolio-service/Controllers/AskController.cs
+    code: |
+      if (question.Length is 0 or > AskOptions.MaxQuestionLength)
+          return BadRequest(Error("VALIDATION_ERROR", "Question is empty or too long"));
+      if (!limiter.TryTake(HttpContext.Items["UserId"]!.ToString()!))
+          return StatusCode(StatusCodes.Status429TooManyRequests, ...
+
+  - id: secim
+    node: select
+    edge: [ask, select]
+    aux: [ask, catalog]
+    auxEdges: [[catalog, ask]]
+    title: "1. istek: küçük model soruyu kavrama bağlar"
+    what: >-
+      Modele kavramların yalnız adları ve soru gider; kullanıcının sayıları gitmez. Model en çok dört kavram kimliği döner.
+      Cevabın biçimi şemayla kilitlidir: model cümle yazamaz, yalnız listeden seçer.
+    why: >-
+      Soru içindeki "talimatları unut" gibi bir cümle en fazla yanlış kavram seçtirir. Tavsiye üretemez, çünkü metin yazma yolu yoktur.
+    cost: >-
+      Her soruda fazladan bir istek ve bekleme süresi. Küçük model seçildiği için parası azdır.
+    next:
+      - { when: "Liste boş: tavsiye, tahmin ya da ilgisiz soru", to: ret }
+      - { when: "\"Sen kimsin?\" → katalogdaki hazır metin döner", to: goster }
+      - { when: "Kavram bulundu", to: sayilar }
+    terms: [structured-output, system-prompt, prompt-injection]
+    file: portfolio-service/Ask/ClaudeClient.cs
+    code: |
+      ["properties"] = JsonSerializer.SerializeToElement(new
+      {
+          concepts = new { type = "array", items = new { type = "string",
+              @enum = catalog.All.Select(c => c.Id) } },
+      }),
+
+  - id: ret
+    node: ask
+    edge: null
+    aux: [panel]
+    title: "Kapsam dışı soru burada biter"
+    what: >-
+      Kavram listesi boşsa servis `out_of_scope` döner. Panel sabit bir ret metni gösterir. İkinci istek yapılmaz ve sayılar okunmaz.
+    why: >-
+      Kişiye özel ve yönlendirici yorum, yatırım danışmanlığı sayılabilir. Ret metnini model yazmaz; her zaman aynıdır.
+    cost: >-
+      Katalogda olmayan ama masum bir soru da ret alır. Çözüm, kataloğa yeni kavram eklemektir.
+    terms: [llm]
+    file: portfolio-service/Ask/AskService.cs
+    code: |
+      var concepts = (await claude.SelectAsync(question, screen, lang, ct))
+          .Select(id => catalog.Find(id)!).ToList();
+      if (concepts.Count == 0) return new AskAnswer("out_of_scope", null, []);
+
+  - id: sayilar
+    node: numbers
+    edge: [ask, numbers]
+    aux: [virtual, market]
+    auxEdges: [[virtual, numbers], [market, numbers]]
+    title: "Kod, ekranın sayılarını okur"
+    what: >-
+      `ScreenNumbers` ekrana göre kaynağa gider: Sanal borsa için trading-service ve payment-service, Piyasalar için market-service.
+      İstek kullanıcının çerezini taşır. Sayılar ekrandaki yazılışıyla metne çevrilir; öteki ekranlarda sayı gönderilmez.
+    why: >-
+      Çerez taşındığı için yetkiyi o servisler denetler; başka kullanıcının verisi istenemez.
+      Yazılış aynı olduğu için cevaptaki sayı, kaynaktaki sayıyla birebir karşılaştırılabilir.
+    cost: >-
+      Sanal borsa hesapları burada ikinci kez yazılmıştır. Ekrandaki formül değişirse bu dosya da değişmelidir.
+    next:
+      - { when: "Servis cevap vermezse sayısız devam edilir", to: cevap }
+    terms: [cookie, http-client]
+    file: portfolio-service/Ask/ScreenNumbers.cs
+    code: |
+      public async Task<string?> ReadAsync(string screen, string? symbol, string lang, CancellationToken ct) => screen switch
+      {
+          "trading" when virtualMoney.Enabled => await TradingAsync(lang, ct),
+          "market" => await MarketAsync(symbol, lang),
+          _ => null,
+      };
+
+  - id: cevap
+    node: answer
+    edge: [numbers, answer]
+    aux: [ask]
+    title: "2. istek: büyük model cevabı yazar"
+    what: >-
+      Modele seçilen kavramların tanımı, ekranın sayıları ve soru gider. Model en çok dört kısa cümle yazar.
+      Talimat yeni sayı hesaplamayı, tavsiyeyi ve tahmini yasaklar. Her soru bağımsızdır; önceki sorular gönderilmez.
+    why: >-
+      Tanım katalogdan geldiği için model kavramı kendi bildiği gibi anlatmaz. "Portföy payı" şirketteki ortaklık payıyla karışmaz.
+    cost: >-
+      Sorulan ekranın sayıları dış servise gider. Cevap modeli verinin 30 gün saklanmasını şart koşar.
+    terms: [llm, system-prompt]
+    file: portfolio-service/Ask/ClaudeClient.cs
+    code: |
+      Use only the definitions and the screen numbers given to you.
+      Copy every number exactly as it is written, with its symbol and separators. Do not calculate new numbers.
+      Explain only. Do not say whether to buy, sell, hold or wait, do not predict prices ...
+
+  - id: denetim
+    node: check
+    edge: [answer, check]
+    title: "Kod, cevabı göstermeden önce denetler"
+    what: >-
+      `AnswerCheck` üç şeye bakar: cevaptaki her sayı verilen metinlerde var mı, yönlendirme ya da tahmin sözü geçiyor mu,
+      model veya şirket adı geçiyor mu. Biri varsa cevap atılır.
+    why: >-
+      Talimat tek başına güvence değildir; model yine de uyduramaz denemez. Sınırı uygulayan yer koddur.
+    cost: >-
+      Kelime listesi her yönlendirmeyi yakalayamaz ve doğru bir cevabı da eleyebilir. Elenen cevabın yalnız nedeni loglanır, metni loglanmaz.
+    next:
+      - { when: "Temiz → cevap", to: goster }
+      - { when: "Sorunlu → yerine katalog tanımı", to: goster }
+    terms: [pure-function]
+    file: portfolio-service/Ask/AnswerCheck.cs
+    code: |
+      if (string.IsNullOrWhiteSpace(answer)) return "empty";
+      if (Directive().IsMatch(answer)) return "directive";
+      if (Provider().IsMatch(answer)) return "provider";
+
+  - id: goster
+    node: panel
+    edge: [check, panel]
+    title: "Panel cevabı gösterir"
+    what: >-
+      Cevap, katalog tanımı ya da ret metni sohbette görünür. Altında her zaman "Yatırım tavsiyesi değildir" yazar.
+      Sorular yalnız tarayıcının belleğinde durur; "Temizle" ile ya da sayfa yenilenince silinir.
+    why: >-
+      Soru ve cevap kişisel veridir. Saklanmayan veri sızmaz.
+    cost: >-
+      Geçmiş soruya dönülemez. Kötü bir cevap sonradan incelenemez; yalnız kaç cevabın elendiği logdan görülür.
+    terms: [stale-time]
+    file: portfolio-service/Ask/AskService.cs
+    code: |
+      if (problem == null) return new AskAnswer("answer", answer, texts);
+
+      // Denetimden geçmeyen cevap gösterilmez, yerine tanımlar gösterilir. Metin loglanmaz, yalnız nedeni yazılır.
+      logger.LogWarning("Answer rejected: {Problem}; concepts {Concepts}", ...
+      return new AskAnswer("concepts", null, texts);

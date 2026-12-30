@@ -115,7 +115,7 @@ steps:
     code: |
       var missingCount = valid.Count - prices.Count;
       if (invalidCount > 0 || missingCount > 0)
-          _logger.LogWarning("{InvalidCount} sembol geçersiz market nedeniyle, {MissingCount} sembol fiyat bulunamadığı için atlandı",
+          _logger.LogWarning("{InvalidCount} sembol geçersiz market ya da yazım nedeniyle, {MissingCount} sembol fiyat bulunamadığı için atlandı",
               invalidCount, missingCount);
 
   - id: istek
@@ -123,8 +123,8 @@ steps:
     edge: null
     title: "Her HTTP isteği tek satır"
     what: >-
-      `Program.cs`, `app.UseSerilogRequestLogging()` ile Serilog'un istek middleware'ini ekler.
-      Her HTTP isteği bu middleware'den geçer. Cevap dönünce tek satır yazılır: method, path, status, süre.
+      `Program.cs`, `app.UseSerilogRequestLogging()` ile Serilog'un istek middleware'ini ekler. Cevap dönünce tek satır yazılır:
+      method, path, status, süre. Satır, sürenin nereye gittiğini de taşır: `KratosMs`, `YahooMs`, `CacheHits` gibi alanlar.
     why: >-
       Framework'ün kendi istek logu istek başına birkaç satırdır ve `Warning` override'ıyla kapalıdır. Bu tek satır onun yerine geçer.
       "Çalışıyor ama yavaş" durumu süre alanından görünür.
@@ -133,12 +133,7 @@ steps:
     terms: [log-level, middleware]
     file: market-service/Program.cs
     code: |
-      app.UseSerilogRequestLogging();
-      app.UseCors();
-      app.UseMiddleware<KratosMiddleware>();
-
-      # Serilog.AspNetCore varsayılan mesaj şablonu:
-      # HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms
+      app.UseSerilogRequestLogging(options => options.EnrichDiagnosticContext = ...
 
   - id: filtre
     node: serilog
@@ -215,10 +210,10 @@ steps:
     edge: [driver, reader]
     title: "Okuma: compose logs ve jq"
     what: >-
-      Loglar sunucuda `docker compose logs <servis>` ile okunur. Komut `json-file` dosyalarını okur.
-      JSON satırları `jq`'ya aktarılır; `jq` satırları biçimler ve alana göre süzer.
+      Sunucuda loglar `docker compose logs <servis>` ile okunur; `jq` satırları biçimler ve alana göre süzer.
+      Dev'de aynı satırlar Loki'de de toplanır ve Grafana'dan aranır (Akış 17).
     why: >-
-      Ek araç kurmadan sunucuda teşhis yapılır.
+      Prod'da ek araç kurmadan teşhis yapılır. Dev'de bir isteğin bütün servislerdeki satırları tek aramayla bulunur.
     cost: >-
       Arama tek sunucu ve son 30 MB ile sınırlıdır. Birden çok sunucuda bu yöntem yetmez.
     terms: [jq]

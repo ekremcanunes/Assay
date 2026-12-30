@@ -4,13 +4,13 @@ group: veri
 eyebrow: "Akış 13 · Endeks üyeliği · Arka plan işi"
 title: "BIST 30 ve 100'de *hangi hisseler var?*"
 lede: >-
-  Endeks üyeliği Borsa İstanbul'un herkese açık bileşen dosyasından haftada bir okunur. Liste Postgres'te tutulur,
+  Endeks üyeliği Borsa İstanbul'un herkese açık bileşen dosyasından okunur; ne zaman okunacağını ayar söyler. Liste Postgres'te tutulur,
   piyasa ekranı servisin belleğindeki kopyadan okur. Şirket adı Instruments tablosundan, fiyat Yahoo'dan gelir.
 stats:
   - { n: 2, l: "endeks" }
-  - { n: 1, l: "senkron / hafta" }
+  - { n: 4, l: "zorunlu ayar" }
   - { n: 0, l: "foreign key" }
-  - { n: 10, l: "gün sonra Error" }
+  - { n: 1, l: "bellekte kopya" }
 
 lanes:
   - { id: client, label: "TARAYICI", tone: client }
@@ -68,38 +68,36 @@ steps:
     node: job
     edge: null
     aux: [membership]
-    title: "Açılış: liste güncel mi?"
+    title: "Ayar tam mı, liste eskidi mi?"
     what: >-
-      `IndexConstituentSyncJob` önce kaynak ayarına bakar. `BorsaIstanbul:ConstituentsSource` boşsa `Error` yazar ve hiç çalışmaz.
-      Sonra bellekteki listenin tarihine (`AsOf`) bakar. Liste yoksa veya 7 günden eskiyse senkronu hemen çalıştırır.
+      `IndexConstituentSyncJob` dört ayar ister: açık mı, kaynak, zamanlama (cron), en çok yaş. Biri eksik ya da geçersizse `Error` yazar ve çalışmaz.
+      Ayarlar tamsa listenin yaşına bakar: bugün ile dosyadaki tarihin farkı. Liste yoksa ya da yaşı sınıra geldiyse kaynağı okur.
     why: >-
-      Senkron haftada bir çalışır. Servis pazartesi 06:00'da kapalıysa o haftanın çalışması kaçar; açılış kontrolü bunu yakalar.
-      Liste güncelse dosya boşuna yeniden okunmaz.
+      Kodda varsayılan yoktur. Yanlış ayarla sessizce çalışmak yerine açıkça durur. Liste gençse dosya boşuna okunmaz.
     cost: >-
-      Kaynak ayarı boşken servis çalışmaya devam eder. Liste güncellenmez ve bunu yalnız log söyler.
+      İş durunca servis çalışmaya devam eder ve ekran son listeyle sürer. Durumu yalnız log söyler.
     next:
-      - { when: "Liste yok veya 7 günden eski → hemen", to: cagir }
-      - { when: "Liste güncel → sonraki pazartesi 06:00'ı bekler", to: cagir }
+      - { when: "Liste yok ya da yaşı sınırda → hemen", to: cagir }
+      - { when: "Liste genç → sonraki cron zamanını bekler", to: cagir }
     terms: [hosted-service, env-var]
     file: market-service/Services/IndexConstituentSyncJob.cs
     code: |
-      if (membership.AsOf is not { } asOf || asOf.AddDays(StartupRunAfterDays) < MarketClock.Today)
-          await RunSyncAsync(stoppingToken);
-      else
-          logger.LogInformation("Index constituent sync on startup skipped: list as of {AsOf}", asOf);
+      if (membership.AsOf is { } asOf && MarketClock.Today.DayNumber - asOf.DayNumber < maxAgeDays)
+      {
+          logger.LogInformation("Index constituent sync ran: list as of {AsOf} is younger than {MaxAgeDays} days; source not read",
 
   - id: cagir
     node: syncer
     edge: [job, syncer]
     title: "İş, senkron metodunu çağırır"
     what: >-
-      Job yalnız zamanlar. Her pazartesi 06:00'da (`0 6 * * 1`, Türkiye saati) yeni bir scope açar ve `IndexConstituentSyncer.SyncAsync()` çağırır.
-      Twelve Data senkronundan (Akış 08) bağımsızdır: ayrı zamanlama, ayrı hata.
+      İş, açılışta ve her cron zamanında aynı yaş kontrolünü yapar. Örnek ayar hafta içi 17.00 ve 5 gündür. Liste eskidiyse yeni bir scope açar
+      ve `IndexConstituentSyncer.SyncAsync()` çağırır. Twelve Data senkronundan (Akış 08) bağımsızdır: ayrı zamanlama, ayrı hata.
     why: >-
       Borsa İstanbul endeks bileşenlerini dönemsel değiştirir; günlük okumak gereksizdir.
       Scope, veritabanı nesnesinin senkron bitince atılması içindir (Akış 08 ile aynı kalıp).
     cost: >-
-      Endeks değişikliği en geç bir hafta gecikmeyle ekrana yansır.
+      Endeks değişikliği en geç yaş sınırı kadar gecikmeyle ekrana yansır.
     next:
       - { when: "Senkron başlar", to: oku }
       - { when: "Senkronda istisna → job yakalar, servis düşmez", to: eskime }
@@ -206,7 +204,7 @@ steps:
       Üyeliğin otoritesi Borsa İstanbul'dur. Sembol değişikliği önce bu dosyada görünür; uyarı iki kaynağın ayrıştığını haber verir.
       İki tablo arasında foreign key yoktur: Twelve Data bir sembolde geride kalırsa kısıt bütün güncellemeyi reddettirirdi.
     cost: >-
-      Karşılaştırmayı yalnız bu senkron yapar. Twelve Data bir sembolü pasife çekerse bu en geç sonraki pazartesi fark edilir.
+      Karşılaştırmayı yalnız bu senkron yapar. Twelve Data bir sembolü pasife çekerse bu en geç sonraki senkronda fark edilir.
     next:
       - { when: "Tarih kontrolüne geçilir", to: eskime }
     terms: [foreign-key]
@@ -220,24 +218,23 @@ steps:
     node: syncer
     edge: null
     aux: [job, membership]
-    title: "Liste 10 günden eskiyse Error"
+    title: "Eski ya da bozuk dosya tabloya girmez"
     what: >-
-      Her senkronun sonunda listenin tarihine bakılır. Liste yoksa veya 10 günden eskiyse `Error` yazılır.
-      İstisna olursa job yakalar ve loglar; tablo değişmez, sonraki pazartesi yeniden denenir.
+      Dosyadaki tarih tablodakinden yeni değilse hiçbir şey yazılmaz. Hisse sayısı beklenenden farklıysa (30 ve 100) dosya reddedilir ve `Warning` yazılır.
+      İstisna olursa iş yakalar ve `Error` yazar; tablo değişmez, sonraki cron zamanında yeniden denenir.
     why: >-
-      İki durumu yakalar: kaynak okunamıyor, ya da okunuyor ama Borsa İstanbul dosyayı güncellemiyor.
-      Senkron hatası servisi düşürmez; ekran son listeyle çalışmaya devam eder.
+      Elle konan eski bir dosya yeni listenin yerine geçemez. Yarım dosya ekrandan hisse düşüremez. Hata servisi düşürmez; ekran son listeyle sürer.
     cost: >-
-      Log için alarm yok. Liste sessizce eskiyebilir; bunu yalnız logu okuyan görür.
+      Liste eskiyebilir. Dev'de kaynak uyarısı ve `Error` için alarm vardır (Akış 17); prod'da alarm henüz yoktur.
     next:
-      - { when: "Servis açık kalırsa → sonraki pazartesi 06:00", to: cagir }
+      - { when: "Servis açık kalırsa → sonraki cron zamanı", to: cagir }
       - { when: "Servis yeniden açılırsa → açılış kontrolü", to: guncel }
     terms: [hosted-service, log-level]
     file: market-service/Services/IndexConstituentSyncer.cs
     code: |
-      if (membership.AsOf is not { } asOf || asOf.AddDays(StaleAfterDays) < MarketClock.Today)
-          logger.LogError("Index constituents are stale: list as of {AsOf}, older than {Days} days; check BorsaIstanbul:ConstituentsSource",
-              membership.AsOf, StaleAfterDays);
+      if (membership.AsOf is { } asOf && sourceAsOf <= asOf)
+      {
+          logger.LogInformation("Index constituent sync ran: source list as of {SourceAsOf} is not newer than {AsOf}; table unchanged",
 
   - id: istek
     node: ctrl

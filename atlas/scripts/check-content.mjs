@@ -13,7 +13,7 @@ const flowsDir = path.join(contentDir, 'flows')
 const FLOW_FIELDS = ['id', 'no', 'group', 'eyebrow', 'title', 'lanes', 'nodes', 'edges', 'steps']
 const NODE_FIELDS = ['id', 'lane', 'col', 'title', 'sub', 'icon']
 const STEP_FIELDS = ['node', 'title', 'what', 'why', 'cost', 'terms', 'file', 'code']
-const GROUPS = new Set(['altyapi', 'veri'])
+const GROUPS = new Set(['altyapi', 'veri', 'ozellik'])
 const TONES = new Set(['gh', 'aws', 'ec2', 'client', 'edge', 'app', 'data', 'ext'])
 const ICONS = new Set(['git', 'gear', 'box', 'bucket', 'pipe', 'server', 'key', 'browser', 'cloud', 'shield', 'db', 'bolt', 'globe', 'user', 'clock', 'log', 'mail', 'code', 'chart', 'calc'])
 const SECRET_PATTERNS = [
@@ -73,7 +73,7 @@ for (const f of flowFiles) {
     if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) err(where, `${ctx}: dosya yok: ${p}`)
   }
 
-  if (!GROUPS.has(flow.group)) err(where, `bilinmeyen grup: ${flow.group} (altyapi | veri)`)
+  if (!GROUPS.has(flow.group)) err(where, `bilinmeyen grup: ${flow.group} (altyapi | veri | ozellik)`)
   for (const l of flow.lanes) if (!TONES.has(l.tone)) err(where, `şerit ${l.id}: bilinmeyen ton: ${l.tone} (${[...TONES].join(' | ')})`)
   for (const n of flow.nodes) if (n?.icon && !ICONS.has(n.icon)) err(where, `düğüm ${n.id}: bilinmeyen ikon: ${n.icon}`)
   for (const n of flow.nodes) {

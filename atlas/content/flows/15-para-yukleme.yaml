@@ -1,0 +1,209 @@
+id: para-yukleme
+no: "15"
+group: ozellik
+eyebrow: "Akış 15 · Para yükleme · Ödeme"
+title: "Banka *geç cevap verirse* ne olur?"
+lede: >-
+  Sanal cüzdana para yükleme. Banka cevabı saniyeler sonra gelebilir, iki kez gelebilir ya da hiç gelmeyebilir.
+  Akış, her durumda paranın cüzdana tam bir kez girmesini sağlar. Bütün para sanaldır; modül yalnız dev'de çalışır.
+stats:
+  - { n: 4, l: "servis" }
+  - { n: 5, l: "ödeme durumu" }
+  - { n: 2, l: "sonuç yolu" }
+  - { n: 1, l: "kez yazılan para" }
+
+lanes:
+  - { id: client, label: "TARAYICI", tone: client }
+  - { id: pay, label: "PAYMENT-SERVICE", tone: app }
+  - { id: data, label: "POSTGRES · payments", tone: data }
+  - { id: gw, label: "PAYMENT-GATEWAY", tone: edge }
+  - { id: bank, label: "SAHTE BANKA", tone: ext }
+
+nodes:
+  - { id: wallet, lane: client, col: 0, title: "Cüzdan sayfası", sub: "DepositForm.jsx", icon: browser }
+  - { id: ctrl, lane: pay, col: 0, title: "DepositsController", sub: "POST /deposits", icon: server }
+  - { id: worker, lane: pay, col: 1, title: "PaymentWorker", sub: "arka plan işi", icon: clock }
+  - { id: internal, lane: pay, col: 2, title: "InternalResults", sub: "/internal · bildirim", icon: shield }
+  - { id: ledger, lane: pay, col: 3, title: "Ledger", sub: "bakiyeyi değiştiren tek yer", icon: calc }
+  - { id: payments, lane: data, col: 0, title: "Payments", sub: "tablo · ödeme durumu", icon: db }
+  - { id: entries, lane: data, col: 3, title: "LedgerEntries", sub: "tablo · defter", icon: db }
+  - { id: gateway, lane: gw, col: 1, title: "payment-gateway", sub: "çeviri ve imza", icon: shield }
+  - { id: bankapi, lane: bank, col: 1, title: "mock-provider", sub: "POST /v1/charges", icon: globe }
+  - { id: hook, lane: bank, col: 2, title: "WebhookSender", sub: "sonucu bildirir", icon: bolt }
+
+edges:
+  - [wallet, ctrl]
+  - [ctrl, payments]
+  - [payments, worker]
+  - [worker, gateway]
+  - [gateway, bankapi]
+  - [bankapi, hook]
+  - [hook, gateway]
+  - [gateway, internal]
+  - [internal, ledger]
+  - [worker, internal]
+  - [ledger, entries]
+
+steps:
+  - id: istek
+    node: ctrl
+    edge: [wallet, ctrl]
+    aux: [payments]
+    auxEdges: [[ctrl, payments]]
+    title: "İstek yalnız kaydedilir"
+    what: >-
+      Tarayıcı tutarı ve bir `Idempotency-Key` gönderir. Servis ödemeyi `Pending` yazar, bankaya gitmeden cevap döner.
+      Aynı anahtar ikinci kez gelirse ilk kayıt döner.
+    why: >-
+      Çift tıklama ya da kopan bağlantı ikinci bir ödeme açmaz. Banka yavaşken kullanıcı beklemez.
+    cost: >-
+      Kullanıcı sonucu hemen görmez. Sayfa, açık yükleme varken listeyi 2 saniyede bir yeniler.
+    terms: [idempotency]
+    file: payment-service/Controllers/DepositsController.cs
+    code: |
+      if (await FindAsync(key, ct) is { } existing) return Ok(ToDto(existing));
+      ...
+      // Aynı anahtarla aynı anda gelen iki istek: tekil dizin ikincisini durdurur, ona ilk kayıt döner.
+
+  - id: gonder
+    node: worker
+    edge: [payments, worker]
+    aux: [gateway]
+    auxEdges: [[worker, gateway]]
+    title: "Arka plan işi ödemeyi bankaya yollar"
+    what: >-
+      `PaymentWorker` zamanı gelen ödemeleri alır. Çağrıdan önce sonraki deneme zamanını yazar, sonra gateway'i çağırır.
+      Aralık 5 saniyeden başlar, her denemede ikiye katlanır, 2 dakikada durur.
+    why: >-
+      Servis çağrı sırasında çökse de ödeme unutulmaz: sonraki zaman veritabanındadır.
+      Artan aralık, sorunlu bankayı istek yağmuruna tutmaz.
+    cost: >-
+      Banka uzun süre cevap vermezse sonuç 2 dakikaya kadar gecikebilir.
+    terms: [hosted-service, backoff]
+    file: payment-service/Services/PaymentProcessor.cs
+    code: |
+      // Sonraki deneme önceden yazılır: servis çağrı sırasında çökse de ödeme unutulmaz.
+      var wait = Math.Min(FirstRetrySeconds * Math.Pow(2, Math.Min(payment.Attempts, 10)), MaxRetrySeconds);
+
+  - id: cevir
+    node: gateway
+    edge: [worker, gateway]
+    aux: [bankapi]
+    auxEdges: [[gateway, bankapi]]
+    title: "Gateway bankanın diline çevirir"
+    what: >-
+      Gateway tutarı kuruşa çevirir ve bankaya ödeme numarasıyla gönderir. Bankanın `51` kodu `insufficient_funds` olur.
+      Gateway'in veritabanı yoktur.
+    why: >-
+      payment-service bankayı tanımaz. Yeni banka için yalnız `IPaymentProvider` yazılır.
+    cost: >-
+      Araya bir servis daha girer: bir ağ adımı ve ayrı bir dağıtım.
+    next:
+      - { when: "Banka kabul etti → Processing", to: bildirim }
+      - { when: "Cevap yok → başarısız sayılmaz, yeniden sorulur", to: yoklama }
+    terms: [idempotency, http-client]
+    file: payment-gateway/Providers/MockProvider.cs
+    code: |
+      merchantReference = request.PaymentId.ToString(),
+      amountMinor = (long)(request.Amount * 100),
+      currency = request.Currency,
+
+  - id: bildirim
+    node: hook
+    edge: [bankapi, hook]
+    aux: [gateway]
+    auxEdges: [[hook, gateway]]
+    title: "Banka sonucu webhook ile bildirir"
+    what: >-
+      Sahte banka sonucu imzalı bir istekle gönderir. İmza, zaman damgası ve gövdeden ortak sırla üretilir.
+      Gateway imzayı ve zamanı doğrular; tutmazsa 401 döner.
+    why: >-
+      İmza, bildirimi bankanın gönderdiğini kanıtlar. Zaman damgası, eski bir bildirimin yeniden oynatılmasını engeller.
+    cost: >-
+      İki taraf aynı sırrı bilmelidir. Bildirim kaybolabilir ya da iki kez gelebilir; akış buna dayanmak zorundadır.
+    terms: [webhook, hmac]
+    file: payment-gateway/Providers/MockProvider.cs
+    code: |
+      var expected = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes($"{timestamp}.{body}"));
+      // Sabit süreli karşılaştırma: cevap süresinden imza tahmin edilemez.
+      return CryptographicOperations.FixedTimeEquals(expected, actual) ? ToResult(...) : null;
+
+  - id: guvenme
+    node: internal
+    edge: [gateway, internal]
+    title: "payment-service bildirimin içeriğine güvenmez"
+    what: >-
+      Bildirim yalnız "bu ödemeye bak" işaretidir. Servis sonucu gateway üzerinden bankaya kendisi sorar ve gelen cevabı uygular.
+    why: >-
+      `/internal` ucu kimlik istemez. İç ağdan sahte bir "ödendi" isteği para yaratamamalıdır.
+    cost: >-
+      Her bildirim için bankaya bir istek daha gider.
+    next:
+      - { when: "Onay geldi", to: defter }
+    terms: [webhook]
+    file: payment-service/Controllers/InternalResultsController.cs
+    code: |
+      result = await gateway.GetAsync(paymentId, ct);
+      ...
+      await processor.ApplyAsync(result with { PaymentId = paymentId }, ct);
+
+  - id: yoklama
+    node: worker
+    edge: null
+    aux: [gateway, bankapi]
+    auxEdges: [[worker, gateway], [gateway, bankapi]]
+    title: "Bildirim gelmezse servis kendisi sorar"
+    what: >-
+      Açık ödeme için arka plan işi sonucu aynı numarayla yeniden sorar. Banka numarayı tanımıyorsa ödeme `Review` olur ve `Error` loglanır.
+    why: >-
+      Zaman aşımı "ödenmedi" demek değildir; banka isteği almış olabilir. Sonuç bilinmeden para hareketi yapılmaz.
+    cost: >-
+      `Review` durumundaki ödemeyi bir insan incelemelidir. Bunun için ekran yoktur.
+    next:
+      - { when: "Onay geldi", to: defter }
+    terms: [backoff]
+    file: payment-service/Services/PaymentProcessor.cs
+    code: |
+      case GatewayStatus.NotFound:
+          if (await db.Payments.Where(p => p.Id == result.PaymentId && p.Status == PaymentStatus.Processing)
+                  .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, PaymentStatus.Review), ct) == 1)
+              logger.LogError("Provider does not know payment {PaymentId}; it needs a review", result.PaymentId);
+
+  - id: defter
+    node: ledger
+    edge: [internal, ledger]
+    aux: [entries]
+    auxEdges: [[ledger, entries]]
+    title: "Durum ve para tek işlemde yazılır"
+    what: >-
+      Ödeme koşullu güncellemeyle kapanır: yalnız hâlâ açıksa. Aynı veritabanı işleminde deftere iki satır yazılır:
+      sağlayıcı hesabından çıkan ve kullanıcıya giren tutar. Satırların toplamı sıfırdır.
+    why: >-
+      Bildirim ile yoklama aynı anda gelse de yalnız biri ödemeyi kapatır. "Başarılı" görünen ödemenin parası mutlaka cüzdandadır.
+    cost: >-
+      Aynı kullanıcının para işlemleri sıraya girer; biri bitmeden öteki başlamaz.
+    terms: [double-entry, transaction, conditional-update, advisory-lock]
+    file: payment-service/Services/PaymentProcessor.cs
+    code: |
+      await using var tx = await db.Database.BeginTransactionAsync(ct);
+      if (!await CompleteAsync(result, PaymentStatus.Succeeded, ct)) return;
+      ...
+          new(Account.SystemOwner, AccountKind.ProviderClearing, p.Currency, -p.Amount),
+          new(p.UserId, AccountKind.Available, p.Currency, p.Amount),
+
+  - id: mutabakat
+    node: entries
+    edge: null
+    aux: [ledger]
+    title: "Saatte bir mutabakat yapılır"
+    what: >-
+      `LedgerAuditJob` tutulan bakiyeleri defter satırlarının toplamıyla karşılaştırır. Fark varsa `Error` yazar.
+    why: >-
+      Bakiye hızlı okumak için ayrıca tutulur. İki kayıt birbirinden ayrılırsa bu bir kod hatasıdır ve erken görülmelidir.
+    cost: >-
+      Hatayı düzeltmez, yalnız haber verir.
+    terms: [double-entry, hosted-service]
+    file: payment-service/Services/LedgerAuditJob.cs
+    code: |
+      if (wrongBalances > 0 || unbalanced > 0)
+          logger.LogError("Ledger mismatch: {WrongBalances} accounts, {Unbalanced} transactions", wrongBalances, unbalanced);

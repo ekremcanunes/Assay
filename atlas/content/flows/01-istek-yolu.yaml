@@ -121,16 +121,15 @@ steps:
       Dışarıya yalnız nginx açık (80 ve 443). Servisler `expose` ile yalnız Docker ağının içinde görünür.
       Servis adı aynı zamanda ağ içindeki DNS adıdır.
     cost: >-
-      Yeni bir dış uç için `nginx.prod.conf`'a yeni `location` eklenir. Bu dosya image'da değil:
-      compose onu sunucudaki repo kopyasından container'a bağlar. Image'daki `nginx.conf` yalnız dev içindir.
+      Yeni bir dış uç için `nginx.prod.conf`'a yeni `location` eklenir. Bu dosya image'da değil: compose onu sunucudaki repo kopyasından
+      container'a bağlar. Image'daki `nginx.conf` yalnız dev içindir; `/api/payments/` ve `/api/trading/` yolları yalnız ondadır.
     terms: [service-dns, expose, bind-mount]
     file: web/nginx.prod.conf
     code: |
+      upstream portfolio {
+          server portfolio-service:5001 resolve;
       location /api/ {
-          limit_req zone=api burst=40 nodelay;
-          proxy_pass http://portfolio-service:5001;
-          proxy_set_header Cookie $http_cookie;
-      }
+          proxy_pass http://portfolio;
 
   - id: oturum
     node: kratos
@@ -180,27 +179,24 @@ steps:
     terms: [managed-db]
     file: portfolio-service/Services/AssetService.cs
     code: |
-      public async Task<List<AssetHoldingDto>> GetHoldingsAsync(string userId)
-      {
-          var assets = await db.Assets.Where(a => a.UserId == userId).OrderBy(a => a.Symbol).ToListAsync();
-          var priceMap = await GetPriceMapAsync(assets);
-          return assets.Select(a => MapToHolding(a, priceMap)).ToList();
-      }
+      var priceTask = GetPriceMapAsync(assets);
+      var unresolvedSplits = await splitAdjuster.ApplyAsync(assets);
+      var priceMap = await priceTask;
 
   - id: fiyat
     node: market
     edge: [portfolio, market]
     title: "Fiyatlar market-service'ten istenir"
     what: >-
-      `GetPriceMapAsync()`, `MarketServiceClient.GetPricesAsync()` çağırır.
-      İstek tek seferde gider: `GET /api/market/prices?symbols=BIST:THYAO,XAU`. Kullanıcının cookie'si bu isteğe de eklenir.
+      `GetPriceMapAsync()`, `MarketServiceClient.GetPricesAsync()` çağırır. En çok 200 sembol tek istekte gider:
+      `GET /api/market/prices?symbols=BIST:THYAO,XAU`. İsteğe kullanıcının cookie'si ve servisin `X-Internal-Key` anahtarı eklenir.
     why: >-
-      Fiyat bilgisi tek serviste toplanır. Cookie eklenir, çünkü market-service de oturumu kendisi doğrular (sonraki adım).
+      Fiyat bilgisi tek serviste toplanır. Anahtar isteği hangi servisin, cookie hangi kullanıcının gönderdiğini söyler (sonraki adım).
     cost: >-
       market-service hata verirse istek düşmez. Varlıklar fiyatsız döner (`PriceAvailable = false`).
     next:
       - { when: "market-service hata verdi → fiyatsız devam", to: omur }
-    terms: [http-client]
+    terms: [http-client, cookie, service-key]
     file: portfolio-service/Clients/MarketServiceClient.cs
     code: |
       # Tüm market-service çağrılarının tek yolu: kullanıcının cookie'si iletilir,
@@ -211,20 +207,23 @@ steps:
 
   - node: kratos
     edge: [market, kratos]
-    title: "market-service de oturumu Kratos'a sorar"
+    title: "market-service önce anahtarı, sonra oturumu denetler"
     what: >-
-      market-service'in kendi `KratosMiddleware`'i aynı cookie'yi `GET /sessions/whoami` ile Kratos'a sorar.
-      AAL kuralı da aynıdır: compose iki servise aynı `AUTH_REQUIRED_AAL` değerini verir.
+      Önce `InternalKeyMiddleware` `X-Internal-Key` başlığına bakar; anahtar yoksa ya da yanlışsa 401 döner.
+      Sonra `KratosMiddleware` aynı cookie'yi `GET /sessions/whoami` ile Kratos'a sorar. AAL kuralı portfolio-service ile aynıdır.
     why: >-
-      market-service, isteğin portfolio-service'ten geldiğine güvenmez. Her servis oturumu kendisi doğrular.
+      İki ayrı soru vardır: isteği tanıdığımız bir servis mi gönderdi, kullanıcının oturumu geçerli mi?
+      Ağa giren biri anahtarı bilmeden servisi kullanamaz.
     cost: >-
       Bir sayfa açılışında Kratos'a iki tur atılır: biri portfolio-service'ten, biri market-service'ten.
-    terms: [session, aal]
-    file: market-service/Middleware/KratosMiddleware.cs
+      Anahtar bütün servislerde aynı olmalıdır; değişince hepsi birlikte yeniden başlatılır.
+    terms: [middleware, service-key, aal]
+    file: market-service/Middleware/InternalKeyMiddleware.cs
     code: |
-      # 2FA zorunluluğu: portfolio-service ile aynı kural (compose iki servise aynı AUTH_REQUIRED_AAL değerini verir).
-      var mfaRequired = (configuration["Auth:RequiredAal"] ?? "highest_available") != "aal1";
-      if (mfaRequired && session.Aal != "aal2")
+      var given = Encoding.UTF8.GetBytes(context.Request.Headers[HeaderName].ToString());
+      if (_key.Length == 0 || !CryptographicOperations.FixedTimeEquals(given, _key))
+      {
+          logger.LogWarning("Request rejected: internal key is missing or wrong");
 
   - id: redis
     node: redis
@@ -244,9 +243,12 @@ steps:
     terms: [cache-aside, cache-key]
     file: market-service/Caching/CacheStore.cs
     code: |
-      public async Task<T?> GetOrSetAsync<T>(string key, Func<Task<T?>> fetch, Func<T, TimeSpan> ttl) where T : class
+      if (Open<T>(await cache.GetStringAsync(key)) is { } hit)
       {
-          var cached = await cache.GetStringAsync(key);
+          stats.CacheHit();
+          lifetime.Report(hit.ExpiresAt);
+          return hit.Value;
+      }
 
   - id: dis
     node: yahoo
@@ -265,14 +267,11 @@ steps:
     terms: [ttl, unofficial-api]
     file: market-service/Services/MarketService.cs
     code: |
-      return await _cache.GetOrSetAsync(CacheKeys.Price(assetType, market, symbol),
-          () => assetType switch
-          {
-              "Currency" => FetchCurrencyAsync(symbol),
-              "Gold" => FetchGoldAsync(symbol),
-              _ => FetchStockAsync(market, symbol)
-          },
-          _ => CacheTtl.Live);
+      "Currency" => FetchCurrencyAsync(symbol),
+      "Gold" => FetchGoldAsync(symbol),
+      _ => FetchStockAsync(market, symbol)
+      ...
+      _ => CacheTtl.Live,
 
   - id: omur
     node: portfolio

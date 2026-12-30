@@ -1,0 +1,169 @@
+id: izleme
+no: "17"
+group: altyapi
+eyebrow: "Akış 17 · İzleme · Dev ortamı"
+title: "Sorunu *nereden* öğreniriz?"
+lede: >-
+  Dev ortamında üç tür veri toplanır: log (ne oldu), metrik (ne kadar dolu), iz (süre nereye gitti). Hepsi Grafana'da birleşir
+  ve sorun olunca e-posta gelir. Bu araçlar prod'da çalışmaz; prod için CloudWatch planlıdır.
+stats:
+  - { n: 3, l: "veri türü" }
+  - { n: 9, l: "alarm kuralı" }
+  - { n: 3, l: "panel sayfası" }
+  - { n: 24, l: "saat log ve iz" }
+
+lanes:
+  - { id: src, label: "KAYNAKLAR", tone: app }
+  - { id: gate, label: "DOCKER ERİŞİMİ", tone: edge }
+  - { id: collect, label: "TOPLAYICILAR", tone: gh }
+  - { id: store, label: "DEPOLAR", tone: data }
+  - { id: view, label: "GÖSTERİM VE ALARM", tone: client }
+
+nodes:
+  - { id: services, lane: src, col: 1, title: "Servisler", sub: "stdout · OpenTelemetry", icon: server }
+  - { id: host, lane: src, col: 3, title: "Sunucu", sub: "bellek · disk · CPU", icon: chart }
+  - { id: proxy, lane: gate, col: 1, title: "socket-proxy", sub: "yalnız okuma izni", icon: shield }
+  - { id: alloy, lane: collect, col: 1, title: "Alloy", sub: "log ve iz toplar", icon: gear }
+  - { id: telegraf, lane: collect, col: 3, title: "Telegraf", sub: "15 saniyede bir ölçer", icon: gear }
+  - { id: loki, lane: store, col: 0, title: "Loki", sub: "log deposu", icon: log }
+  - { id: tempo, lane: store, col: 1, title: "Tempo", sub: "iz deposu", icon: clock }
+  - { id: prom, lane: store, col: 3, title: "Prometheus", sub: "metrik deposu", icon: db }
+  - { id: grafana, lane: view, col: 1, title: "Grafana", sub: "panel · arama · alarm", icon: chart }
+  - { id: mailpit, lane: view, col: 3, title: "Mailpit", sub: "dev e-posta kutusu", icon: mail }
+
+edges:
+  - [services, proxy]
+  - [proxy, alloy]
+  - [alloy, loki]
+  - [services, alloy]
+  - [alloy, tempo]
+  - [host, telegraf]
+  - [proxy, telegraf]
+  - [telegraf, prom]
+  - [loki, grafana]
+  - [tempo, grafana]
+  - [prom, grafana]
+  - [grafana, mailpit]
+
+steps:
+  - id: proxy
+    node: proxy
+    edge: [services, proxy]
+    title: "Docker'a tek kapıdan ulaşılır"
+    what: >-
+      Logları ve container bilgisini Docker verir. Docker'ın yönetim soketine yalnız `socket-proxy` bağlanır.
+      Alloy ve Telegraf ona sorar; proxy yalnız okuma isteklerini geçirir.
+    why: >-
+      Sokete erişen, sunucuda her şeyi yapabilir. Toplayıcıya bu yetki verilmez.
+    cost: >-
+      Araya bir container daha girer. Yeni bir okuma izni gerekince (ör. log okuma) ayar ayrıca açılır.
+    terms: [least-privilege]
+    file: docker-compose.override.yml
+    code: |
+      - CONTAINERS=1   # container listesi ve inspect (GET)
+      - ALLOW_LOGS=1   # container loglarini okuma (GET)
+      - POST=0         # POST/PUT/DELETE kapali
+
+  - id: log
+    node: alloy
+    edge: [proxy, alloy]
+    aux: [loki]
+    auxEdges: [[alloy, loki]]
+    title: "Log satırları okunur ve etiketlenir"
+    what: >-
+      Alloy her container'ın satırlarını okur, JSON'u açar ve zamanı, seviyeyi, istek numarasını çıkarır. Sonra Loki'ye gönderir.
+      Satırın servisten çıkışı Akış 05'tedir.
+    why: >-
+      Servis toplayıcıyı bilmez; yalnız stdout'a yazar. Prod'da başka toplayıcı kullanılınca servis kodu değişmez.
+    cost: >-
+      Yeni servisin adı Alloy ayarına eklenmezse satırları seviyesiz gelir ve hata alarmı onu görmez.
+    terms: [structured-logging, label-cardinality]
+    file: observability/alloy/config.alloy
+    code: |
+      // trace_id etiket değil: her isteğe özel, indeksi şişirir. Satıra bağlı, indekslenmeyen alan.
+      stage.structured_metadata {
+        values = { trace_id = "" }
+      }
+
+  - id: iz
+    node: tempo
+    edge: [alloy, tempo]
+    aux: [services, alloy]
+    auxEdges: [[services, alloy]]
+    title: "İsteğin adımları iz olarak toplanır"
+    what: >-
+      .NET servisleri ve Kratos her adımın süresini OpenTelemetry ile Alloy'a gönderir: gelen istek, dış çağrı, veritabanı sorgusu.
+      Alloy adımlara okunur ad verir, veritabanı adresini siler ve Tempo'ya yazar.
+    why: >-
+      Log "ne oldu" sorusunu, iz "süre nereye gitti" sorusunu cevaplar. Yavaş bir istekte sürenin Kratos'ta mı, Yahoo'da mı geçtiği görülür.
+    cost: >-
+      nginx adım üretmez, yalnız istek numarasını üretir. Zaman çizgisi ilk .NET servisinden başlar.
+    terms: [trace, otlp]
+    file: portfolio-service/Program.cs
+    code: |
+      // Hedef adres verilmemişse (prod) hiçbir şey ölçülmez ve gönderilmez.
+      if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+      {
+          builder.Services.AddOpenTelemetry()
+
+  - id: metrik
+    node: telegraf
+    edge: [host, telegraf]
+    aux: [proxy, prom]
+    auxEdges: [[proxy, telegraf], [telegraf, prom]]
+    title: "Sunucu ve container ölçülür"
+    what: >-
+      Telegraf 15 saniyede bir bellek, disk, CPU ve container durumunu ölçer. Prometheus bu değerleri kendisi gelip okur ve 7 gün saklar.
+    why: >-
+      Çöken bir container log yazamaz. Çalışıp çalışmadığını dışarıdan ölçmek gerekir.
+    cost: >-
+      15 saniyeden kısa süren bir sıçrama görünmeyebilir.
+    terms: [metric, scrape]
+    file: observability/prometheus/prometheus.yml
+    code: |
+      global:
+        scrape_interval: 15s
+
+      scrape_configs:
+        - job_name: telegraf
+
+  - id: panel
+    node: grafana
+    edge: [loki, grafana]
+    aux: [tempo, prom]
+    auxEdges: [[tempo, grafana], [prom, grafana]]
+    title: "Üç kaynak tek ekranda birleşir"
+    what: >-
+      Üç sayfa vardır: Genel bakış, Servis, Altyapı. Bir log satırındaki istek numarasından aynı isteğin bütün satırlarına
+      ve zaman çizgisine tıklayarak geçilir.
+    why: >-
+      Sorun çözerken aynı isteği üç araçta ayrı ayrı aramak gerekmez. Sayfalar trafik, hata, süre ve doluluğa göre düzenlidir.
+    cost: >-
+      Panel ve kurallar repodaki dosyadan yüklenir. Ekranda yapılan değişiklik kalıcı değildir.
+    terms: [trace]
+    file: observability/grafana/provisioning/datasources/loki.yml
+    code: |
+      derivedFields:
+        - name: Bu isteğin bütün satırları
+          matcherType: label
+          matcherRegex: trace_id
+
+  - id: alarm
+    node: mailpit
+    edge: [grafana, mailpit]
+    title: "Koşul oluşunca e-posta gelir"
+    what: >-
+      Dokuz kural dakikada bir değerlendirilir. Beşi loga, dördü metriğe bakar: hata satırı, artan 5xx, okunamayan kaynak,
+      ayakta olmayan servis, dolan disk gibi. Dev'de posta gerçek adrese gitmez, Mailpit'e düşer.
+    why: >-
+      Panele kimse sürekli bakmaz. Sistem sorunu kendisi haber vermelidir.
+    cost: >-
+      Ayakta olma kuralı beş servisi izler; payment-service ve trading-service listede yoktur.
+      Bu yığın prod'da çalışmaz. Aynı koşullar CloudWatch'ta ayrıca kurulmalıdır.
+    terms: [alert-rule]
+    file: observability/grafana/provisioning/alerting/kurallar.yml
+    code: |
+      title: Servis hata yazdı
+      title: 5xx cevapları arttı
+      title: Servis ayakta değil
+      title: Sunucu diski doluyor

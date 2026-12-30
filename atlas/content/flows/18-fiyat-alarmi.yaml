@@ -1,0 +1,137 @@
+id: fiyat-alarmi
+no: "18"
+group: ozellik
+eyebrow: "Akış 18 · Fiyat alarmı · Arka plan işi"
+title: "Fiyat hedefe gelince *kim haber verir?*"
+lede: >-
+  Kullanıcı bir hedef fiyat yazar. portfolio-service 5 dakikada bir bekleyen alarmları güncel fiyatla karşılaştırır,
+  ulaşanı kapatır ve bir kez e-posta gönderir. Tarayıcının açık olması gerekmez.
+stats:
+  - { n: 5, l: "dakikada bir kontrol" }
+  - { n: 20, l: "alarm / kullanıcı" }
+  - { n: 24, l: "saat e-posta denemesi" }
+  - { n: 1, l: "e-posta / alarm" }
+
+lanes:
+  - { id: client, label: "TARAYICI", tone: client }
+  - { id: app, label: "PORTFOLIO-SERVICE", tone: app }
+  - { id: data, label: "POSTGRES", tone: data }
+  - { id: svc, label: "DİĞER SERVİSLER", tone: ext }
+
+nodes:
+  - { id: bell, lane: client, col: 0, title: "Alarmlar penceresi", sub: "AlertsButton.jsx", icon: browser }
+  - { id: ctrl, lane: app, col: 0, title: "PriceAlertsController", sub: "POST /api/alerts", icon: server }
+  - { id: job, lane: app, col: 1, title: "PriceAlertJob", sub: "BackgroundService", icon: clock }
+  - { id: checker, lane: app, col: 2, title: "PriceAlertChecker", sub: "karşılaştırır, bildirir", icon: gear }
+  - { id: table, lane: data, col: 1, title: "PriceAlerts", sub: "tablo", icon: db }
+  - { id: market, lane: svc, col: 1, title: "market-service", sub: "/internal/prices", icon: server }
+  - { id: kratos, lane: svc, col: 2, title: "Kratos Admin", sub: "e-posta adresi", icon: user }
+  - { id: smtp, lane: svc, col: 3, title: "E-posta sunucusu", sub: "SMTP · dev'de Mailpit", icon: mail }
+
+edges:
+  - [bell, ctrl]
+  - [ctrl, table]
+  - [job, checker]
+  - [table, checker]
+  - [market, checker]
+  - [checker, table]
+  - [kratos, checker]
+  - [checker, smtp]
+
+steps:
+  - id: kur
+    node: ctrl
+    edge: [bell, ctrl]
+    aux: [table]
+    auxEdges: [[ctrl, table]]
+    title: "Alarm kurulur, yönü fiyattan çıkar"
+    what: >-
+      Kullanıcı yalnız hedef fiyatı yazar. Servis o anki fiyatı okur: hedef yukarıdaysa yön `Above`, aşağıdaysa `Below` olur.
+      Fiyat okunamazsa alarm kurulmaz.
+    why: >-
+      "Üstüne mi çıksın, altına mı insin?" sorusu gereksizdir; cevap iki sayıdan bellidir.
+    cost: >-
+      Kaynak o an cevap vermezse kullanıcı biraz sonra yeniden denemelidir. Kullanıcı başına en çok 20 bekleyen alarm vardır.
+    terms: [rate-limit]
+    file: portfolio-service/Controllers/PriceAlertsController.cs
+    code: |
+      Direction = dto.TargetPrice > price ? AlertDirection.Above : AlertDirection.Below,
+      TargetPrice = dto.TargetPrice,
+      PriceAtCreate = price,
+
+  - id: zaman
+    node: job
+    edge: null
+    title: "İş 5 dakikada bir uyanır"
+    what: >-
+      `PriceAlertJob` her 5 dakikada yeni bir scope açar ve kontrolü çağırır. Bir çalışmanın hatası yakalanır, servis düşmez.
+    why: >-
+      Fiyat market-service'te 5 dakika saklanır. Daha sık bakmak aynı fiyatı okur.
+    cost: >-
+      Fiyat hedefe değip 5 dakika içinde geri dönerse alarm bunu görmeyebilir.
+    terms: [hosted-service, scoped]
+    file: portfolio-service/Services/PriceAlertJob.cs
+    code: |
+      // Alarmları düzenli kontrol eder. Aralık, market-service'in anlık fiyat önbelleğiyle aynıdır (CacheTtl.Live = 5 dk):
+      // daha sık bakmak aynı fiyatı okur.
+      private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
+
+  - id: fiyat
+    node: checker
+    edge: [job, checker]
+    aux: [table, market]
+    auxEdges: [[table, checker], [market, checker]]
+    title: "Bekleyenlerin fiyatı toplu okunur"
+    what: >-
+      Bekleyen alarmlardaki varlıklar tekilleştirilir ve fiyatları tek istekte istenir. Borsa kapalıyken BIST alarmları atlanır.
+      İstek kullanıcı oturumu taşımaz; servisler arası anahtarla gider.
+    why: >-
+      On kişi aynı hisseye alarm kursa da fiyat bir kez sorulur. Kapalı borsada fiyat değişmez, sormak boşunadır.
+    cost: >-
+      Borsa saatleri kodda sabittir; resmî tatil bilinmez. Tatilde boşuna sorulur.
+    terms: [service-key]
+    file: portfolio-service/Services/PriceAlertChecker.cs
+    code: |
+      var waiting = await db.PriceAlerts.AsNoTracking()
+          .Where(a => a.TriggeredAt == null && (bistOpen || a.Market != "BIST"))
+          .ToListAsync(ct);
+
+  - id: kapat
+    node: table
+    edge: [checker, table]
+    title: "Hedefe ulaşan alarm bir kez kapanır"
+    what: >-
+      Alarm yalnız hâlâ açıksa kapatılır: `TriggeredAt` ve o anki fiyat yazılır.
+    why: >-
+      Servisin iki kopyası aynı anda çalışırsa alarmı yalnız biri kapatır; kullanıcıya iki e-posta gitmez.
+    cost: >-
+      Alarm kendini yenilemez. Fiyat yeniden hedefe gelirse kullanıcı yeni alarm kurmalıdır.
+    terms: [conditional-update]
+    file: portfolio-service/Services/PriceAlertChecker.cs
+    code: |
+      // Koşullu güncelleme: servisin iki kopyası aynı anda çalışırsa alarmı yalnız biri kapatır.
+      triggered += await db.PriceAlerts.Where(a => a.Id == alert.Id && a.TriggeredAt == null)
+          .ExecuteUpdateAsync(s => s
+
+  - id: posta
+    node: smtp
+    edge: [checker, smtp]
+    aux: [kratos]
+    auxEdges: [[kratos, checker]]
+    title: "E-posta ayrı adımda gönderilir"
+    what: >-
+      Kapanmış ama bildirilmemiş alarmlar okunur. Adres o an Kratos'tan sorulur ve e-posta gönderilir. Başarılıysa `NotifiedAt` yazılır.
+      Gitmeyen e-posta 24 saat boyunca her çalışmada yeniden denenir.
+    why: >-
+      Fiyat hedefe ulaştıysa bu bilgi e-posta sunucusu kapalı diye kaybolmamalıdır. Adres kopyalanmadığı için eskimez.
+    cost: >-
+      E-posta gidip `NotifiedAt` yazılamazsa aynı e-posta ikinci kez gidebilir. Loga alıcı ve hedef fiyat yazılmaz.
+    terms: [at-least-once]
+    file: portfolio-service/Services/PriceAlertChecker.cs
+    code: |
+      if (await kratosAdmin.GetEmailAsync(alert.UserId, ct) is { Length: > 0 } email)
+      {
+          await mail.SendAsync(email, $"Assay · {Title(alert)} hedef fiyata ulaştı", Body(alert), ct);
+          sent++;
+      }
+      alert.NotifiedAt = DateTime.UtcNow;

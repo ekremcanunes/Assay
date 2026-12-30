@@ -14,6 +14,7 @@ groups:
   - { id: dis, label: "Dış kaynaklar", desc: "Fiyat, kur, enstrüman listesi ve endeks üyeliği dışarıdan gelir." }
   - { id: kullanici, label: "Kullanıcı girişi", desc: "Kullanıcının formla gönderdiği veriler." }
   - { id: kimlik, label: "Kimlik", desc: "Kayıt ve oturum verisi Kratos'ta durur." }
+  - { id: modul, label: "Modüller", desc: "Alarm, sanal cüzdan, sanal borsa ve yapay zekâ yardımcısının verisi." }
   - { id: uretilen, label: "Üretilen görünümler", desc: "Saklanmaz; her istekte saklanan veriden hesaplanır." }
 
 cards:
@@ -184,10 +185,10 @@ cards:
     flow: katalog
     file: market-service/Clients/TwelveDataClient.cs
     in:
-      where: "`GET api.twelvedata.com/{stocks|etfs}?exchange={borsa}&apikey=<anahtar>` · 5 kaynak: BIST, NASDAQ ve NYSE hisse; NASDAQ ve NYSE ETF"
+      where: "`GET api.twelvedata.com/stocks?exchange={borsa}&apikey=<anahtar>` · 3 kaynak: BIST, NASDAQ ve NYSE hisse"
       text: "Senkron her gün 06:00'da (Türkiye saati, `InstrumentSync:Cron`) çalışır. Hata cevabı HTTP 200 ile `code` ve `message` olarak gelir."
       used:
-        - "`data[].symbol`, `name`, `currency`, `exchange`, `type` (`type` yalnız `/stocks` cevabında var)"
+        - "`data[].symbol`, `name`, `currency`, `exchange`, `type`"
       dropped:
         - "Diğer alanlar (ör. `mic_code`, `country`)"
         - "Kabul edilmeyen türler: yalnız `Common Stock`, `REIT`, `American Depositary Receipt`, `Depositary Receipt` alınır"
@@ -221,10 +222,8 @@ cards:
             Exchange    = "BIST"
             Name        = "Turk Hava Yollari Anonim Ortakligi"
             Currency    = "TRY"
-            Type        = "stock"          # stock | etf
             Category    = "Common Stock"   # Twelve Data türü olduğu gibi
             IsActive    = true
-            IsConflict  = false
             UpdatedAt   = 2026-09-02 06:00:04   # içeriğin son değiştiği an (UTC)
         - label: "Postgres · InstrumentSyncStates (tek satır)"
           code: |
@@ -235,19 +234,18 @@ cards:
       text: "Aktif satırlar açılışta ve her senkrondan sonra belleğe yüklenir. Arama, alım kilidi ve piyasa özetindeki hisse adı buradan okunur."
     why:
       - "Gelen → saklanan: bir kaynak boş gelirse veya aktif listenin %80'inin altında kalırsa o kaynağın satırlarına dokunulmaz. Kısmi bir cevap listeyi silmez."
-      - "Hem hisse hem ETF olarak gelen sembol `IsConflict = true` ve pasif yazılır. Hangisinin doğru olduğu bilinmez."
       - "Saklanan → bellek: arama sık çağrılır. Bellekten okunduğu için veritabanına gitmez."
 
   - id: borsaistanbul
     group: dis
     title: "Borsa İstanbul endeks üyeliği"
-    via: "Borsa İstanbul · HTTPS · CSV · haftada 1"
+    via: "Borsa İstanbul · HTTPS · CSV · ayarla zamanlanır"
     flow: endeks
     file: market-service/Services/IndexConstituentSyncer.cs
     in:
       where: "`GET borsaistanbul.com/datum/hisse_endeks_ds.csv` (prod) · lokalde aynı dosya diskten (`/data/bist/`)"
       text: >-
-        Senkron her pazartesi 06:00'da (Türkiye saati, `BorsaIstanbul:Cron`) ve açılışta liste yoksa veya 7 günden eskiyse çalışır.
+        Senkron açılışta ve her cron zamanında (`BorsaIstanbul:Cron`) listenin yaşına bakar; yaş `BorsaIstanbul:MaxAgeDays` sınırına geldiyse dosyayı okur.
         Dosya `;` ile ayrılmıştır; ilk iki satır başlıktır (Türkçe ve İngilizce).
       used:
         - "`BILESEN KODU` (`.E` eki atılır), `ENDEKS KODU`, `TARIH(GG/AA/YYYY)`"
@@ -264,7 +262,7 @@ cards:
     store:
       where: "Postgres `IndexConstituents` (anahtar `IndexCode` + `Symbol`). Bellekte `IndexMembership`."
       text: >-
-        İki endeksin satırları her senkronda tek transaction içinde silinip yeniden yazılır. `Instruments` ile foreign key yoktur;
+        Dosyanın tarihi tablodakinden yeniyse iki endeksin satırları tek transaction içinde silinip yeniden yazılır. `Instruments` ile foreign key yoktur;
         ilişki mantıksaldır: (`"BIST"`, `Symbol`).
       samples:
         - label: "Postgres · IndexConstituents satırı"
@@ -278,7 +276,7 @@ cards:
     why:
       - "Gelen → saklanan: XU030 tam 30, XU100 tam 100 sembol değilse dosya reddedilir ve tablo değişmez. Bozuk dosya doğru listeyi silmez."
       - "Otorite Borsa İstanbul'dur. `Instruments`'ta olmayan sembol de yazılır; yalnız `Warning` ile haber verilir."
-      - "Liste 10 günden eskiyse her senkronda `Error` yazılır. Log için alarm yoktur (BACKLOG)."
+      - "Tarihi tablodakinden yeni olmayan dosya yazılmaz. Elle konan eski bir dosya yeni listenin yerine geçemez."
 
   # ---------------- Kullanıcı girişi ----------------
   - id: alim
@@ -725,7 +723,7 @@ cards:
     out:
       where: "Sunucu · market-service"
       text: >-
-        Sıra: sembol tam eşit, sonra sembol sorguyla başlıyor, sonra ad içeriyor. Aynı grupta hisse ETF'ten önce, kısa sembol önce.
+        Sıra: sembol tam eşit, sonra sembol sorguyla başlıyor, sonra ad içeriyor. Aynı grupta kısa sembol önce.
         En çok 15 sonuç. Ad araması aksan duyarsızdır: `turk hava` = `Türk Hava`.
       samples:
         - label: "Cevap · q=thy"
@@ -740,7 +738,7 @@ cards:
               }
             ]
     why:
-      - "`Instruments` tablosundaki `IsActive`, `IsConflict`, `Category` ve `UpdatedAt` cevaba girmez. Arama yalnız seçilebilir satırları gösterir."
+      - "`Instruments` tablosundaki `IsActive`, `Category` ve `UpdatedAt` cevaba girmez. Arama yalnız seçilebilir satırları gösterir."
       - "`market` kimliğin parçasıdır. Alım bu alanı tarayıcıdan değil, bu cevaptan alır."
 
   - id: sistem
@@ -766,7 +764,140 @@ cards:
               "version": "dev",
               "databaseProvider": "PostgreSQL",
               "databaseOk": true,
-              "databaseMs": 4
+              "databaseMs": 4,
+              "virtualMoney": true,   # cüzdan ve sanal borsa kurulu mu
+              "ask": true             # yardımcının API anahtarı tanımlı mı
             }
     why:
-      - "Panelin durum şeridi gerçek değer gösterir. Değerler sabit yazılmaz, her istekte ölçülür."
+      - "Ayarlar sayfasındaki sistem bilgisi gerçek değer gösterir. Değerler sabit yazılmaz, her istekte ölçülür."
+
+  # ---------------- Modüller ----------------
+  - id: alarm
+    group: modul
+    title: "Fiyat alarmı"
+    via: "Tarayıcı · `POST /api/alerts` · JSON"
+    flow: fiyat-alarmi
+    file: portfolio-service/Models/PriceAlert.cs
+    in:
+      where: "Alarmlar penceresi ve hisse sayfası"
+      text: "Kullanıcı varlığı ve hedef fiyatı gönderir. Yön gönderilmez; sunucu o anki fiyattan çıkarır."
+    store:
+      where: "Postgres (portföy) · `PriceAlerts`"
+      text: "Tetiklenen satır silinmez. `TriggeredAt` boşsa alarm bekler; `NotifiedAt` boşsa e-posta henüz gitmemiştir."
+      samples:
+        - label: "Postgres · PriceAlerts satırı"
+          code: |
+            Market        = "BIST"
+            Symbol        = "THYAO"
+            Direction     = "Above"      # Above | Below
+            TargetPrice   = 330.00
+            PriceAtCreate = 315.50
+            TriggeredAt   = null
+            NotifiedAt    = null
+    out:
+      where: "Sunucu · portfolio-service → e-posta"
+      text: "Fiyat hedefe ulaşınca bir e-posta gider ve alarm kapanır."
+    why:
+      - "Durum ile bildirim ayrı alanlardadır. E-posta sunucusu kapalıyken tetiklenen alarmın haberi kaybolmaz."
+
+  - id: cuzdan
+    group: modul
+    title: "Sanal cüzdan ve defter"
+    via: "Tarayıcı · `POST /api/payments/deposits` · event"
+    flow: para-yukleme
+    file: payment-service/Models/Ledger.cs
+    in:
+      where: "Para yükleme formu, döviz çevirme, sanal borsanın event'leri"
+      text: "Yükleme isteği `Idempotency-Key` başlığı taşır. Ödemenin sonucu tarayıcıdan değil, bankadan sorularak öğrenilir."
+    store:
+      where: "Postgres (`payments`, ayrı veritabanı) · `Payments`, `Accounts`, `LedgerTransactions`, `LedgerEntries`, `Holds`, `FxQuotes`, `Outbox`, `Inbox`"
+      text: "Her para hareketi deftere satır satır yazılır ve satırların toplamı sıfırdır. Bakiye hızlı okumak için `Accounts` tablosunda ayrıca tutulur."
+      samples:
+        - label: "Postgres · 1.000 ₺ yüklemenin iki satırı"
+          code: |
+            Transaction: Kind = "Deposit"
+              system     ProviderClearing  TRY  -1000.00
+              <kullanıcı> Available        TRY  +1000.00
+    out:
+      where: "Sunucu · payment-service"
+      text: "Kullanılabilir ve ayrılan bakiye, hareket listesi ve başlangıç parası (yükleme ve döviz satırlarının TL toplamı) buradan çıkar."
+    why:
+      - "Bakiye tek başına neden değiştiğini söylemez. Defter her kuruşun nereden geldiğini gösterir."
+      - "Saatte bir mutabakat, tutulan bakiyeyi defter toplamıyla karşılaştırır."
+
+  - id: sanalborsa
+    group: modul
+    title: "Sanal emir ve pozisyon"
+    via: "Tarayıcı · `POST /api/trading/orders` · JSON"
+    flow: sanal-emir
+    file: trading-service/Models/Order.cs
+    in:
+      where: "Sanal borsa emir formu"
+      text: "Sembol, yön ve adet gönderilir. Fiyat gönderilmez; emir sonraki piyasa fiyatıyla gerçekleşir."
+    store:
+      where: "Postgres (`trading`, ayrı veritabanı) · `Orders`, `Positions`, `Outbox`, `Inbox`"
+      text: "Emir silinmez; durumu değişir. Pozisyonda ortalama maliyet komisyonu içerir, satıştaki adet `LockedQuantity` alanında kilitlidir."
+      samples:
+        - label: "Postgres · Orders satırı"
+          code: |
+            Symbol         = "THYAO"
+            Side           = "Buy"
+            Quantity       = 10
+            Status         = "Open"      # AwaitingFunds | Open | Filled | Rejected | Cancelled
+            ReservedAmount = 3477.44     # 315.50 × 10 × 1.10 + %0,2
+            Price          = null        # gerçekleşince dolar
+    out:
+      where: "Sunucu ve tarayıcı"
+      text: "Gerçekleşen kâr/zarar emirle birlikte yazılır. Açık kâr/zarar ve portföy payı saklanmaz; güncel fiyatla tarayıcıda hesaplanır."
+    why:
+      - "Sanal hisse gerçek portföyün tablosuna yazılmaz. İki veri hiçbir hesapta karışmaz."
+
+  - id: event
+    group: modul
+    title: "Servisler arası event"
+    via: "Redis Streams · `trading-events`, `payment-events`"
+    flow: sanal-emir
+    file: trading-service/Messaging/Events.cs
+    in:
+      where: "Gönderen servisin `Outbox` tablosu"
+      text: "Event önce iş verisiyle aynı veritabanı işleminde yazılır, sonra stream'e konur."
+    store:
+      where: "Redis (dev'de diske de yazılır) ve alıcının `Inbox` tablosu"
+      text: "Stream yaklaşık 10.000 kayıtta kısaltılır. `Inbox` yalnız işlenmiş event'in numarasını tutar."
+      samples:
+        - label: "Redis · trading-events kaydı"
+          code: |
+            id      = "<event numarası>"
+            type    = "FundsRequested"
+            payload = {"orderId":"…","userId":"…","currency":"TRY","amount":3477.44}
+    out:
+      where: "Alıcı servis"
+      text: "Para ayrılır, kapatılır ya da geri verilir; emir buna göre ilerler."
+    why:
+      - "Event'lerin süresi yoktur. Redis bellek dolunca yalnız süreli kayıtları siler; fiyat cache'i gider, event kalır."
+
+  - id: katalog-kavram
+    group: modul
+    title: "Kavram kataloğu"
+    via: "Repodaki dosya · servis açılırken okunur"
+    flow: ekrana-sor
+    file: portfolio-service/Ask/concepts.json
+    in:
+      where: "Geliştirici, kodla aynı commit'te yazar"
+      text: "Her kavramın adı, sade tanımı ve teknik karşılığı Türkçe ve İngilizce yazılır. `code` alanı hesabın yapıldığı dosyayı gösterir."
+    store:
+      where: "Dosya; çalışırken portfolio-service'in belleği"
+      text: "Veritabanı yoktur. Dosya bozuksa ya da kimlik tekrar ederse servis açılmaz."
+      samples:
+        - label: "concepts.json · bir kayıt · kısaltılmış"
+          code: |
+            {
+              "id": "portfolio-share", "type": "figure", "screens": ["trading", "overview"],
+              "tr": { "name": "Portföy payı", "plain": "…", "technical": "…" },
+              "en": { "name": "Portfolio share", "plain": "…", "technical": "…" }
+            }
+    out:
+      where: "Sunucu · portfolio-service → Claude API → tarayıcı"
+      text: "Seçim modeline yalnız adlar, cevap modeline yalnız seçilen tanımlar gider. Soru ve cevap saklanmaz."
+    why:
+      - "Hesabı değiştiren commit tanımı da değiştirir; incelemede ikisi yan yana görünür."

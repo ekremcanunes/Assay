@@ -4,11 +4,11 @@ group: veri
 eyebrow: "Akış 08 · Enstrüman kataloğu · Arka plan işi"
 title: "Hangi hisseler *aranabilir?*"
 lede: >-
-  Aranabilen hisse ve ETF listesi her sabah Twelve Data'dan yenilenir. Liste Postgres'te tutulur,
+  Aranabilen hisse listesi her sabah Twelve Data'dan yenilenir. Liste Postgres'te tutulur,
   aramada servisin belleğindeki kopyadan okunur. Senkron yalnız farkı yazar ve hiçbir satırı silmez.
   BIST 30 ve 100 tablolarındaki şirket adları da bu listeden gelir; endeks üyeliği ayrı bir senkronla gelir (Akış 13).
 stats:
-  - { n: 5, l: "kaynak liste" }
+  - { n: 3, l: "kaynak liste" }
   - { n: 1, l: "senkron / gün" }
   - { n: 0, l: "silinen satır" }
   - { n: 8, l: "kural" }
@@ -22,7 +22,7 @@ lanes:
 
 nodes:
   - { id: web, lane: client, col: 3, title: "Arama kutusu", sub: "StockPanel · AddAsset", icon: browser }
-  - { id: td, lane: ext, col: 1, title: "Twelve Data", sub: "/stocks · /etfs", icon: globe }
+  - { id: td, lane: ext, col: 1, title: "Twelve Data", sub: "/stocks", icon: globe }
   - { id: search, lane: http, col: 2, title: "SymbolSearchService", sub: "SearchAsync()", icon: code }
   - { id: ctrl, lane: http, col: 3, title: "MarketController", sub: "GET /search", icon: server }
   - { id: job, lane: app, col: 0, title: "InstrumentSyncJob", sub: "BackgroundService", icon: clock }
@@ -115,28 +115,25 @@ steps:
   - id: cek
     node: syncer
     edge: [td, syncer]
-    title: "Beş liste çekilir ve süzülür"
+    title: "Üç liste çekilir ve süzülür"
     what: >-
-      BIST, NASDAQ ve NYSE hisseleri ile NASDAQ ve NYSE ETF'leri çekilir. Hisse listesinde tür süzülür;
-      NASDAQ'ın varant, imtiyazlı ve unit sembolleri elenir.
+      BIST, NASDAQ ve NYSE hisse listeleri çekilir. Tür süzülür; NASDAQ'ın varant, imtiyazlı ve unit sembolleri elenir.
       Her kaynak ayrı değerlendirilir. Boş gelen kaynak atlanır.
       Mevcut aktif satırlarının %80'inden az satır gelen kaynak da atlanır. Atlanan kaynağın satırlarına dokunulmaz.
     why: >-
       Kullanıcı yalnız alınabilecek, fiyatlanabilecek enstrümanı görür.
       Yarım gelen bir liste, gelmeyen satırları yanlışlıkla pasife çekmez.
     cost: >-
-      Her liste bir API kredisi harcar. Senkron başına en fazla 5 kredi.
+      Her liste bir API kredisi harcar. Senkron başına en fazla 3 kredi. ETF'ler aranamaz.
     next:
       - { when: "En az bir kaynak başarılı", to: fark }
       - { when: "Hiçbir kaynak başarılı değil → hiçbir şey yazılmaz", to: hata }
     terms: [api-key]
     file: market-service/Services/InstrumentSyncer.cs
     code: |
-      new("stocks", "BIST",   "BIST", "stock"),
-      new("stocks", "NASDAQ", "US",   "stock"),
-      new("stocks", "NYSE",   "US",   "stock"),
-      new("etfs",   "NASDAQ", "US",   "etf"),
-      new("etfs",   "NYSE",   "US",   "etf"),
+      new("BIST", "BIST"),
+      new("NASDAQ", "US"),
+      new("NYSE", "US"),
 
   - id: fark
     node: table
@@ -154,26 +151,6 @@ steps:
       # 4) Ekle / değişeni güncelle / aynıysa dokunma
       # 5) Başarılı bir kaynağa ait olup bugün gelmeyen aktif satırlar pasife çekilir.
       # Kaybolanlar prod'da görünsün diye Warning (kural 8); kaynak başına tek satır
-
-  - node: table
-    edge: null
-    title: "Hisse–ETF çakışması: sembol sunulmaz"
-    what: >-
-      Aynı sembol hem hisse hem ETF listesinde gelirse hangisinin doğru olduğu bilinmez.
-      Satır `IsConflict = true` ve pasif yazılır.
-    why: >-
-      Yanlış türle alım yapılmasındansa sembolün hiç sunulmaması daha güvenlidir.
-    cost: >-
-      Satır ancak pazarın tüm kaynakları aynı gün gelip çakışma kalkınca yeniden açılır.
-    terms: [soft-delete]
-    file: market-service/Models/Instrument.cs
-    code: |
-      # Listeden düşünce false olur; satır silinmez
-      public bool IsActive { get; set; }
-
-      # Hisse–ETF çakışması görüldü; pazarın tüm kaynakları aynı gün gelip
-      # çakışma kalkana kadar satır aktif olmaz
-      public bool IsConflict { get; set; }
 
   - node: state
     edge: [syncer, state]

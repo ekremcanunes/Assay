@@ -1,0 +1,194 @@
+id: sanal-emir
+no: "16"
+group: ozellik
+eyebrow: "Akış 16 · Sanal borsa emri · Event"
+title: "İki servis *tek işi* nasıl bitirir?"
+lede: >-
+  Alış emri trading-service'te, parası payment-service'tedir. İki veritabanı tek işlemde yazılamaz.
+  Servisler Redis Streams üzerinden event'lerle anlaşır; bir adım olmazsa önceki geri alınır. Modül yalnız dev'de çalışır.
+stats:
+  - { n: 2, l: "servis · 2 veritabanı" }
+  - { n: 2, l: "stream" }
+  - { n: 6, l: "event türü" }
+  - { n: 15, l: "dakika bekleme" }
+
+lanes:
+  - { id: client, label: "TARAYICI", tone: client }
+  - { id: trade, label: "TRADING-SERVICE", tone: app }
+  - { id: bus, label: "REDIS STREAMS", tone: data }
+  - { id: pay, label: "PAYMENT-SERVICE", tone: app }
+  - { id: ext, label: "MARKET-SERVICE", tone: ext }
+
+nodes:
+  - { id: form, lane: client, col: 0, title: "Emir formu", sub: "OrderForm.jsx", icon: browser }
+  - { id: ctrl, lane: trade, col: 0, title: "OrderService", sub: "emri yazar", icon: server }
+  - { id: outbox, lane: trade, col: 1, title: "Outbox", sub: "tablo · gidecek event", icon: db }
+  - { id: tconsumer, lane: trade, col: 2, title: "EventConsumer", sub: "payment-events okur", icon: gear }
+  - { id: matching, lane: trade, col: 3, title: "MatchingWorker", sub: "30 saniyede bir", icon: clock }
+  - { id: tevents, lane: bus, col: 1, title: "trading-events", sub: "stream", icon: bolt }
+  - { id: pevents, lane: bus, col: 2, title: "payment-events", sub: "stream", icon: bolt }
+  - { id: pconsumer, lane: pay, col: 1, title: "EventConsumer", sub: "Inbox ile eler", icon: gear }
+  - { id: hold, lane: pay, col: 2, title: "Ledger · Holds", sub: "parayı ayırır", icon: calc }
+  - { id: price, lane: ext, col: 3, title: "/internal/prices", sub: "BIST fiyatı", icon: server }
+
+edges:
+  - [form, ctrl]
+  - [ctrl, outbox]
+  - [outbox, tevents]
+  - [tevents, pconsumer]
+  - [pconsumer, hold]
+  - [hold, pevents]
+  - [pevents, tconsumer]
+  - [tconsumer, matching]
+  - [price, matching]
+  - [matching, outbox]
+
+steps:
+  - id: emir
+    node: ctrl
+    edge: [form, ctrl]
+    title: "Emir yazılır, para istenir"
+    what: >-
+      Alış emri `AwaitingFunds` durumuyla kaydedilir. İstenen tutar son fiyat × adet × 1,10 ve komisyondur.
+      Satışta para istenmez; satılacak adet emir anında kilitlenir.
+    why: >-
+      BIST'te günlük fiyat sınırı %10'dur. Fazladan ayrılan pay, aynı gün içindeki en yüksek fiyata yeter.
+    cost: >-
+      Kullanıcının parasının bir kısmı emir bitene kadar boşta bekler.
+    terms: [saga]
+    file: trading-service/Services/OrderService.cs
+    code: |
+      order.Status = OrderStatus.AwaitingFunds;
+      order.ReservedAmount = rules.Reserve(lastPrice, order.Quantity);
+      db.Orders.Add(order);
+      db.Outbox.Add(OutboxMessage.From(new FundsRequested(order.Id, order.UserId, Currency, order.ReservedAmount)));
+      await db.SaveChangesAsync(ct);
+
+  - id: outbox
+    node: outbox
+    edge: [ctrl, outbox]
+    aux: [tevents]
+    auxEdges: [[outbox, tevents]]
+    title: "Event önce veritabanına, sonra stream'e yazılır"
+    what: >-
+      Event, emirle aynı veritabanı işleminde `Outbox` tablosuna girer. `OutboxPublisher` satırları sırayla `trading-events` stream'ine yazar
+      ve `SentAt` alanını doldurur.
+    why: >-
+      Emir yazılıp event kaybolursa para hiç ayrılmaz. Tek işlemde ya ikisi de yazılır ya hiçbiri.
+    cost: >-
+      Yayıncı stream'e yazdıktan sonra çökerse aynı event yeniden gider. Tekrarı alıcı elemek zorundadır.
+    terms: [outbox, at-least-once, redis-stream]
+    file: trading-service/Messaging/OutboxPublisher.cs
+    code: |
+      await redis.GetDatabase().StreamAddAsync(Stream,
+          [new("id", message.MessageId.ToString()), new("type", message.Type), new("payload", message.Payload)],
+          maxLength: MaxStreamLength, useApproximateMaxLength: true);
+      message.SentAt = DateTime.UtcNow;
+
+  - id: inbox
+    node: pconsumer
+    edge: [tevents, pconsumer]
+    title: "Alıcı, tekrar gelen event'i eler"
+    what: >-
+      payment-service event'i consumer group ile okur. Önce event numarasını `Inbox` tablosuna yazar; numara varsa event atlanır.
+      Stream'e "işledim" bilgisi (ack) veritabanı işlemi bittikten sonra gider.
+    why: >-
+      Teslim "en az bir kez"dir. Inbox olmasa aynı istek parayı iki kez ayırırdı.
+    cost: >-
+      Event'ler tek sırada işlenir. Hata veren bir event, düzelene kadar arkasındakileri bekletir.
+    terms: [inbox, consumer-group, at-least-once]
+    file: payment-service/Messaging/EventConsumer.cs
+    code: |
+      // Inbox satırı ile işin kendisi aynı işlemde: ya ikisi de olur ya hiçbiri.
+      var isNew = await db.Database.ExecuteSqlAsync(
+          $"""INSERT INTO "Inbox" ("MessageId", "ReceivedAt") VALUES ({id}, now()) ON CONFLICT DO NOTHING""", ct);
+      if (isNew == 0) return;
+
+  - id: ayir
+    node: hold
+    edge: [pconsumer, hold]
+    aux: [pevents]
+    auxEdges: [[hold, pevents]]
+    title: "Para ayrılır ya da istek reddedilir"
+    what: >-
+      Para `Available` hesabından `Held` hesabına geçer ve `Holds` satırı açılır. Bakiye yetmezse hiçbir şey yazılmaz.
+      Sonuç `payment-events` stream'ine `FundsReserved` ya da `FundsRejected` olarak gider.
+    why: >-
+      Ayrılan para başka emre harcanamaz, ama hâlâ kullanıcınındır. Ekranda "Emirler için ayrılan" olarak görünür.
+    cost: >-
+      Emir ile para arasında kısa bir gecikme vardır. Ekran, ayrılan para varken cüzdanı 10 saniyede bir yeniden okur.
+    next:
+      - { when: "FundsReserved → emir Open olur", to: esles }
+      - { when: "FundsRejected → emir Rejected olur, akış biter", to: ayir }
+    terms: [double-entry, outbox]
+    file: payment-service/Messaging/EventHandlers.cs
+    code: |
+      new(e.UserId, AccountKind.Available, e.Currency, -e.Amount),
+      new(e.UserId, AccountKind.Held, e.Currency, e.Amount),
+      ...
+      db.Outbox.Add(reserved
+          ? OutboxMessage.From(new FundsReserved(e.OrderId))
+          : OutboxMessage.From(new FundsRejected(e.OrderId, "insufficient_funds")));
+
+  - id: esles
+    node: matching
+    edge: [tconsumer, matching]
+    aux: [price]
+    auxEdges: [[price, matching]]
+    title: "Emir, kendisinden sonraki fiyatı bekler"
+    what: >-
+      `MatchingWorker` seans açıkken 30 saniyede bir açık emirlere bakar. En az 15 dakika beklemiş emri, emirden sonraki ilk uygun fiyatla gerçekleştirir.
+      Seans kapalıysa emir sonraki seansı bekler.
+    why: >-
+      Kaynak fiyat gecikmelidir. Emir hemen gerçekleşseydi, gerçek fiyatı başka yerden bilen kişi hep kazanırdı.
+    cost: >-
+      Kullanıcı en az 15 dakika bekler. Resmî tatil takvimi yoktur; tatilde emir son kapanışla gerçekleşebilir.
+    next:
+      - { when: "Tutar ayrılan paraya sığıyor", to: kapat }
+      - { when: "Fiyat ayrılan parayı aştı", to: geri }
+    terms: [hosted-service]
+    file: trading-service/Services/TradingRules.cs
+    code: |
+      // Emir yalnız kendisinden sonraki piyasa fiyatıyla gerçekleşir; önceki fiyatı bilen avantaj sağlayamaz.
+      public bool CanFill(DateTime orderCreatedAt, DateTime fetchedAtUtc) =>
+          fetchedAtUtc - PriceDelay >= orderCreatedAt && SessionOpenAt(fetchedAtUtc);
+
+  - id: kapat
+    node: outbox
+    edge: [matching, outbox]
+    aux: [hold]
+    title: "Emir gerçekleşir, para hesaplaşılır"
+    what: >-
+      Emir `Filled` olur, pozisyon güncellenir ve `BuySettled` event'i yazılır. payment-service ayrılan parayı kapatır,
+      artan kısmı kullanıcıya döner. Satışta `SaleSettled` gider ve para cüzdana girer.
+    why: >-
+      Emrin kapanışı koşullu güncellemedir. İptal ile gerçekleşme aynı ana denk gelirse yalnız biri olur.
+    cost: >-
+      Hisse, para hesaplaşmadan bir iki saniye önce listede görünür. İki servis kısa süre farklı durumdadır.
+    terms: [conditional-update, saga, weighted-average]
+    file: trading-service/Services/OrderService.cs
+    code: |
+      // Koşullu güncelleme: iptal ile gerçekleşme aynı ana denk gelirse yalnız biri olur.
+      private async Task<bool> CloseAsync(Guid id, OrderStatus status, string? reason, CancellationToken ct) =>
+          await db.Orders.Where(o => o.Id == id && o.Status == OrderStatus.Open)
+
+  - id: geri
+    node: hold
+    edge: null
+    aux: [matching, outbox, tevents, pconsumer]
+    auxEdges: [[matching, outbox], [outbox, tevents], [tevents, pconsumer], [pconsumer, hold]]
+    title: "Olmazsa para geri verilir"
+    what: >-
+      Tutar ayrılan parayı aşarsa ya da kullanıcı iptal ederse emir `Cancelled` olur ve `FundsReleased` gider.
+      payment-service aynı tutarı `Held` hesabından `Available` hesabına geri taşır.
+    why: >-
+      İki veritabanında ortak "geri al" komutu yoktur. Önceki adım, ters bir hareketle telafi edilir; defterde iki hareket de görünür.
+    cost: >-
+      Her adımın telafisini ayrıca yazmak ve düşünmek gerekir.
+    terms: [saga, double-entry]
+    file: payment-service/Messaging/EventHandlers.cs
+    code: |
+      var hold = await TakeHoldAsync(e.OrderId, HoldStatus.Released, ct);
+      ...
+          new(hold.UserId, AccountKind.Held, hold.Currency, -hold.Amount),
+          new(hold.UserId, AccountKind.Available, hold.Currency, hold.Amount),

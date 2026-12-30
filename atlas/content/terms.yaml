@@ -242,3 +242,78 @@
 - id: stale-time
   term: staleTime
   def: React Query'de verinin "taze" sayıldığı süre. Bu süre içinde aynı veri için yeni istek atılmaz.
+- id: llm
+  term: "LLM"
+  def: "Büyük dil modeli. Verilen metne göre yeni metin üreten yapay zekâ modeli."
+- id: system-prompt
+  term: "system prompt"
+  def: "Modele her istekte verilen sabit talimat. Modelin görevini ve yasaklarını yazar."
+- id: structured-output
+  term: "structured output"
+  def: "Modelin cevabını verilen bir şemaya uymaya zorlama. Model yalnız izin verilen alanları ve değerleri yazabilir."
+- id: prompt-injection
+  term: "prompt injection"
+  def: "Kullanıcının ya da verinin içine talimat gizleyip modeli yönlendirme girişimi."
+- id: idempotency
+  term: "idempotency"
+  def: "Aynı isteğin birden çok kez gelmesinin tek kez gelmesiyle aynı sonucu vermesi."
+- id: backoff
+  term: "backoff"
+  def: "Başarısız denemeler arasındaki bekleme süresini giderek uzatma."
+- id: webhook
+  term: "webhook"
+  def: "Dış sistemin sonucu, bizim verdiğimiz adrese istek atarak bildirmesi."
+- id: hmac
+  term: "HMAC"
+  def: "Mesajın ortak bir sırla üretilen imzası. Mesajı sırrı bilen tarafın yazdığını ve değişmediğini kanıtlar."
+- id: double-entry
+  term: "çift taraflı kayıt"
+  def: "Her para hareketinde bir hesaptan çıkanın başka hesaba girmesi. Satırların toplamı sıfırdır."
+- id: conditional-update
+  term: "koşullu güncelleme"
+  def: "Satırı yalnız beklenen durumdaysa değiştiren sorgu. Aynı anda gelen iki işten yalnız biri başarılı olur."
+- id: advisory-lock
+  term: "advisory lock"
+  def: "Postgres'te uygulamanın seçtiği bir sayıya konan kilit. Aynı kilidi isteyen işlemler sıraya girer."
+- id: saga
+  term: "saga"
+  def: "Birden çok servisteki işi adım adım yürütme. Bir adım olmazsa öncekiler ters işlemle telafi edilir."
+- id: outbox
+  term: "outbox"
+  def: "Gönderilecek event'in, iş verisiyle aynı veritabanı işleminde kaydedildiği tablo."
+- id: inbox
+  term: "inbox"
+  def: "İşlenmiş event numaralarının tutulduğu tablo. Tekrar gelen event buradan anlaşılır ve atlanır."
+- id: redis-stream
+  term: "Redis Streams"
+  def: "Redis'te sıralı ve kalıcı mesaj listesi. Okuyan servis kaldığı yeri bilir."
+- id: consumer-group
+  term: "consumer group"
+  def: "Bir stream'i okuyan servisin adı ve kaldığı yer. Onaylanmayan mesaj yeniden okunur."
+- id: at-least-once
+  term: "en az bir kez teslim"
+  def: "Mesajın kaybolmaması, ama birden çok kez gelebilmesi güvencesi."
+- id: least-privilege
+  term: "en az yetki"
+  def: "Bir parçaya yalnız işini yapmaya yetecek kadar izin verme ilkesi."
+- id: label-cardinality
+  term: "etiket kardinalitesi"
+  def: "Bir etiketin alabildiği farklı değer sayısı. Yüksek olursa log ve metrik deposunun indeksi şişer."
+- id: trace
+  term: "trace (iz)"
+  def: "Bir isteğin bütün servislerdeki adımlarını ve sürelerini gösteren zaman çizgisi. Her adıma span denir."
+- id: otlp
+  term: "OTLP"
+  def: "OpenTelemetry'nin log, metrik ve iz gönderme protokolü. Hedef araç değişince servis kodu değişmez."
+- id: metric
+  term: "metrik"
+  def: "Zaman içinde ölçülen sayı. Örnek: bellek kullanımı, yeniden başlama sayısı."
+- id: scrape
+  term: "scrape"
+  def: "Prometheus'un ölçümleri hedefe kendisi giderek düzenli aralıkla okuması."
+- id: alert-rule
+  term: "alarm kuralı"
+  def: "Bir sorgunun sonucu eşiği geçince bildirim gönderen kural."
+- id: service-key
+  term: "servis anahtarı"
+  def: "Servislerin birbirini tanıması için istek başlığında taşınan ortak sır."

@@ -139,16 +139,16 @@ stations:
     label: "WSL deploy"
     status: present
     gate: none
-    does: "Self-hosted runner (WSL) repoyu çeker, ~/secrets/.env'i kopyalar, compose'u indirip kaynaktan build ederek kaldırır."
+    does: "Self-hosted runner (WSL) repoyu çeker, ~/secrets/.env'i kopyalar, önce image'ları build eder, sonra container'ları yeniden oluşturur. Build düşerse eski sürüm ayakta kalır."
     checks: "Hiçbir şey. Image bu makinede yeniden build edilir (immutable değil)."
-    ifFails: "Job kırmızı olur. down çalışıp up başarısız olursa dev ortamı kapalı kalır."
+    ifFails: "Job kırmızı olur. Build düştüyse eski sürüm çalışmaya devam eder."
     file: .github/workflows/wsl-deploy.yml
     code: |
       runs-on: self-hosted
       - run: cp ~/secrets/.env $GITHUB_WORKSPACE/.env
       - run: |
-          docker compose down --remove-orphans
-          docker compose up --build -d
+          docker compose build
+          docker compose up -d --force-recreate --remove-orphans
           docker compose ps
   - id: test-smoke
     line: test
@@ -656,14 +656,14 @@ files:
           - uses: actions/checkout@<sha> # v4
           - run: cp ~/secrets/.env $GITHUB_WORKSPACE/.env
         note: "Kodu indirir, .env'i runner'ın diskinden kopyalar. Sır repoda değil makinede durur; prod'daki Secrets Manager yaklaşımının dev'deki basit karşılığı."
-      - lines: "22-27"
+      - lines: "22-30"
         code: |
           - run: |
               cd $GITHUB_WORKSPACE
-              docker compose down --remove-orphans
-              docker compose up --build -d
+              docker compose build
+              docker compose up -d --force-recreate --remove-orphans
               docker compose ps
-        note: "Ortamı indirip kaynaktan yeniden build ederek kaldırır. override dosyası okunur (dev portları açılır). Prod'dan farkı: image burada build edilir, ECR'dan çekilmez."
+        note: "Önce build eder; build düşerse çalışan sürüm kapanmaz. Sonra bütün container'ları yeniden oluşturur, böylece yalnız ayar dosyası değişse de yeni hali yüklenir. override dosyası okunur (dev portları açılır). Prod'dan farkı: image burada build edilir, ECR'dan çekilmez."
 
   - id: run-sh
     path: deploy/scripts/run.sh

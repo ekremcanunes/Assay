@@ -249,24 +249,22 @@ steps:
     title: "nginx isteği yola göre dağıtır"
     what: >-
       nginx 443'te TLS'i çözer. `/api/` isteklerini `portfolio-service:5001`'e, `/.ory/` isteklerini `kratos:4433`'e iletir.
-      Diğer yollarda image içindeki React dosyalarını verir.
+      Diğer yollarda image içindeki React dosyalarını verir. Servis adreslerini Docker DNS'inden 10 saniyede bir yeniden sorar.
     why: >-
-      Tarayıcı tek bir adresle konuşur. Hangi servisin cevap vereceğine nginx karar verir.
+      Tarayıcı tek bir adresle konuşur; hangi servisin cevap vereceğine nginx karar verir.
+      Adres yeniden sorulmasaydı, servis yeniden oluşup IP'si değişince istekler 502 dönerdi.
     cost: >-
       nginx'ten market-service'e yol yok. Piyasa verisi tarayıcıya portfolio-service üzerinden gelir.
     terms: [reverse-proxy, tls-termination]
     file: web/nginx.prod.conf
     code: |
-      server {
-          listen 443 ssl;
-          ssl_certificate     /etc/nginx/certs/origin.pem;
-          ssl_certificate_key /etc/nginx/certs/origin.key;
+      upstream kratos {
+          server kratos:4433 resolve;
+      upstream portfolio {
+          server portfolio-service:5001 resolve;
 
-          location /api/ {
-              proxy_pass http://portfolio-service:5001;
-
-          location /.ory/ {
-              proxy_pass http://kratos:4433/;
+      location /api/ {
+          proxy_pass http://portfolio;
 
   - id: mount
     node: web
@@ -291,11 +289,13 @@ steps:
   - id: redis
     node: redis
     edge: [market, redis]
-    title: "Redis'e volume tanımlı değil"
+    title: "Redis prod'da kalıcı değildir"
     what: >-
-      Compose dosyası `redis` servisine `volumes` vermez. Redis'i yalnız market-service, fiyat cache'i olarak kullanır.
+      Ana compose dosyası `redis` servisine `volumes` vermez ve belleği 256 MB ile sınırlar. Prod'da Redis'i yalnız market-service,
+      fiyat cache'i olarak kullanır. Dev'de Redis şifrelidir ve verisini diske yazar, çünkü orada sanal borsanın event'leri de durur (Akış 16).
     why: >-
-      Cache'te kaybolunca sorun olan veri yok. Kayıt bulunamazsa market-service onu kaynaktan yeniden çeker. Kalıcı veri Neon'dadır.
+      Cache'te kaybolunca sorun olan veri yok; kayıt bulunamazsa market-service onu kaynaktan yeniden çeker.
+      Bellek dolunca yalnız süresi olan kayıtlar silinir (`volatile-lru`); event'lerin süresi olmadığı için onlar silinmez.
     cost: >-
       Cache boşalırsa ilk istekler yavaşlar. Dış fiyat kaynaklarına (Yahoo, Frankfurter) kısa süre daha çok istek gider.
     terms: [volume, cache-aside]
@@ -303,23 +303,21 @@ steps:
     code: |
       redis:
         image: redis:alpine
-        logging: *default-logging
-        expose:
-          - "6379"
+        command: redis-server --maxmemory 256mb --maxmemory-policy volatile-lru
+        restart: unless-stopped
 
   - id: restart
     node: kratos
     edge: null
     aux: [migrate]
-    title: "Restart politikası yalnız Kratos'ta"
+    title: "Çöken servis kendiliğinden kalkar"
     what: >-
-      `kratos-migrate` `restart: on-failure`, `kratos` `restart: unless-stopped` taşır.
-      Diğer dört serviste `restart` ayarı yok; Docker'ın varsayılanı `no` geçerlidir.
+      `kratos-migrate` `restart: on-failure` taşır. Diğer beş servis `restart: unless-stopped` taşır.
     why: >-
-      Migration hata verirse Docker onu yeniden çalıştırır. Kratos çökerse Docker onu kendiliğinden kaldırır.
+      Bir servis çökerse ya da sunucu yeniden açılırsa Docker onu kendiliğinden kaldırır. Elle durdurulan servis durmuş kalır.
+      Migration yalnız hata verirse yeniden çalışır; başarıyla bitince işi tamamdır.
     cost: >-
-      Örnek: `market-service` çökerse durmuş kalır. Bir sonraki deploy'a veya elle başlatmaya kadar fiyat ve arama çalışmaz.
-      EC2 yeniden açılırsa da yalnız `kratos` kendiliğinden kalkar.
+      Sürekli çöken servis sürekli yeniden başlar ve dışarıdan ayakta görünebilir. Dev'de bunu "kendiliğinden yeniden başladı" alarmı yakalar (Akış 17).
     terms: [restart-policy]
     file: docker-compose.yml
     code: |
@@ -329,15 +327,17 @@ steps:
       kratos:
         restart: unless-stopped
 
+      market-service:
+        restart: unless-stopped
+
   - id: dev
     node: deploy
     edge: null
     title: "Dev'de aynı dosyaya override eklenir"
     what: >-
-      Dev'de `docker compose up`, `docker-compose.override.yml`'ı kendiliğinden okur.
-      Override `web`, `portfolio-service` ve `market-service` image'larını kaynaktan build eder.
-      5001, 5002, 6379, 4433 ve 4434 portlarını dışarı açar. Kratos'u `--dev` ile çalıştırır, e-posta için `mailpit` ekler.
-      `web` yalnız 80'i açar ve mount almaz; image içindeki `nginx.conf` kullanılır.
+      Dev'de `docker compose up`, `docker-compose.override.yml`'ı kendiliğinden okur. Override image'ları kaynaktan build eder, portları açar
+      ve Kratos'u `--dev` ile çalıştırır. Yalnız dev'de olan servisler de buradadır: `mailpit`, ödeme ve sanal borsa (Akış 15, 16), izleme araçları (Akış 17).
+      Redis ve Grafana gibi portlar yalnız bu makineden erişilir. `web` yalnız 80'i açar; image içindeki `nginx.conf` kullanılır.
     why: >-
       Aynı compose dosyası iki ortamda çalışır. Farklar tek dosyada toplanır.
     cost: >-

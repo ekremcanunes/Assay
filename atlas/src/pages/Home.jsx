@@ -5,6 +5,7 @@ import { renderInline } from '../lib/inline'
 const GROUPS = [
   { id: 'altyapi', label: 'Altyapı', desc: 'İstek yolu, teslimat, kimlik, container düzeni, gözlem.' },
   { id: 'veri', label: 'Veri', desc: 'Kaynaklar, cache, katalog, türetilen veri, ekran → veri haritası.' },
+  { id: 'ozellik', label: 'Özellikler', desc: 'Yapay zekâ yardımcısı, sanal ödeme ve borsa, fiyat alarmı.' },
 ]
 
 const firstSentence = (text) => (text ?? '').split(/(?<=\.)\s/)[0]

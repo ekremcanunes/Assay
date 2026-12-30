@@ -510,6 +510,7 @@ code {
 .g-kullanici { --g: var(--lane-client); }
 .g-kimlik { --g: var(--lane-edge); }
 .g-uretilen { --g: var(--lane-app); }
+.g-modul { --g: var(--lane-gh); }
 .stat[class*="g-"] { border-top: 2px solid var(--g); }
 
 .dnav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
@@ -521,7 +522,7 @@ code {
 .dcard-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .dcard-head h3 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
 .dcard-via { flex-basis: 100%; font-size: 13px; color: var(--mute); }
-.dcard-via code { overflow-wrap: anywhere; }
+.dcard-via code, .dcard li code { overflow-wrap: anywhere; }
 .dcard-flow { display: inline-flex; align-items: center; min-height: 44px; font-size: 12px; font-weight: 700; }
 .sample-tag { flex: none; padding: 2px 8px; border: 1px solid var(--amb); border-radius: 999px; color: var(--amb); font-size: 10px; font-weight: 800; letter-spacing: .12em; }
 
