@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<WatchlistItem> WatchlistItems => Set<WatchlistItem>();
     public DbSet<PriceAlert> PriceAlerts => Set<PriceAlert>();
     public DbSet<InviteRequest> InviteRequests => Set<InviteRequest>();
+    public DbSet<ClaudeCall> ClaudeCalls => Set<ClaudeCall>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -72,6 +73,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(r => r.Status).HasConversion<string>().HasMaxLength(16);
             // Tekil değil: onaylanmış eski istek ile yeni istek aynı e-postayla bir arada olabilir.
             entity.HasIndex(r => r.Email);
+        });
+
+        modelBuilder.Entity<ClaudeCall>(entity =>
+        {
+            // json (jsonb değil): gövde geldiği yazımla saklanır, alanları yine sorgulanabilir
+            entity.Property(c => c.Request).HasColumnType("json");
+            entity.Property(c => c.Response).HasColumnType("json");
+            entity.HasIndex(c => c.CreatedAt);
         });
     }
 }

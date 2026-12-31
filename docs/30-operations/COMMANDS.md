@@ -57,6 +57,25 @@ SELECT * FROM sessions ORDER BY issued_at DESC LIMIT 5;  -- son oturumlar
 \q                                           -- çık
 ```
 
+### Claude kayıtlarını okuma
+
+`ClaudeCalls` tablosu portfolio-service'in veritabanındadır (`DB_CONNECTION_STRING`). Neon konsolundaki SQL Editor'da çalıştır:
+
+```sql
+-- Son sorular: her gidiş geliş bir satır
+SELECT "CreatedAt", "Sequence", "Step", "Outcome", "StatusCode", "DurationMs", "InputTokens", "OutputTokens", "Question"
+FROM "ClaudeCalls" ORDER BY "CreatedAt" DESC, "Sequence" LIMIT 20;
+
+-- Bir sorunun ham isteği ve cevabı
+SELECT "Sequence", "Url", "Request", "Response", "Error" FROM "ClaudeCalls" WHERE "AskId" = '<AskId>' ORDER BY "Sequence";
+
+-- Gösterilmeyen cevaplar ve nedeni
+SELECT "CreatedAt", "Question", "Outcome", "Response" FROM "ClaudeCalls" WHERE "Outcome" LIKE 'rejected%' OR "Outcome" = 'failed';
+
+-- Günlük token
+SELECT "CreatedAt"::date AS gun, "Model", sum("InputTokens") AS giren, sum("OutputTokens") AS cikan FROM "ClaudeCalls" GROUP BY 1, 2 ORDER BY 1 DESC;
+```
+
 ### psql temel komutlar
 
 | Komut | Ne yapar |

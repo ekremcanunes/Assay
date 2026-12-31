@@ -310,7 +310,7 @@ Uygulamadan önce DESIGN.md okunur.
 |---|---|---|
 | 1 | **Aydınlatma metni + gizlilik politikası** (hangi veri, amaç, süre, kimlerle paylaşılıyor, haklar) | Yok. Sayfa eklenir, kayıt ekranından link verilir. |
 | 2 | **Yurt dışına aktarım** (KVKK md. 9, 2024 değişikliği: yeterlilik kararı ya da standart sözleşme gibi uygun güvenceler) | Neon, AWS, Resend yurt dışında. En kritik madde; metinle çözülmez. Hukukçu ile netleştirilmeli. |
-| 3 | **İlgili kişi hakları** (md. 11: verisini görme, silme) | Hesap silme yok. Kratos kimliği + portföy verisi + işlemler birlikte silinmeli. |
+| 3 | **İlgili kişi hakları** (md. 11: verisini görme, silme) | Hesap silme yok. Kratos kimliği + portföy verisi + işlemler + Claude kayıtları (`ClaudeCalls`) birlikte silinmeli. |
 | 4 | **Açık rıza** | Hizmetin çalışması için gereken veride büyük ihtimalle gerekmez (sözleşmenin ifası). Pazarlama e-postası gibi ek kullanım eklenirse gerekir. |
 | 5 | **Veri güvenliği + ihlal bildirimi** | Kratos, 2FA, şifreleme var. İhlalde Kurul'a bildirim süreci yazılı olmalı. |
 | 6 | **VERBİS kaydı** | Küçük ölçekte muhtemelen muaf; kontrol edilir. |

@@ -25,11 +25,18 @@ public sealed class AskLimiter(IOptions<AskOptions> options) : IDisposable
 }
 
 // "Ekrana sor" akışı: kavramı seç → ekranın sayılarını oku → cevabı yazdır → denetle (PLATFORM-ROADMAP §4.5).
-public class AskService(ClaudeClient claude, ConceptCatalog catalog, ScreenNumbers screenNumbers, ILogger<AskService> logger)
+public class AskService(ClaudeClient claude, ConceptCatalog catalog, ScreenNumbers screenNumbers, AskRecorder recorder, ILogger<AskService> logger)
 {
     public async Task<AskAnswer> AskAsync(string question, string screen, string userId, string? symbol, string lang, CancellationToken ct)
     {
+        try { return await RunAsync(question, screen, userId, symbol, lang, ct); }
+        finally { await recorder.SaveAsync(userId, screen, question); }
+    }
+
+    private async Task<AskAnswer> RunAsync(string question, string screen, string userId, string? symbol, string lang, CancellationToken ct)
+    {
         var concepts = (await claude.SelectAsync(question, screen, lang, ct)).Select(id => catalog.Find(id)!).ToList();
+        recorder.SetOutcome(concepts.Count == 0 ? "out_of_scope" : concepts[0].Id == ConceptCatalog.AssistantId ? "assistant" : "selected");
         if (concepts.Count == 0) return new AskAnswer("out_of_scope", null, []);
 
         var texts = concepts.Select(c => c.In(lang)).ToList();
@@ -52,9 +59,10 @@ public class AskService(ClaudeClient claude, ConceptCatalog catalog, ScreenNumbe
         var definitions = string.Join("\n\n", texts.Select(t => $"{t.Name}\n{t.Plain}\n{t.Technical}"));
         var answer = await claude.AnswerAsync(question, definitions, numbers, lang, ct);
         var problem = answer == null ? "no_answer" : AnswerCheck.Problem(answer, definitions, numbers, question);
+        recorder.SetOutcome(problem == null ? "shown" : $"rejected:{problem}");
         if (problem == null) return new AskAnswer("answer", answer, texts);
 
-        // Denetimden geçmeyen cevap gösterilmez, yerine tanımlar gösterilir. Metin loglanmaz, yalnız nedeni yazılır.
+        // Denetimden geçmeyen cevap gösterilmez, yerine tanımlar gösterilir. Logda yalnız nedeni, ClaudeCalls tablosunda metni de durur.
         logger.LogWarning("Answer rejected: {Problem}; concepts {Concepts}", problem, string.Join(",", concepts.Select(c => c.Id)));
         return new AskAnswer("concepts", null, texts);
     }

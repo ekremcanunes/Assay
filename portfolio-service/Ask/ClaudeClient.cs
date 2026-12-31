@@ -10,12 +10,12 @@ namespace portfolio_service.Ask;
 
 public class AskUnavailableException(string message, Exception inner) : Exception(message, inner);
 
-// Claude API'ye giden iki istek. İstek ve cevap metni loglanmaz (LOGGING.md §4).
+// Claude API'ye giden iki istek. Metinler loglanmaz (LOGGING.md §4); ham istek ve cevap ClaudeCalls tablosuna yazılır (AskRecorder).
 public class ClaudeClient(IOptions<AskOptions> options, ConceptCatalog catalog, IHttpContextAccessor accessor)
 {
     private readonly AskOptions _options = options.Value;
     private readonly Lazy<AnthropicClient> _client = new(() =>
-        new AnthropicClient { ApiKey = options.Value.ApiKey, Timeout = TimeSpan.FromSeconds(30), MaxRetries = 1 });
+        new AnthropicClient { ApiKey = options.Value.ApiKey, Timeout = TimeSpan.FromSeconds(30), MaxRetries = 1, Handlers = [new ClaudeCallHandler(accessor)] });
 
     // 1. istek: soruyu katalogdaki kavramlara bağlar. Çıktı şemayla kilitlidir: model cümle yazamaz, yalnız kimlik seçer.
     // Boş liste: soru kapsam dışı.
@@ -23,7 +23,7 @@ public class ClaudeClient(IOptions<AskOptions> options, ConceptCatalog catalog, 
     {
         var list = string.Join('\n', catalog.All.Select(c =>
             $"- {c.Id}: {c.In(lang).Name}{(c.Screens.Count > 0 ? $" [{string.Join(", ", c.Screens)}]" : "")} — {c.In(lang).Plain}"));
-        var response = await Timed(() => _client.Value.Messages.Create(new MessageCreateParams
+        var response = await Timed("select", () => _client.Value.Messages.Create(new MessageCreateParams
         {
             Model = _options.SelectModel,
             MaxTokens = 300,
@@ -68,7 +68,7 @@ public class ClaudeClient(IOptions<AskOptions> options, ConceptCatalog catalog, 
     // Güvenlik sınıflandırıcısı isteği reddederse Anthropic'in önerdiği yedek model aynı istekte dener (Fallbacks).
     public async Task<string?> AnswerAsync(string question, string definitions, string? numbers, string lang, CancellationToken ct)
     {
-        var response = await Timed(() => _client.Value.Beta.Messages.Create(new Beta.MessageCreateParams
+        var response = await Timed("answer", () => _client.Value.Beta.Messages.Create(new Beta.MessageCreateParams
         {
             Model = _options.AnswerModel,
             MaxTokens = 4000,
@@ -109,8 +109,9 @@ public class ClaudeClient(IOptions<AskOptions> options, ConceptCatalog catalog, 
     }
 
     // Süre istek satırına ClaudeMs olarak yazılır (LOGGING.md §5). Bağlantı, anahtar ve sınır hataları tek türe iner.
-    private async Task<T> Timed<T>(Func<Task<T>> call)
+    private async Task<T> Timed<T>(string step, Func<Task<T>> call)
     {
+        if (accessor.HttpContext?.RequestServices.GetService<AskRecorder>() is { } recorder) recorder.Step = step;
         var stats = accessor.HttpContext?.RequestServices.GetService<RequestStats>();
         stats?.CallStarted("Claude");
         try

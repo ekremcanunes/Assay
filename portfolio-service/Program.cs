@@ -114,6 +114,8 @@ builder.Services.AddHttpClient("VirtualMoney", client => client.Timeout = TimeSp
 builder.Services.AddScoped<VirtualMoneyClient>();
 builder.Services.AddScoped<ScreenNumbers>();
 builder.Services.AddScoped<AskService>();
+builder.Services.AddScoped<AskRecorder>();
+builder.Services.AddHostedService<AskRetentionJob>();
 
 builder.Services.AddScoped<PriceAlertChecker>();
 builder.Services.AddHostedService<PriceAlertJob>();

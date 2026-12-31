@@ -123,6 +123,15 @@ Yeni bir gürültülü kütüphane fark edilirse çözüm seviyeyi global düş�
 - İstemci IP'sini yazar. Bu, kişisel veri yasağının tek istisnasıdır. Neden: rate limit ve saldırı teşhisi IP olmadan yapılamaz.
 - `error_log` biçimi nginx'te değiştirilemez. Hata satırı düz metindir ve isteği sorgu kısmıyla birlikte yazar.
 
+**Claude kayıtları loga değil tabloya yazılır.** "Ekrana sor"un Claude'a giden ham isteği ve dönen ham cevabı Neon'daki `ClaudeCalls` tablosundadır ([`AskRecorder`](../../portfolio-service/Ask/AskRecorder.cs)). Neden tablo: içerik kişisel veridir, az satırdır ve günler sonra SQL ile incelenir.
+
+- Her gidiş geliş bir satırdır; yeniden deneme de ayrı satırdır. Bir sorunun satırları aynı `AskId`'yi taşır, `Sequence` sırayı verir.
+- `Outcome` sonucu söyler: `selected`, `out_of_scope`, `assistant`, `shown`, `rejected:<neden>`, `failed`.
+- `TraceId`, Grafana'daki `trace_id` ile aynıdır.
+- İstek başlıklarını yazma. Neden: API anahtarı oradadır.
+- Kayıt 30 gün sonra silinir (`Ask:RetentionDays`, [`AskRetentionJob`](../../portfolio-service/Ask/AskRetentionJob.cs)).
+- Örnek sorgu `COMMANDS.md`'dedir.
+
 **Tarayıcı hataları.** Yakalanmayan JavaScript hatasını [`errorReporter.js`](../../web/src/lib/errorReporter.js) `POST /api/client-errors` ile bildirir. portfolio-service `Warning` olarak loglar: `BrowserError`, `BrowserStack`, `PagePath`. Uç oturum istemez; IP başına dakikada 20 istekle sınırlıdır.
 
 **`catch` hatayı yutmaz.** Kullanıcıya hata ya da eksik veri dönen her `catch`, sebebi istisna nesnesiyle loglar.
@@ -161,7 +170,7 @@ using (LogContext.PushProperty("UserId", userId))
 | `KratosMs`, `KratosCalls` | portfolio, market, payment, trading | Oturum kontrolü |
 | `MarketMs`, `MarketCalls` | portfolio, payment, trading | market-service çağrıları |
 | `GatewayMs`, `GatewayCalls` | payment-service | payment-gateway çağrıları |
-| `ClaudeMs`, `ClaudeCalls` | portfolio-service | "Ekrana sor"un Claude API çağrıları. Soru ve cevap metni loglanmaz |
+| `ClaudeMs`, `ClaudeCalls` | portfolio-service | "Ekrana sor"un Claude API çağrıları. Soru ve cevap metni loglanmaz; `ClaudeCalls` tablosundadır (§4) |
 | `VirtualMoneyMs`, `VirtualMoneyCalls` | portfolio-service | "Ekrana sor"un trading-service ve payment-service çağrıları |
 | `YahooMs`, `YahooCalls` | market-service | Yahoo çağrıları |
 | `FrankfurterMs`, `FrankfurterCalls` | market-service | Kur çağrıları |

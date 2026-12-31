@@ -13,5 +13,8 @@ public class AskOptions
     // Kullanıcı başına günlük soru. Sayaç bellektedir, servis yeniden başlayınca sıfırlanır; asıl tavan Console'daki harcama sınırıdır.
     public int DailyLimit { get; set; } = 30;
 
+    // Claude kayıtları (ClaudeCalls) bu kadar gün saklanır.
+    public int RetentionDays { get; set; } = 30;
+
     public bool Enabled => !string.IsNullOrWhiteSpace(ApiKey);
 }

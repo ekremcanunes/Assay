@@ -8,9 +8,9 @@ lede: >-
   sayılarını okur, büyük model cevabı yazar. Cevap gösterilmeden önce kod onu denetler. Hesabı her zaman kod yapar.
 stats:
   - { n: 2, l: "model isteği" }
-  - { n: 64, l: "kavram" }
+  - { n: 66, l: "kavram" }
   - { n: 30, l: "soru / gün" }
-  - { n: 0, l: "saklanan soru" }
+  - { n: 30, l: "gün saklanan kayıt" }
 
 lanes:
   - { id: client, label: "TARAYICI", tone: client }
@@ -184,7 +184,7 @@ steps:
     why: >-
       Talimat tek başına güvence değildir; model yine de uyduramaz denemez. Sınırı uygulayan yer koddur.
     cost: >-
-      Kelime listesi her yönlendirmeyi yakalayamaz ve doğru bir cevabı da eleyebilir. Elenen cevabın yalnız nedeni loglanır, metni loglanmaz.
+      Kelime listesi her yönlendirmeyi yakalayamaz ve doğru bir cevabı da eleyebilir. Elenen cevabın yalnız nedeni loglanır; metni `ClaudeCalls` tablosundadır.
     next:
       - { when: "Temiz → cevap", to: goster }
       - { when: "Sorunlu → yerine katalog tanımı", to: goster }
@@ -201,16 +201,16 @@ steps:
     title: "Panel cevabı gösterir"
     what: >-
       Cevap, katalog tanımı ya da ret metni sohbette görünür. Altında her zaman "Yatırım tavsiyesi değildir" yazar.
-      Sorular yalnız tarayıcının belleğinde durur; "Temizle" ile ya da sayfa yenilenince silinir.
+      "Temizle" ile ya da sayfa yenilenince sorular ekrandan silinir. Claude'a giden ve dönen ham metin `ClaudeCalls` tablosunda 30 gün kalır.
     why: >-
-      Soru ve cevap kişisel veridir. Saklanmayan veri sızmaz.
+      Kötü bir cevap sonradan incelenebilir: ne soruldu, modele ne gitti, model ne döndü. Metin loga yazılmaz, çünkü kişisel veridir.
     cost: >-
-      Geçmiş soruya dönülemez. Kötü bir cevap sonradan incelenemez; yalnız kaç cevabın elendiği logdan görülür.
+      Kullanıcının soruları ve sayıları veritabanında durur; başkalarına açılmadan önce bu kullanıcıya söylenmelidir. Kayıt, cevaba bir veritabanı yazması kadar süre ekler.
     terms: [stale-time]
     file: portfolio-service/Ask/AskService.cs
     code: |
       if (problem == null) return new AskAnswer("answer", answer, texts);
 
-      // Denetimden geçmeyen cevap gösterilmez, yerine tanımlar gösterilir. Metin loglanmaz, yalnız nedeni yazılır.
+      // Denetimden geçmeyen cevap gösterilmez, yerine tanımlar gösterilir. Logda yalnız nedeni, ClaudeCalls tablosunda metni de durur.
       logger.LogWarning("Answer rejected: {Problem}; concepts {Concepts}", ...
       return new AskAnswer("concepts", null, texts);

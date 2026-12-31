@@ -847,6 +847,31 @@ cards:
     why:
       - "Event'lerin süresi yoktur. Redis bellek dolunca yalnız süreli kayıtları siler; fiyat cache'i gider, event kalır."
 
+  - id: claude-kaydi
+    group: modul
+    title: "Claude kayıtları"
+    via: "Claude API · `POST /v1/messages` · JSON"
+    flow: ekrana-sor
+    file: portfolio-service/Ask/AskRecorder.cs
+    in:
+      where: "\"Ekrana sor\" paneli → portfolio-service → Claude API"
+      text: "SDK'nın gönderdiği istek gövdesi ve aldığı cevap olduğu gibi okunur. Başlıklar alınmaz, çünkü API anahtarı oradadır."
+    store:
+      where: "Postgres (portföy) · `ClaudeCalls` · 30 gün"
+      text: "Her gidiş geliş bir satırdır; yeniden deneme ayrı satırdır. Bir sorunun satırları aynı `AskId`'yi taşır."
+      samples:
+        - label: "Postgres · bir sorunun iki satırı · kısaltılmış"
+          code: |
+            Sequence  Step    Outcome   StatusCode  DurationMs
+            1         select  selected  200         900
+            2         answer  shown     200         2400
+    out:
+      where: "Ekranda görünmez; SQL ile okunur"
+      text: "Gösterilmeyen cevabın metni ve nedeni, token sayısı ve süre buradan incelenir."
+    why:
+      - "Gelen → saklanan: gövde `json` türünde durur; yazılışı değişmez, alanları yine sorgulanabilir."
+      - "Loga yazılmaz: içerik kişisel veridir ve log deposu 24 saat sonra silinir."
+
   - id: katalog-kavram
     group: modul
     title: "Kavram kataloğu"
@@ -869,6 +894,6 @@ cards:
             }
     out:
       where: "Sunucu · portfolio-service → Claude API → tarayıcı"
-      text: "Seçim modeline adlar ve sade tanımlar, cevap modeline yalnız seçilen tanımlar gider. Soru ve cevap saklanmaz."
+      text: "Seçim modeline adlar ve sade tanımlar, cevap modeline yalnız seçilen tanımlar gider."
     why:
       - "Hesabı değiştiren commit tanımı da değiştirir; incelemede ikisi yan yana görünür."

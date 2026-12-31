@@ -110,7 +110,7 @@ Bütün ekranlardaki ortak "Ekrana sor" paneli Claude API ile çalışacak. Kod 
 
 **Açık konular:**
 
-- Soruların ve ekrandaki sayıların Anthropic'e gittiği panelde yazmaz (karar: 2026-12-30). Sohbet başka kullanıcılara açılmadan önce bu bilgi Ayarlar'da ya da davet metninde verilmelidir.
+- Soruların ve ekrandaki sayıların Anthropic'e gittiği ve sunucuda 30 gün saklandığı (`ClaudeCalls`) panelde yazmaz (karar: 2026-12-30). Sohbet başka kullanıcılara açılmadan önce bu bilgi Ayarlar'da ya da davet metninde verilmelidir.
 - Prod'a çıkmadan önce `ANTHROPIC_API_KEY` Secrets Manager'daki sırra eklenmelidir. Cüzdan ve emir servisleri prod'da kurulu değildir; Portföy ve Genel bakış onlara bağlıdır.
 
 ### 4.6 Portföy ve Varlık takibi (dondurma istisnası)
