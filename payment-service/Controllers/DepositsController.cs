@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using payment_service.Common;
 using payment_service.Data;
 using payment_service.Models;
 using payment_service.Services;
@@ -13,7 +14,7 @@ public record DepositDto(Guid Id, decimal Amount, string Currency, PaymentStatus
 // Para yükleme. İstek yalnız kaydedilir; sağlayıcıyla PaymentWorker konuşur.
 [ApiController]
 [Route("api/payments/deposits")]
-public class DepositsController(PaymentDbContext db, PaymentSignal signal) : ControllerBase
+public class DepositsController(PaymentDbContext db, PaymentSignal signal, ILogger<DepositsController> logger) : ControllerBase
 {
     private const decimal MinAmount = 10;
     private const decimal MaxAmount = 100_000;
@@ -58,6 +59,7 @@ public class DepositsController(PaymentDbContext db, PaymentSignal signal) : Con
             return Ok(ToDto(winner));
         }
         signal.Set();
+        logger.LogPaymentStatus(payment.Id, payment.Status);
         return Ok(ToDto(payment));
     }
 

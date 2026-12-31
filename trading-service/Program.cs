@@ -23,14 +23,20 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
     return ConnectionMultiplexer.Connect(options);
 });
 
-builder.Services.AddHttpClient("Kratos", c => c.Timeout = TimeSpan.FromSeconds(10));
+// Dış çağrıların süresi istek satırına yazılır (LOGGING.md §5)
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<RequestStats>();
+static Func<IServiceProvider, DelegatingHandler> Timed(string target) =>
+    services => new ExternalCallTimer(target, services.GetRequiredService<IHttpContextAccessor>());
+
+builder.Services.AddHttpClient("Kratos", c => c.Timeout = TimeSpan.FromSeconds(10)).AddHttpMessageHandler(Timed("Kratos"));
 builder.Services.AddHttpClient<MarketClient>(c =>
 {
     c.BaseAddress = new Uri(builder.Configuration["ServiceUrls:MarketService"]!);
     // market-service çağıran servisi bu anahtarla tanır; anahtar yanlışsa ya da boşsa 401 döner.
     c.DefaultRequestHeaders.TryAddWithoutValidation("X-Internal-Key", builder.Configuration["Internal:ApiKey"] ?? "");
     c.Timeout = TimeSpan.FromSeconds(15);
-});
+}).AddHttpMessageHandler(Timed("Market"));
 
 builder.Services.AddSingleton<OutboxSignal>();
 builder.Services.AddSingleton<TradingRules>();
@@ -44,7 +50,8 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<TradingDbContext>().Database.Migrate();
 
-app.UseSerilogRequestLogging();
+app.UseSerilogRequestLogging(options => options.EnrichDiagnosticContext = (diagnosticContext, context) =>
+    context.RequestServices.GetRequiredService<RequestStats>().WriteTo(diagnosticContext));
 app.UseMiddleware<KratosMiddleware>();
 app.MapControllers();
 app.Run();

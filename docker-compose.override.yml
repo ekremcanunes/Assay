@@ -82,6 +82,9 @@ services:
       - ASPNETCORE_URLS=http://0.0.0.0:5003
       - ASPNETCORE_ENVIRONMENT=Production
       - Serilog__MinimumLevel__Default=${LOG_LEVEL:-Information}
+      - Serilog__MinimumLevel__Override__Microsoft=${LOG_LEVEL_FRAMEWORK:-Warning}
+      - Serilog__MinimumLevel__Override__System=${LOG_LEVEL_FRAMEWORK:-Warning}
+      - Serilog__MinimumLevel__Override__Microsoft.EntityFrameworkCore=${LOG_LEVEL_EFCORE:-Warning}
       - APP_VERSION=${IMAGE_TAG:-dev}
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
       - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
@@ -106,6 +109,9 @@ services:
       - ASPNETCORE_URLS=http://0.0.0.0:5004
       - ASPNETCORE_ENVIRONMENT=Production
       - Serilog__MinimumLevel__Default=${LOG_LEVEL:-Information}
+      - Serilog__MinimumLevel__Override__Microsoft=${LOG_LEVEL_FRAMEWORK:-Warning}
+      - Serilog__MinimumLevel__Override__System=${LOG_LEVEL_FRAMEWORK:-Warning}
+      - Serilog__MinimumLevel__Override__Microsoft.EntityFrameworkCore=${LOG_LEVEL_EFCORE:-Warning}
       - APP_VERSION=${IMAGE_TAG:-dev}
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
       - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
@@ -129,6 +135,8 @@ services:
       - ASPNETCORE_URLS=http://0.0.0.0:5005
       - ASPNETCORE_ENVIRONMENT=Production
       - Serilog__MinimumLevel__Default=${LOG_LEVEL:-Information}
+      - Serilog__MinimumLevel__Override__Microsoft=${LOG_LEVEL_FRAMEWORK:-Warning}
+      - Serilog__MinimumLevel__Override__System=${LOG_LEVEL_FRAMEWORK:-Warning}
       - APP_VERSION=${IMAGE_TAG:-dev}
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
       - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
@@ -145,6 +153,8 @@ services:
       - ASPNETCORE_URLS=http://0.0.0.0:5010
       - ASPNETCORE_ENVIRONMENT=Production
       - Serilog__MinimumLevel__Default=${LOG_LEVEL:-Information}
+      - Serilog__MinimumLevel__Override__Microsoft=${LOG_LEVEL_FRAMEWORK:-Warning}
+      - Serilog__MinimumLevel__Override__System=${LOG_LEVEL_FRAMEWORK:-Warning}
       - APP_VERSION=${IMAGE_TAG:-dev}
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
       - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf

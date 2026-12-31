@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using payment_service.Clients;
+using payment_service.Common;
 using payment_service.Data;
 using payment_service.Models;
 
@@ -66,7 +67,8 @@ public class PaymentProcessor(PaymentDbContext db, Ledger ledger, GatewayClient 
                     logger.LogError("Provider does not know payment {PaymentId}; it needs a review", result.PaymentId);
                 break;
             case GatewayStatus.Failed:
-                await CompleteAsync(result, PaymentStatus.Failed, ct);
+                if (await CompleteAsync(result, PaymentStatus.Failed, ct))
+                    logger.LogPaymentStatus(result.PaymentId, PaymentStatus.Failed, result.FailureReason);
                 break;
             case GatewayStatus.Succeeded:
                 await SucceedAsync(result, ct);
@@ -87,6 +89,7 @@ public class PaymentProcessor(PaymentDbContext db, Ledger ledger, GatewayClient 
             new(p.UserId, AccountKind.Available, p.Currency, p.Amount),
         ], ct);
         await tx.CommitAsync(ct);
+        logger.LogPaymentStatus(result.PaymentId, PaymentStatus.Succeeded);
     }
 
     // Koşullu güncelleme: webhook iki kez gelse ya da yoklamayla çakışsa da ödeme bir kez kapanır.

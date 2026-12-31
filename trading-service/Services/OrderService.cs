@@ -7,7 +7,7 @@ using trading_service.Models;
 namespace trading_service.Services;
 
 // Emrin durumunu değiştiren tek yer. Para payment-service'tedir; buradan yalnız event gider.
-public class OrderService(TradingDbContext db, TradingRules rules, OutboxSignal outboxSignal)
+public class OrderService(TradingDbContext db, TradingRules rules, OutboxSignal outboxSignal, ILogger<OrderService> logger)
 {
     private const string Currency = "TRY";
 
@@ -19,6 +19,7 @@ public class OrderService(TradingDbContext db, TradingRules rules, OutboxSignal 
         db.Outbox.Add(OutboxMessage.From(new FundsRequested(order.Id, order.UserId, Currency, order.ReservedAmount)));
         await db.SaveChangesAsync(ct);
         outboxSignal.Set();
+        logger.LogOrderStatus(order.Id, OrderStatus.AwaitingFunds);
     }
 
     // Satışta para beklenmez; adet kilitlenir. Yeterli adet yoksa false.
@@ -33,6 +34,7 @@ public class OrderService(TradingDbContext db, TradingRules rules, OutboxSignal 
         db.Orders.Add(order);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        logger.LogOrderStatus(order.Id, OrderStatus.Open);
         return true;
     }
 
@@ -53,6 +55,7 @@ public class OrderService(TradingDbContext db, TradingRules rules, OutboxSignal 
         }
         await tx.CommitAsync(ct);
         outboxSignal.Set();
+        logger.LogOrderStatus(order.Id, OrderStatus.Cancelled, reason);
         return true;
     }
 
@@ -93,6 +96,7 @@ public class OrderService(TradingDbContext db, TradingRules rules, OutboxSignal 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         outboxSignal.Set();
+        logger.LogOrderStatus(order.Id, OrderStatus.Filled);
     }
 
     private async Task AddToPositionAsync(Order order, Position? position, decimal cost, CancellationToken ct)

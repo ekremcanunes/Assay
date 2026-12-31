@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using trading_service.Common;
 using trading_service.Data;
 using trading_service.Models;
 
@@ -23,12 +24,15 @@ public class EventHandlers(TradingDbContext db, ILogger<EventHandlers> logger)
         }
     }
 
-    private Task MoveAsync(Guid orderId, OrderStatus status, string? reason, DateTime? completedAt, CancellationToken ct) =>
-        db.Orders.Where(o => o.Id == orderId && o.Status == OrderStatus.AwaitingFunds)
+    private async Task MoveAsync(Guid orderId, OrderStatus status, string? reason, DateTime? completedAt, CancellationToken ct)
+    {
+        var moved = await db.Orders.Where(o => o.Id == orderId && o.Status == OrderStatus.AwaitingFunds)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(o => o.Status, status)
                 .SetProperty(o => o.Reason, reason)
                 .SetProperty(o => o.CompletedAt, completedAt), ct);
+        if (moved == 1) logger.LogOrderStatus(orderId, status, reason);
+    }
 
     private static T Read<T>(string payload) => JsonSerializer.Deserialize<T>(payload, EventJson.Options)!;
 }
