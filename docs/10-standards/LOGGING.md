@@ -109,6 +109,7 @@ Yeni bir gürültülü kütüphane fark edilirse çözüm seviyeyi global düş�
 **Loglanır:**
 - Dış servis hataları (Yahoo/TwelveData/Frankfurter erişilemedi, rate limit)
 - İş kuralı ihlalleri ve beklenmeyen durumlar (`Warning`+)
+- İş olayı: emrin ve ödemenin durum değişimi, değişim başına bir `Information` satırı (`OrderStatus`, `PaymentStatus`, `Reason`). Hisse, adet ve tutar yazma. Grafana'daki emir ve ödeme panelleri bu satırları sayar.
 - HTTP istekleri — `UseSerilogRequestLogging()` ile **istek başına tek satır** (method, path, status, süre). Framework'ün varsayılan 3-4 satırlık dağınık request logu yerine geçer; hem okunabilir hem daha az hacim.
 
 **Loglanmaz (asla):**
@@ -149,7 +150,7 @@ using (LogContext.PushProperty("UserId", userId))
 }
 ```
 
-`UserId` alanını portfolio-service'te `KratosMiddleware` ekler. Değeri Kratos identity ID'dir. Başka yerde tekrar ekleme. market-service `UserId` yazmaz; satırları trace ID ile eşleşir.
+`UserId` alanını portfolio-service, payment-service ve trading-service'te `KratosMiddleware` ekler. Değeri Kratos identity ID'dir. Başka yerde tekrar ekleme. market-service `UserId` yazmaz; satırları trace ID ile eşleşir.
 
 ### Sürenin dağılımı
 
@@ -157,8 +158,9 @@ using (LogContext.PushProperty("UserId", userId))
 
 | Alan | Servis | Anlamı |
 |------|--------|--------|
-| `KratosMs`, `KratosCalls` | ikisi | Oturum kontrolü |
-| `MarketMs`, `MarketCalls` | portfolio-service | market-service çağrıları |
+| `KratosMs`, `KratosCalls` | portfolio, market, payment, trading | Oturum kontrolü |
+| `MarketMs`, `MarketCalls` | portfolio, payment, trading | market-service çağrıları |
+| `GatewayMs`, `GatewayCalls` | payment-service | payment-gateway çağrıları |
 | `ClaudeMs`, `ClaudeCalls` | portfolio-service | "Ekrana sor"un Claude API çağrıları. Soru ve cevap metni loglanmaz |
 | `VirtualMoneyMs`, `VirtualMoneyCalls` | portfolio-service | "Ekrana sor"un trading-service ve payment-service çağrıları |
 | `YahooMs`, `YahooCalls` | market-service | Yahoo çağrıları |
@@ -217,6 +219,9 @@ ECS/Fargate'e geçilirse: task definition'da `awslogs` log driver'ı tanımlanı
 - [ ] `docker-compose.yml`'de servise `Serilog__MinimumLevel__*` kadranları eklendi (bkz. §3)
 - [ ] Servis dosyaya log yazmıyor, yalnızca stdout'a
 - [ ] `observability/alloy/config.alloy` içindeki `selector` servisin adını kapsıyor (yoksa `level` alanı çıkmaz)
+- [ ] Grafana'da servis adı eklendi: `genel-bakis.json` (ayakta servis sayısı ve eşiği, hata satırı, son hatalar, servis süresi), `servis.json` (`Servis` listesi)
+- [ ] `kurallar.yml`'de `servis-hatasi` ve `servis-kapali` kuralları servisi kapsıyor
+- [ ] `HttpClient` kayıtlarında `Timed(...)` var (bkz. §5)
 
 ## 9. Ek — `docker-compose.yml` sözdizimi
 
@@ -252,7 +257,7 @@ Adresler: Grafana `http://localhost:3000`, Alloy `http://localhost:12345`. İkis
 {service_name="portfolio-service"} | level="Error"
 
 # Bir isteğin bütün servislerdeki satırları
-{service_name=~"web|portfolio-service|market-service"} |= "<trace id>"
+{service_name=~".+"} |= "<trace id>"
 
 # nginx'te 1 saniyeden uzun süren istekler
 {service_name="web"} | json | duration_s > 1
@@ -269,7 +274,7 @@ sunucu ve container'lar → Telegraf → Prometheus → Grafana → e-posta (Mai
 | `telegraf` | 15 saniyede bir bellek, disk, CPU, container belleği ve yeniden başlama sayısını ölçer. | `observability/telegraf/telegraf.conf` |
 | `prometheus` | Metrikleri 7 gün saklar. | `observability/prometheus/prometheus.yml` |
 | Panel | Üç sayfa, aşağıda. Grafana girişte "Genel bakış"ı açar. | `observability/grafana/provisioning/dashboards/` |
-| Alarm | Dokuz kural, dakikada bir değerlendirilir. | `observability/grafana/provisioning/alerting/` |
+| Alarm | On kural, dakikada bir değerlendirilir. | `observability/grafana/provisioning/alerting/` |
 
 Sayfalar dört sinyale göre düzenlidir: trafik, hata, süre, doluluk (Google SRE "four golden signals").
 
@@ -293,8 +298,9 @@ Paneli ve kuralları dosyada değiştir. Ekranda yapılan değişiklik kalıcı 
 | 5xx cevapları arttı | 5 dakikada 5 istek | Log |
 | Senkron kaynağı okunamadı | 15 dakikada 1 senkron uyarısı | Log |
 | Fiyat alarmı e-postası gitmedi | 15 dakikada 1 uyarı | Log |
+| Ödeme hattında sorun | 15 dakikada 3 uyarı: banka cevap vermedi, webhook reddedildi ya da iletilemedi | Log |
 | Tarayıcı hataları arttı | 15 dakikada 5 bildirim | Log |
-| Servis ayakta değil | `web`, `portfolio-service`, `market-service`, `kratos` ya da `redis` 2 dakika yok | Metrik |
+| Servis ayakta değil | `web`, altı .NET servisi, `kratos` ya da `redis` 2 dakika yok | Metrik |
 | Container kendiliğinden yeniden başladı | 10 dakikada 1 | Metrik |
 | Sunucu belleği doluyor | 5 dakika boyunca %90 üstü | Metrik |
 | Sunucu diski doluyor | 5 dakika boyunca %85 üstü | Metrik |
@@ -313,7 +319,7 @@ Prod'da bu yığın çalışmaz. Aynı koşulları CloudWatch alarmı olarak Ter
 
 | Kaynak | Ürettiği adımlar |
 |--------|------------------|
-| portfolio-service, market-service | Gelen istek, dış HTTP çağrıları, veritabanı sorguları |
+| Altı .NET servisi | Gelen istek, dış HTTP çağrıları, veritabanı sorguları (`payment-gateway` ve `mock-provider`'ın veritabanı yoktur) |
 | Kratos | Oturum kontrolü ve kendi veritabanı sorguları |
 | nginx | Adım üretmez. Yalnız istek numarasını üretir (§5). |
 

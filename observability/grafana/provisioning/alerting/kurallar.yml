@@ -25,7 +25,7 @@ groups:
               refId: A
               queryType: instant
               expr: |-
-                sum by (service_name) (count_over_time({service_name=~"portfolio-service|market-service|payment-service|trading-service|payment-gateway|kratos"} | level=~"Error|Fatal" [5m]))
+                sum by (service_name) (count_over_time({service_name=~"portfolio-service|market-service|payment-service|trading-service|payment-gateway|mock-provider|kratos"} | level=~"Error|Fatal" [5m]))
           - refId: B
             datasourceUid: __expr__
             model:
@@ -115,6 +115,33 @@ groups:
               expression: A
               conditions:
                 - evaluator: { type: gt, params: [0] }
+      - uid: odeme-hatti
+        title: Ödeme hattında sorun
+        condition: B
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: "Son 15 dakikada en az 3 kez banka cevap vermedi ya da banka bildirimi işlenemedi. Panelde 'Ödeme ve emir uyarıları' bölümüne bak."
+          __dashboardUid__: assay
+          __panelId__: "28"
+        data:
+          - refId: A
+            datasourceUid: loki
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: |-
+                sum(count_over_time({service_name=~"payment-service|payment-gateway"} | level="Warning" |~ "got no answer from the gateway|Webhook rejected|could not be passed on" [15m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [2] }
       - uid: tarayici-hatasi
         title: Tarayıcı hataları arttı
         condition: B
@@ -160,7 +187,7 @@ groups:
               refId: A
               instant: true
               expr: |-
-                absent(docker_container_status_uptime_ns{service_name="web"}) or absent(docker_container_status_uptime_ns{service_name="portfolio-service"}) or absent(docker_container_status_uptime_ns{service_name="market-service"}) or absent(docker_container_status_uptime_ns{service_name="kratos"}) or absent(docker_container_status_uptime_ns{service_name="redis"})
+                absent(docker_container_status_uptime_ns{service_name="web"}) or absent(docker_container_status_uptime_ns{service_name="portfolio-service"}) or absent(docker_container_status_uptime_ns{service_name="market-service"}) or absent(docker_container_status_uptime_ns{service_name="payment-service"}) or absent(docker_container_status_uptime_ns{service_name="trading-service"}) or absent(docker_container_status_uptime_ns{service_name="payment-gateway"}) or absent(docker_container_status_uptime_ns{service_name="mock-provider"}) or absent(docker_container_status_uptime_ns{service_name="kratos"}) or absent(docker_container_status_uptime_ns{service_name="redis"})
           - refId: B
             datasourceUid: __expr__
             model:

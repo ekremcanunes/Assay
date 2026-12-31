@@ -32,7 +32,7 @@
         "name": "servis",
         "label": "Servis",
         "type": "custom",
-        "query": "portfolio-service : portfolio-service,market-service : market-service,nginx (web) : web,Kratos : kratos",
+        "query": "portfolio-service : portfolio-service,market-service : market-service,payment-service : payment-service,trading-service : trading-service,payment-gateway : payment-gateway,mock-provider : mock-provider,nginx (web) : web,Kratos : kratos",
         "multi": false,
         "includeAll": false,
         "current": {
@@ -48,6 +48,26 @@
           {
             "text": "market-service",
             "value": "market-service",
+            "selected": false
+          },
+          {
+            "text": "payment-service",
+            "value": "payment-service",
+            "selected": false
+          },
+          {
+            "text": "trading-service",
+            "value": "trading-service",
+            "selected": false
+          },
+          {
+            "text": "payment-gateway",
+            "value": "payment-gateway",
+            "selected": false
+          },
+          {
+            "text": "mock-provider",
+            "value": "mock-provider",
             "selected": false
           },
           {
@@ -979,6 +999,36 @@
           "expr": "avg_over_time({service_name=\"$servis\"} | json | label_format yol=\"{{ or .RequestPath .path .http_request_path }}\", kod=\"{{ or .StatusCode .status .http_response_status }}\", ms=\"{{ if .Elapsed }}{{ .Elapsed }}{{ else if .duration_s }}{{ mulf .duration_s 1000 }}{{ else if .http_response_took }}{{ divf .http_response_took 1000000 }}{{ end }}\" | kod!=\"\" | FrankfurterMs!=\"\" | unwrap FrankfurterMs [$__auto]) by ()",
           "legendFormat": "Frankfurter",
           "queryType": "range"
+        },
+        {
+          "refId": "F",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "avg_over_time({service_name=\"$servis\"} | json | label_format yol=\"{{ or .RequestPath .path .http_request_path }}\", kod=\"{{ or .StatusCode .status .http_response_status }}\", ms=\"{{ if .Elapsed }}{{ .Elapsed }}{{ else if .duration_s }}{{ mulf .duration_s 1000 }}{{ else if .http_response_took }}{{ divf .http_response_took 1000000 }}{{ end }}\" | kod!=\"\" | GatewayMs!=\"\" | unwrap GatewayMs [$__auto]) by ()",
+          "legendFormat": "payment-gateway",
+          "queryType": "range"
+        },
+        {
+          "refId": "G",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "avg_over_time({service_name=\"$servis\"} | json | label_format yol=\"{{ or .RequestPath .path .http_request_path }}\", kod=\"{{ or .StatusCode .status .http_response_status }}\", ms=\"{{ if .Elapsed }}{{ .Elapsed }}{{ else if .duration_s }}{{ mulf .duration_s 1000 }}{{ else if .http_response_took }}{{ divf .http_response_took 1000000 }}{{ end }}\" | kod!=\"\" | ClaudeMs!=\"\" | unwrap ClaudeMs [$__auto]) by ()",
+          "legendFormat": "Claude",
+          "queryType": "range"
+        },
+        {
+          "refId": "H",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "avg_over_time({service_name=\"$servis\"} | json | label_format yol=\"{{ or .RequestPath .path .http_request_path }}\", kod=\"{{ or .StatusCode .status .http_response_status }}\", ms=\"{{ if .Elapsed }}{{ .Elapsed }}{{ else if .duration_s }}{{ mulf .duration_s 1000 }}{{ else if .http_response_took }}{{ divf .http_response_took 1000000 }}{{ end }}\" | kod!=\"\" | VirtualMoneyMs!=\"\" | unwrap VirtualMoneyMs [$__auto]) by ()",
+          "legendFormat": "trading + payment",
+          "queryType": "range"
         }
       ]
     },
@@ -1114,7 +1164,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "topk(8, quantile_over_time(0.95, {service_name=\"$servis\"} | json | label_format yol=\"{{ or .RequestPath .path .http_request_path }}\", kod=\"{{ or .StatusCode .status .http_response_status }}\", ms=\"{{ if .Elapsed }}{{ .Elapsed }}{{ else if .duration_s }}{{ mulf .duration_s 1000 }}{{ else if .http_response_took }}{{ divf .http_response_took 1000000 }}{{ end }}\" | kod!=\"\" | unwrap ms [$__range]) by (yol))",
+          "expr": "topk(8, quantile_over_time(0.95, {service_name=\"$servis\"} | json | label_format yol=\"{{ or .RequestPath .path .http_request_path }}\", kod=\"{{ or .StatusCode .status .http_response_status }}\", ms=\"{{ if .Elapsed }}{{ .Elapsed }}{{ else if .duration_s }}{{ mulf .duration_s 1000 }}{{ else if .http_response_took }}{{ divf .http_response_took 1000000 }}{{ end }}\" | kod!=\"\" | label_format yol=`{{ regexReplaceAll \"[0-9a-f-]{36}\" .yol \"{id}\" }}` | unwrap ms [$__range]) by (yol))",
           "legendFormat": "{{yol}}",
           "queryType": "instant"
         }
@@ -1177,7 +1227,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "topk(8, sum by (yol) (count_over_time({service_name=\"$servis\"} | json | label_format yol=\"{{ or .RequestPath .path .http_request_path }}\", kod=\"{{ or .StatusCode .status .http_response_status }}\", ms=\"{{ if .Elapsed }}{{ .Elapsed }}{{ else if .duration_s }}{{ mulf .duration_s 1000 }}{{ else if .http_response_took }}{{ divf .http_response_took 1000000 }}{{ end }}\" | kod!=\"\" [$__range])))",
+          "expr": "topk(8, sum by (yol) (count_over_time({service_name=\"$servis\"} | json | label_format yol=\"{{ or .RequestPath .path .http_request_path }}\", kod=\"{{ or .StatusCode .status .http_response_status }}\", ms=\"{{ if .Elapsed }}{{ .Elapsed }}{{ else if .duration_s }}{{ mulf .duration_s 1000 }}{{ else if .http_response_took }}{{ divf .http_response_took 1000000 }}{{ end }}\" | kod!=\"\" | label_format yol=`{{ regexReplaceAll \"[0-9a-f-]{36}\" .yol \"{id}\" }}` [$__range])))",
           "legendFormat": "{{yol}}",
           "queryType": "instant"
         }

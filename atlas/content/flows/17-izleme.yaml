@@ -8,7 +8,7 @@ lede: >-
   ve sorun olunca e-posta gelir. Bu araçlar prod'da çalışmaz; prod için CloudWatch planlıdır.
 stats:
   - { n: 3, l: "veri türü" }
-  - { n: 9, l: "alarm kuralı" }
+  - { n: 10, l: "alarm kuralı" }
   - { n: 3, l: "panel sayfası" }
   - { n: 24, l: "saat log ve iz" }
 
@@ -153,12 +153,12 @@ steps:
     edge: [grafana, mailpit]
     title: "Koşul oluşunca e-posta gelir"
     what: >-
-      Dokuz kural dakikada bir değerlendirilir. Beşi loga, dördü metriğe bakar: hata satırı, artan 5xx, okunamayan kaynak,
+      On kural dakikada bir değerlendirilir. Altısı loga, dördü metriğe bakar: hata satırı, artan 5xx, okunamayan kaynak, cevap vermeyen banka,
       ayakta olmayan servis, dolan disk gibi. Dev'de posta gerçek adrese gitmez, Mailpit'e düşer.
     why: >-
       Panele kimse sürekli bakmaz. Sistem sorunu kendisi haber vermelidir.
     cost: >-
-      Ayakta olma kuralı beş servisi izler; payment-service ve trading-service listede yoktur.
+      Yeni servis kurallara ve panellere elle eklenir; unutulursa sorunu görünmez.
       Bu yığın prod'da çalışmaz. Aynı koşullar CloudWatch'ta ayrıca kurulmalıdır.
     terms: [alert-rule]
     file: observability/grafana/provisioning/alerting/kurallar.yml
